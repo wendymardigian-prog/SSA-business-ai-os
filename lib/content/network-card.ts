@@ -119,3 +119,31 @@ export function publisherLine(params: {
   if (params.available.length <= 1 || !params.current) return null;
   return params.labels[params.current] ?? params.current;
 }
+
+// ── «Ahora» en vez de una fecha ───────────────────────────────────────────
+
+/**
+ * Si la red ofrece «Ahora»: no tiene sentido en una que ya salió o que está
+ * saliendo. Una que está en la cola con fecha sí: «Ahora» la adelanta.
+ */
+export function publishNowOffered(state: NetworkStateView): boolean {
+  return state.id !== "pub" && state.label !== "Publicando";
+}
+
+/**
+ * Por qué «Publicar ahora en {red}» está deshabilitado, o null si se puede.
+ * Las mismas razones que «El sistema la publica»: el servidor las vuelve a
+ * mirar todas antes de mandar nada (`canScheduleNetwork`, `validateNetwork`).
+ */
+export function publishNowBlock(params: {
+  card: NetworkCardView;
+  /** Le faltan archivos para que el sistema la publique. */
+  filesMissing: boolean;
+  /** La validación de la red está bien y no falta ninguna opción obligatoria. */
+  canSchedule: boolean;
+}): string | null {
+  if (params.card.systemDisabledReason) return params.card.systemDisabledReason;
+  if (params.filesMissing) return "Elegí el archivo que se publica.";
+  if (!params.canSchedule) return "Revisá los avisos de esta red primero.";
+  return null;
+}

@@ -115,12 +115,48 @@ describe("el selector de formato y archivos (F93)", () => {
     expect(html).not.toContain("uno.jpg");
   });
 
-  it("los archivos ya elegidos no se vuelven a ofrecer para agregar", () => {
+  it("la lista de la pieza marca con casilla los ya elegidos y ofrece el resto", () => {
     const html = render({ platform: "instagram", format: "carousel", files: ["i1", "i2"] });
 
-    // Solo tres.jpg queda para agregar.
-    expect(html).toContain("+ tres.jpg");
-    expect(html).not.toContain("+ uno.jpg");
+    expect(html).toContain("Archivos de la pieza que sirven");
+    expect(html).toMatch(/type="checkbox"[^>]*checked=""[\s\S]*?uno\.jpg/);
+    expect(html).toMatch(/type="checkbox"(?![^>]*checked="")[^>]*>[\s\S]*?tres\.jpg/);
+    expect(html).toContain("Agregar todas");
+  });
+
+  it("dice en qué otra red se usa cada archivo", () => {
+    const html = renderToStaticMarkup(
+      createElement(FormatFiles, {
+        network: { platform: "instagram", format: "carousel", files: [] },
+        library: LIB,
+        editable: true,
+        usage: { i1: ["tiktok", "instagram"] },
+        onChange: () => undefined,
+      }),
+    );
+
+    expect(html).toContain("Se usa en TikTok");
+  });
+
+  it("el formato se elige con tarjetas que dibujan su forma", () => {
+    const html = render({ platform: "instagram", format: "reel", files: ["v1"] });
+
+    expect(html).toContain('role="radiogroup"');
+    expect(html).toMatch(/role="radio" aria-checked="true"[\s\S]*?Reel/);
+    expect(html).toContain("Vertical 9:16");
+  });
+
+  it("marca el archivo que no tiene la proporción del formato", () => {
+    const html = renderToStaticMarkup(
+      createElement(FormatFiles, {
+        network: { platform: "instagram", format: "image", files: ["vert"] },
+        library: [{ ...img("vert", "vertical.jpg"), width: 1080, height: 1920 }],
+        editable: true,
+        onChange: () => undefined,
+      }),
+    );
+
+    expect(html).toContain("Instagram no acepta imágenes 9:16");
   });
 
   it("↑ ↓ y sacar: el primero no tiene ↑ habilitado y el ultimo no tiene ↓", () => {
@@ -152,8 +188,8 @@ describe("el selector de formato y archivos (F93)", () => {
     const html = render({ platform: "instagram", format: "carousel", files: ["i1", "i2"] }, { editable: false });
 
     expect(html).not.toContain("Subir uno.jpg");
-    expect(html).not.toContain("+ tres.jpg");
-    expect(html).toMatch(/<select[^>]*disabled=""/);
+    expect(html).not.toContain("Archivos de la pieza que sirven");
+    expect(html).toMatch(/role="radio"[^>]*disabled=""/);
   });
 
   it("una red con archivos propios del modelo anterior lo dice", () => {

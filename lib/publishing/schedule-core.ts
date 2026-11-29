@@ -125,6 +125,7 @@ async function loadPost(
       plannedAt: n.planned_at ?? null,
       publisher: n.publisher ?? null,
       accountId: n.account_id ?? null,
+      auto: typeof n.auto === "boolean" ? n.auto : null,
     })),
     // Con el formato ya aplicado (F93): lo que el editor muestra, lo que se
     // valida aca y lo que se publica salen de las mismas opciones.

@@ -2513,6 +2513,7 @@ completo en `docs/PROGRESS-CV4.md`.
   guardar, agregar o sacar un archivo (`lib/publishing/content-resync.ts`,
   validado antes de escribir); lo publicado solo lleva un aviso
   (`editNotices`).
+- **La proporción de un archivo contra su formato se decide en `lib/content/format-aspect.ts`** (editor y `validateNetwork`): frena solo lo que la red rechaza (imagen del feed de Instagram fuera de 4:5 a 1.91:1); lo que sale con bandas o recortado es un aviso. **«Publicar ahora» por red** es `setNetworkPublishMode({ auto: true, now: true })`, con confirmación y nunca desde el guardado automático; los botones de toda la pieza no mandan las redes de «La subo yo» (`auto === false`).
 - **"Publicado…" en el dropdown de estado** es un atajo, no un estado que se
   elige: abre la ventanita que marca varias redes a la vez
   (`markPiecePublished` → `runMarkPublished`, las mismas filas `manual`).

@@ -39,7 +39,12 @@ import { networkStateOf, type NetworkPublication } from "@/lib/content/network-s
 import type { ContentPostStatus } from "@/lib/types/database";
 import { useState } from "react";
 import { PUBLISHER_LABELS as ACCOUNT_PUBLISHER_LABELS } from "@/lib/social/accounts-schema";
-import { Tip } from "@/components/ui/tooltip";
+import { InfoTooltip, Tip } from "@/components/ui/tooltip";
+import { aspectIssues } from "@/lib/content/format-aspect";
+import { idOf } from "@/lib/content/media-library";
+import { captionView } from "@/lib/content/network-caption";
+import { publishNowBlock, publishNowOffered } from "@/lib/content/network-card";
+import { platformLabel } from "@/lib/platforms";
 
 /**
  * La fila de una red en el editor (C8).
@@ -53,12 +58,20 @@ import { Tip } from "@/components/ui/tooltip";
  * el estado y qué tiene de propio.
  */
 
+/**
+ * Lo que el post le pide a la gente. NO se publica: sirve para revisar que haya
+ * una automatizacion que responda esa palabra y, al publicar, conectar el post
+ * con ella (`settled.ts`). "link" no hace nada: solo se muestra si ya estaba.
+ */
 const CTA_LABELS: Record<CtaType, string> = {
-  none: "Ninguno",
-  comment: "Comentar",
-  dm: "Mensaje directo",
-  link: "Link",
+  none: "Nada",
+  comment: "Que comente una palabra",
+  dm: "Que te escriba por mensaje directo una palabra",
+  link: "Que vaya a un link",
 };
+
+const CTA_HELP =
+  "No se publica ni aparece en el post. Le avisa al sistema que este post pide comentar o escribir una palabra: así revisa que haya una automatización que responda esa palabra y, cuando el post sale, lo conecta con ella.";
 
 const STATE_TONES: Record<string, string> = {
   no_date: "text-muted-foreground",
@@ -129,6 +142,14 @@ export interface NetworkRowProps {
   /** Marcar como publicado a mano, con la fecha y el link (C3). */
   onMarkPublished: (input: { publishedAt: string | null; url: string | null }) => void;
   onUnmarkPublished: () => void;
+  /** El caption base de la pieza: lo que usa la red si no tiene uno propio. */
+  baseCaption?: string;
+  /** Lleva la pantalla al caption base y lo marca. */
+  onShowBaseCaption?: () => void;
+  /** Por archivo de la biblioteca, las redes que lo usan. */
+  usage?: Record<string, string[]>;
+  /** Publica esta red en este momento (ya confirmado). */
+  onPublishNow?: () => void;
 }
 
 export function NetworkRow(props: NetworkRowProps) {
@@ -176,6 +197,30 @@ export function NetworkRow(props: NetworkRowProps) {
   const accountLocked = ["scheduled", "uploading", "publishing", "published"].includes(props.publicationStatus ?? "");
   const filesMissing = lacksFiles(props.validation);
   const validation = visibleValidation(props.validation, system);
+
+  // Lo de la proporcion ya se ve al lado de cada archivo (format-files.tsx):
+  // no se repite en la lista de avisos de abajo.
+  const selectedEntries = (network.files ?? [])
+    .map((id) => props.library.find((m) => idOf(m) === id))
+    .filter((m): m is MediaEntry => Boolean(m));
+  const aspect = aspectIssues(network.platform, network.format, selectedEntries);
+  const shownAspect = new Set([...aspect.errors, ...aspect.warnings]);
+
+  const name = platformLabel(network.platform);
+  const [when, setWhen] = useState<"date" | "now">("date");
+  const nowOffered = publishNowOffered(state);
+  const nowMode = when === "now" && nowOffered;
+  const nowReason = publishNowBlock({
+    card,
+    filesMissing,
+    canSchedule: props.validation.ok && faltan.length === 0,
+  });
+
+  const [writing, setWriting] = useState(false);
+  const caption = captionView({ caption: network.caption, baseCaption: props.baseCaption ?? "", writing });
+
+  const [ctaOpen, setCtaOpen] = useState(cta.type !== "none");
+  const ctaTypes = (Object.keys(CTA_LABELS) as CtaType[]).filter((t) => t !== "link" || cta.type === "link");
 
   return (
     <li className={`rounded-lg border border-border ${BORDER_BY_STATE[state.id] ?? ""}`}>
@@ -242,24 +287,72 @@ export function NetworkRow(props: NetworkRowProps) {
 
       {open && (
         <div className="space-y-3 border-t border-border p-3">
-          <Field
-            label={`Fecha y hora en ${network.platform} · tu hora (${timeZoneLabel(props.timeZone)})`}
-            hint={
-              props.usesGeneralDate
-                ? "Es la fecha general de la pieza. Si la cambiás acá, esta red pasa a tener la suya."
-                : "Cada red tiene la suya."
-            }
-          >
-            <input
-              type="datetime-local"
-              value={isoToDatetimeInput(network.planned_at ?? null, props.timeZone)}
-              onChange={(e) =>
-                props.onChange({ planned_at: datetimeInputToIso(e.target.value, props.timeZone) })
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-medium">Cuándo se publica en {name}</span>
+              {nowOffered && props.onPublishNow && (
+                <div role="radiogroup" aria-label={`Cuándo se publica en ${name}`} className="inline-flex rounded-lg border border-border p-0.5">
+                  {(
+                    [
+                      ["date", "En una fecha"],
+                      ["now", "Ahora"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={when === value}
+                      onClick={() => setWhen(value)}
+                      className={`rounded-md px-2.5 py-1 text-xs ${
+                        when === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <Field
+              label={`Fecha y hora · tu hora (${timeZoneLabel(props.timeZone)})`}
+              hint={
+                nowMode
+                  ? "Con «Ahora» la fecha no se usa: sale en cuanto confirmes."
+                  : props.usesGeneralDate
+                    ? "Es la fecha general de la pieza. Si la cambiás acá, esta red pasa a tener la suya."
+                    : "Cada red tiene la suya."
               }
-              disabled={!editable && !canPublish}
-              className={field}
-            />
-          </Field>
+            >
+              <input
+                type="datetime-local"
+                value={isoToDatetimeInput(network.planned_at ?? null, props.timeZone)}
+                onChange={(e) =>
+                  props.onChange({ planned_at: datetimeInputToIso(e.target.value, props.timeZone) })
+                }
+                disabled={nowMode || (!editable && !canPublish)}
+                className={field}
+              />
+            </Field>
+            {nowMode && (
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  disabled={props.pending || Boolean(nowReason)}
+                  onClick={() => {
+                    const ok = window.confirm(
+                      `¿Publicar ahora en ${name}? Sale en este momento y no se puede deshacer desde acá.`,
+                    );
+                    if (ok) props.onPublishNow?.();
+                  }}
+                  className="inline-flex h-9 w-full items-center justify-center rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50 sm:w-auto"
+                >
+                  Publicar ahora en {name}
+                </button>
+                {nowReason && <p className="text-[11px] text-muted-foreground">{nowReason}</p>}
+              </div>
+            )}
+          </div>
 
           {/* "Publicar por" ya no es de la pieza (C10): es de la cuenta, en
               Integraciones (F13). Solo se avisa cuando hay mas de un camino
@@ -273,15 +366,83 @@ export function NetworkRow(props: NetworkRowProps) {
             </p>
           )}
 
-          <Field label={`Caption para ${network.platform}`} hint="Vacío = usa el caption base.">
-            <textarea
-              rows={3}
-              value={network.caption ?? ""}
-              onChange={(e) => props.onChange({ caption: e.target.value || null })}
-              disabled={!editable}
-              className={field}
-            />
-          </Field>
+          {caption.mode === "base" ? (
+            <div className="space-y-1">
+              <span className="text-xs font-medium">Caption en {name}</span>
+              <div className="rounded-lg border border-dashed border-border px-3 py-2 text-xs">
+                <p className="text-muted-foreground">
+                  {caption.basePreview ? (
+                    <>
+                      Usa el caption base: <span className="text-foreground">“{caption.basePreview}”</span>
+                    </>
+                  ) : (
+                    "Usa el caption base, que todavía está vacío."
+                  )}
+                </p>
+                <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                  {props.onShowBaseCaption && (
+                    <button
+                      type="button"
+                      onClick={props.onShowBaseCaption}
+                      className="text-primary-ink underline underline-offset-2"
+                    >
+                      Ver
+                    </button>
+                  )}
+                  {editable && (
+                    <button
+                      type="button"
+                      onClick={() => setWriting(true)}
+                      className="text-primary-ink underline underline-offset-2"
+                    >
+                      Escribir uno distinto para {name}
+                    </button>
+                  )}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <label htmlFor={`caption-${network.platform}`} className="text-xs font-medium">
+                  Caption propio para {name}
+                </label>
+                {editable && (
+                  <span className="flex gap-3 text-[11px]">
+                    {props.baseCaption?.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => props.onChange({ caption: props.baseCaption ?? "" })}
+                        className="text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                      >
+                        Copiar el caption base
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        props.onChange({ caption: null });
+                        setWriting(false);
+                      }}
+                      className="text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                    >
+                      Volver a usar el base
+                    </button>
+                  </span>
+                )}
+              </span>
+              <textarea
+                id={`caption-${network.platform}`}
+                rows={3}
+                value={network.caption ?? ""}
+                onChange={(e) => props.onChange({ caption: e.target.value || null })}
+                disabled={!editable}
+                autoFocus={writing && !network.caption}
+                placeholder={`El texto que acompaña la publicación en ${name}.`}
+                className={field}
+              />
+            </div>
+          )}
 
           {network.platform === "youtube" && (
             <Field label="Título del video">
@@ -300,74 +461,100 @@ export function NetworkRow(props: NetworkRowProps) {
             library={props.library}
             editable={editable}
             filesRequired={system}
+            usage={props.usage}
             onChange={props.onChange}
           />
 
-          {/* ── CTA ── */}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Llamado a la acción">
-              <select
-                value={cta.type}
-                onChange={(e) =>
-                  props.onChange({ cta: { ...cta, type: e.target.value as CtaType } })
-                }
-                disabled={!editable}
-                className={field}
+          {/* ── CTA: no se publica, solo conecta el post con su automatizacion ── */}
+          <div className="rounded-lg border border-border">
+            <div className="flex items-center gap-1 px-3 py-2">
+              <button
+                type="button"
+                aria-expanded={ctaOpen}
+                onClick={() => setCtaOpen(!ctaOpen)}
+                className="flex flex-1 items-center gap-1.5 text-left text-xs font-medium"
               >
-                {(Object.keys(CTA_LABELS) as CtaType[]).map((type) => (
-                  <option key={type} value={type}>
-                    {CTA_LABELS[type]}
-                  </option>
-                ))}
-              </select>
-            </Field>
+                {ctaOpen ? (
+                  <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                )}
+                Automatización de comentarios y mensajes
+                <span className="font-normal text-muted-foreground">· opcional</span>
+              </button>
+              <InfoTooltip text={CTA_HELP} label="Qué es esto" />
+            </div>
+            {ctaOpen && (
+              <div className="space-y-3 border-t border-border p-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="¿Qué le pedís a la gente en este post?">
+                    <select
+                      value={cta.type}
+                      onChange={(e) =>
+                        props.onChange({ cta: { ...cta, type: e.target.value as CtaType } })
+                      }
+                      disabled={!editable}
+                      className={field}
+                    >
+                      {ctaTypes.map((type) => (
+                        <option key={type} value={type}>
+                          {CTA_LABELS[type]}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
 
-            <Field label="Palabra clave" hint="La que el lead tiene que escribir.">
-              <input
-                value={cta.keyword ?? ""}
-                onChange={(e) =>
-                  props.onChange({ cta: { ...cta, keyword: e.target.value || null } })
-                }
-                disabled={!editable || cta.type === "none" || cta.type === "link"}
-                placeholder={cta.type === "none" ? "—" : "SISTEMA"}
-                className={field}
-              />
-            </Field>
-          </div>
+                  {(cta.type === "comment" || cta.type === "dm") && (
+                    <Field label="¿Qué palabra?" hint="La misma que tiene la automatización que responde.">
+                      <input
+                        value={cta.keyword ?? ""}
+                        onChange={(e) =>
+                          props.onChange({ cta: { ...cta, keyword: e.target.value || null } })
+                        }
+                        disabled={!editable}
+                        placeholder="Ej.: SISTEMA"
+                        className={field}
+                      />
+                    </Field>
+                  )}
+                </div>
 
-          {check && (
-            <p
-              className={`flex flex-wrap items-center gap-2 rounded-lg p-2 text-xs ${
-                check.level === "ok"
-                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                  : check.level === "warning"
-                    ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                    : "bg-muted text-muted-foreground"
-              }`}
-            >
-              <span>
-                {check.level === "ok" ? "⚡ " : "⚠ "}
-                {check.message}
-              </span>
-              {check.match ? (
-                <Link
-                  href={`/dashboard/flows/${check.match.flowId}`}
-                  className="underline underline-offset-2"
-                >
-                  Ver flow
-                </Link>
-              ) : (
-                check.keyword && (
-                  <Link
-                    href={createAutomationHref(check, props.channelId)}
-                    className="underline underline-offset-2"
+                {check && (
+                  <p
+                    className={`flex flex-wrap items-center gap-2 rounded-lg p-2 text-xs ${
+                      check.level === "ok"
+                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                        : check.level === "warning"
+                          ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                          : "bg-muted text-muted-foreground"
+                    }`}
                   >
-                    Crear automatización
-                  </Link>
-                )
-              )}
-            </p>
-          )}
+                    <span>
+                      {check.level === "ok" ? "⚡ " : "⚠ "}
+                      {check.message}
+                    </span>
+                    {check.match ? (
+                      <Link
+                        href={`/dashboard/flows/${check.match.flowId}`}
+                        className="underline underline-offset-2"
+                      >
+                        Ver flow
+                      </Link>
+                    ) : (
+                      check.keyword && (
+                        <Link
+                          href={createAutomationHref(check, props.channelId)}
+                          className="underline underline-offset-2"
+                        >
+                          Crear automatización
+                        </Link>
+                      )
+                    )}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* ── Opciones de [red], plegado y cerrado por defecto (C10) ──
               LinkedIn no tiene opciones propias (su "tipo" ya lo decide el
@@ -427,12 +614,12 @@ export function NetworkRow(props: NetworkRowProps) {
             </p>
           ))}
           {/* El error del formato ya esta en su propia linea, arriba. */}
-          {validation.errors.filter((e) => !isFormatError(e)).map((e) => (
+          {validation.errors.filter((e) => !isFormatError(e) && !shownAspect.has(e)).map((e) => (
             <p key={e} className="text-xs text-red-600 dark:text-red-400">
               {e}
             </p>
           ))}
-          {validation.warnings.map((w) => (
+          {validation.warnings.filter((w) => !shownAspect.has(w)).map((w) => (
             <p key={w} className="text-xs text-amber-600 dark:text-amber-400">
               {w}
             </p>

@@ -15,6 +15,7 @@ import { formatBytes, formatSeconds, limitsFor, YOUTUBE_SHORT_MAX_SECONDS } from
 import type { MediaEntry } from "./media";
 import { missingRequiredOptions } from "./network-options";
 import { checkFormatFiles, getFormat } from "./network-format";
+import { aspectIssues } from "./format-aspect";
 
 export interface NetworkContent {
   platform: string;
@@ -148,6 +149,13 @@ export function validateNetwork(
     } else {
       const check = checkFormatFiles(def, content.media);
       if (!check.ok) error(check.message);
+
+      // La proporcion (format-aspect.ts): error solo si la red lo rechaza
+      // (una imagen 9:16 en el feed de Instagram); si lo publica con bandas
+      // o recortado, aviso. Un archivo sin medidas no se revisa.
+      const aspect = aspectIssues(content.platform, def.id, content.media);
+      for (const message of aspect.errors) error(message);
+      for (const message of aspect.warnings) warn(message);
     }
   }
 
@@ -173,9 +181,7 @@ export function validateNetwork(
       if (seconds !== null && seconds > YOUTUBE_SHORT_MAX_SECONDS) {
         error("Un Short dura hasta 3 minutos y este video dura mas.");
       }
-      if (video?.width && video?.height && !vertical) {
-        warn("El video no es vertical: YouTube no lo va a tratar como Short.");
-      }
+      // Que sea vertical lo avisa la proporcion del formato (format-aspect.ts).
     } else if (vertical && seconds !== null && seconds <= YOUTUBE_SHORT_MAX_SECONDS) {
       // No es un error: es que va a salir en otro lado del que quiza se
       // esperaba, y eso conviene saberlo antes y no despues.

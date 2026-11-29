@@ -376,3 +376,17 @@ describe("sugerir el formato de una red desde el de la pieza", () => {
     expect(suggestFormat("instagram", "")).toBeNull();
   });
 });
+
+describe("addAllFiles", () => {
+  it("suma las que sirven en orden de la biblioteca, sin pasarse del máximo", async () => {
+    const { addAllFiles } = await import("./network-format");
+    const carousel = def("instagram", "carousel");
+    expect(addAllFiles(["i3"], carousel, LIB)).toEqual(["i3", "i1", "i2"]);
+    expect(addAllFiles([], { ...carousel, max: 2 }, LIB)).toEqual(["i1", "i2"]);
+  });
+
+  it("un formato de un solo archivo no cambia", async () => {
+    const { addAllFiles } = await import("./network-format");
+    expect(addAllFiles([], def("instagram", "reel"), LIB)).toEqual([]);
+  });
+});

@@ -291,6 +291,21 @@ proveedor, reprogramar le pide a Zernio que mueva **su propio** post
 (`updatePost`), igual que ya hacía "Programar" cuando la fila tenía
 referencia (`lib/publishing/reschedule.ts`).
 
+### Publicar ahora por red y la proporción (29/11/2026)
+
+- «Publicar ahora en {red}» (tarjeta de la red) es `runSetPublishMode` con
+  `now: true`, que llama a `runScheduleNetworks({ platform, now: true })` aunque
+  la fila ya esté en la cola. No sale dos veces: Zernio actualiza su post (no
+  crea otro) y en la cola propia se borra el job de la fecha vieja; el reclamo
+  `UPDATE … WHERE status='scheduled'` sigue siendo la guarda.
+- `planSchedule` saltea las redes con `auto === false` («La subo yo») con
+  `SELF_PUBLISHED_REASON`, en los dos modos. Una red de antes, sin `auto`,
+  sigue igual.
+- `validateNetwork` suma los errores y avisos de proporción de
+  `lib/content/format-aspect.ts`: el único error es una imagen del feed de
+  Instagram fuera de 4:5 a 1.91:1. El aviso «no es vertical» del Short de
+  YouTube salió de acá y ahora lo da la misma regla.
+
 ## Varias cuentas de la misma red (16/10/2026, migración 00236)
 
 `social_accounts` pasó de una cuenta por red a **una fila por cuenta** (índices únicos parciales `(workspace, platform, external_id)` y `(workspace, platform)` sin id). Aplica a Instagram y TikTok por Zernio; YouTube, LinkedIn y Threads siguen con la conexión OAuth única del negocio.

@@ -187,6 +187,22 @@ export function toggleFile(files: string[], id: string, def: FormatDef): string[
   return [...files, id];
 }
 
+/**
+ * "Agregar todas" en un carrusel: suma los archivos que sirven y todavia no
+ * estan, en el orden de la biblioteca, sin pasarse del maximo. Lo ya elegido
+ * conserva su orden.
+ */
+export function addAllFiles(files: string[], def: FormatDef, library: MediaEntry[]): string[] {
+  if (def.max <= 1) return files;
+  const next = [...files];
+  for (const entry of eligibleFiles(def, library)) {
+    if (next.length >= def.max) break;
+    const id = idOf(entry);
+    if (!next.includes(id)) next.push(id);
+  }
+  return next;
+}
+
 /** ↑ y ↓: sube o baja un lugar. El primero no sube y el ultimo no baja. */
 export function moveFile(files: string[], id: string, direction: "up" | "down"): string[] {
   const index = files.indexOf(id);

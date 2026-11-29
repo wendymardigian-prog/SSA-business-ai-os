@@ -271,3 +271,41 @@ describe("programar con varias cuentas de la red (00236)", () => {
     expect(result.ok).toBe(false);
   });
 });
+
+describe("«La subo yo» y los botones de toda la pieza", () => {
+  it("planSchedule saltea una red con auto false, con el motivo, en los dos modos", async () => {
+    const { planSchedule, SELF_PUBLISHED_REASON } = await import("./schedule");
+    const context = {
+      postStatus: "approved" as const,
+      perms: { publish: true },
+      connected: ["instagram", "tiktok"],
+      defaultPublishers: { instagram: "zernio", tiktok: "zernio" },
+      existing: [],
+      now: new Date("2026-11-29T12:00:00Z"),
+    };
+    const networks = [
+      { platform: "instagram", plannedAt: "2026-11-30T12:00:00Z", auto: false },
+      { platform: "tiktok", plannedAt: "2026-11-30T12:00:00Z" },
+    ];
+    for (const mode of ["scheduled", "now"] as const) {
+      const plan = planSchedule(networks, { ...context, mode });
+      expect(plan.schedule.map((s) => s.platform)).toEqual(["tiktok"]);
+      expect(plan.skipped).toEqual([{ platform: "instagram", reason: SELF_PUBLISHED_REASON }]);
+    }
+  });
+
+  it("publishNowTargets anuncia solo las que va a mandar", async () => {
+    const { publishNowTargets } = await import("./schedule");
+    expect(
+      publishNowTargets(
+        [
+          { platform: "instagram", auto: false },
+          { platform: "tiktok" },
+          { platform: "youtube", auto: true },
+          { platform: "linkedin", auto: true },
+        ],
+        { connected: ["instagram", "tiktok", "youtube"], existing: [{ platform: "youtube", status: "published" }] },
+      ),
+    ).toEqual(["tiktok"]);
+  });
+});
