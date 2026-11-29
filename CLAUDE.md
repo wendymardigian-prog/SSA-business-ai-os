@@ -344,6 +344,7 @@ Todos los secretos viven en **Supabase Vault**, nunca en el `.env` ni en el codi
 - El catalogo de proveedores esta en `lib/integrations/providers.ts`; los nombres de los secretos, en `lib/secret-names.ts`, que **no importa nada** a proposito.
 - `lib/vault-boundary.test.ts` recorre los imports reales desde cada Client Component y falla si alguno llega a `lib/vault.ts` o a `lib/supabase/server.ts`. Ya atajo dos fugas; si aparece un modulo nuevo que no puede ir al navegador, sumarlo ahi.
 - "Probar y guardar" usa la clave contra el proveedor ANTES de escribirla. Una clave revocada guardada deja la card en verde.
+- **Guardar, borrar y listar claves lo decide el permiso, no el cargo (00539)**: Owner/Admin siempre; una clave de canal (Zernio, Evolution) pide `channels.manage`, cualquier otra `integrations.manage`, y listar los nombres alcanza con `integrations.view`. La lista de claves de canal vive en `private.secret_manage_key` y en `lib/integrations/secret-permission.ts` (`secret-permission.test.ts` las compara): un canal nuevo con clave se suma a las dos. **Aplicada y registrada** el 29/11/2026 UTC (versión `20261129225401`), después de ensayarla en una transacción que se deshizo sola, con `verify-permissions-matrix --despues-de-00539` y `verify-workspace-isolation --despues-de-00143` en verde. La próxima libre es la `00540` (confirmar con `list_migrations` y las ramas locales).
 - **`readSecret` siempre con el cliente de servicio** (`createServiceClient`). Desde la 00143 `read_secret` solo la ejecuta `service_role`: ni el Owner lee una clave desde el navegador. Quien puede USAR una clave lo decide el que llama (el guard de Admin, la RLS de la conversacion), y el workspace sale siempre de la sesion, nunca del pedido. La bandeja manda con el cliente del usuario y pasa el de servicio solo para las claves (`sendChannelMessage(..., { secrets })`). Guardar, borrar y listar siguen con la sesion (ninguna devuelve un valor).
 - Doc: `docs/integraciones.md`.
 
@@ -393,7 +394,7 @@ El email **no es un modulo aparte**: entra por `channels`, `conversations` y `me
 - **`audit_log_select` NO se toca**: el permiso `audit.view` es la politica ADICIONAL `audit_log_select_audit` (00213).
 - **Las conexiones personales no cambian** (Google Calendar y Fathom, `lib/oauth/*`, `claim_oauth_refresh`): las ve y las conecta cada persona. `oauthRouteContext` tiene dos ramas: por persona, el permiso del adaptador (Google Calendar `scheduling.use`, Fathom `calls.view`); la del negocio pide `integrations.manage`.
 - **El menu y las pestanas salen de funciones puras** (`visibleNavItems`, `visibleSettingsTabs`, `tabsForViewer`, `pageActions`, `integrationSections`, `generalSectionsFor`, `visibleChannels`, `canExport`): los componentes solo las componen. `adminOnly` ya no existe, es `permissions`.
-- **Exportar CSV es `canExport`** (`lib/auth/export.ts`) en los cuatro lugares: el endpoint, la accion y el boton. Un Member no exporta (cambio aprobado M2).
+- **Exportar CSV es `canExport`** (`data.export`, `lib/auth/export.ts`) en el endpoint, la accion y el boton de lo que exporta con esa clave: las corridas de IA, las respuestas de formularios, los reportes de fin de dia y la tabla de anuncios. Gastos y Comisiones exportan con su permiso de ver (`expenses.view`, `commissions.view`); Contactos no tiene exportar. Un Member no exporta (cambio aprobado M2).
 - **La bandeja va por CUENTA conectada (00249)**: cada rol guarda en `permissions.channels` «todas las cuentas» (incluye las futuras) o una lista por cuenta, cada una con su alcance (solo asignadas / + sin asignar / todas) y «responde». Lo aplica la base (`can_see_conversation` decide por la cuenta; ver un chat deja ver la ficha del contacto) y la pantalla usa las mismas reglas (`lib/auth/channel-permissions.ts`, gemelas SQL con `channel-permissions.cases.json`): el menú de cuentas, el composer y los 403 de envío, borradores, reacciones, adjuntos y recursos. Las seis claves `inbox.<red>.*` y el alcance `conversations` se retiraron. Resumen en `docs/roles.md`, «La bandeja por cuenta».
 - **Cambios del Member** (todos con test y el comentario "cambio aprobado"): M9 (Extra I) ve sus propias comisiones: `commissions.view` con alcance `own`, nada más (el Member ve «Finanzas» solo por eso); M1 no importa contactos, M2 no exporta, M3 no ve webhooks, M6 no ve Broadcasts, M7 lo que publica se dispara de verdad (la tabla `triggers` pide `flows.edit`), M8 entra a Integraciones por la URL y ve solo "Mis conexiones", M10 edita el contenido de su pieza (o la asignada) en cualquier estado, sin poder mover el estado fuera de Borrador / En producción / En revisión (00253), M12 ve y edita diseños del Diseñador IA (`designer.view` y `designer.edit`, 00319; no publica, no emite ni anula). Owner y Admin: ninguno. `lib/auth/access-matrix.characterization.test.ts` guarda la foto y falla si Owner o Admin cambian o el Member cambia fuera de esa lista.
 
@@ -868,7 +869,7 @@ en `docs/contenido.md`, `docs/publicacion.md` y `docs/atribucion.md`.
   recalcula `record_contact_touch` desde la tabla). Hay tres formas guardadas
   (canonica, clicks, plana) y `readAttribution` devuelve siempre la canonica. Las
   viejas no se borran.
-- **Instagram no crea contactos por comentar; TikTok si, anonimos.** Solo se
+- **Comentar crea un contacto segun una opcion por red** (`comments_create_contact`, `lib/attribution/settings.ts`): Instagram apagado por defecto, TikTok prendido (anonimos). Solo se
   cuenta como lead por comentario el contacto cuyo PRIMER toque fue ese
   comentario, una vez por pieza. Nada de atribuir desde un DM por palabra clave.
 - **Pilares y ofertas no se borran, se archivan** (la tabla no tiene policy de
@@ -1219,7 +1220,7 @@ hora y duracion, tareas en el calendario, arrastre de agendas y fusion real de c
 
 - **La fusion de contactos es `merge_contacts` (00207), una sola transaccion, solo `service_role`.** Cubre las 25 relaciones de `CONTACT_MERGE_TABLES` (la 00247 suma `contact_status_changes`)
   (`lib/contacts/merge.ts`). **Una tabla nueva con `contact_id` se suma a la funcion y a esa lista en el mismo cambio**: `verify-contact-merge.mjs`
-  lee el catalogo y falla si falta una. `linkContacts` sigue siendo Owner/Admin y delega con el cliente de servicio. Despues de fusionar se va a la ficha
+  lee el catalogo y falla si falta una. `linkContacts` pide `contacts.merge` y delega con el cliente de servicio. Despues de fusionar se va a la ficha
   del principal (el duplicado queda borrado), con el resultado como cuentas en la URL.
 - **La regla de fechas es del SISTEMA, no de lo que la persona ve.** Completar un bloqueante corrige a TODAS sus dependientes transitivas
   (`task_shift_context`); los permisos no cambian (hay que poder editar y ver ESE bloqueante). Lo que la persona no ve se resume sin titulo, y sus
@@ -1345,7 +1346,7 @@ cuentan los toques que pueden traer datos de anuncio)** y `00195` (`ads_crm_metr
   organico `content_label` es el titulo de la publicacion (00194, `touchMetaInput`).
 - **El vinculo automatico NUNCA pisa un `manual` ni un `ignored`** (ni el trigger, ni `rematch_meta_touches`, ni el sync). Vincular, ignorar y quitar van
   por `set_touch_meta_match` (atomica: actualiza el toque y recalcula `contacts.attribution`) desde `lib/actions/meta-match.ts`, que exige
-  `settings.manage`, que el toque sea del workspace de la SESION y que quien vincula pueda ver el contacto; queda en `audit_log`.
+  `settings.general`, que el toque sea del workspace de la SESION y que quien vincula pueda ver el contacto; queda en `audit_log`.
 - **`contacts.attribution` es una copia derivada**: `private.refresh_contact_attribution` usa el mismo orden que `record_contact_touch`
   (`occurred_at`, `created_at`, `id`). `meta_match_status` solo se escribe ahi cuando no es `none`.
 - **El catalogo de Meta nunca se borra** y el sync de entidades es independiente del de metricas (un fallo de uno no frena al otro). Un tope de paginas o el
@@ -2537,10 +2538,11 @@ Tareas, que ahora solo redirige). Rama `feat/agentes-ia-tareas`.
 
 ## Lo que no se puede romper
 
-- **El catalogo unico de tareas es `lib/ai-tasks/catalog.ts`.** Seis tareas:
-  las cuatro de `BACKGROUND_TASKS` (clasificacion de mensajes, resumen,
-  clasificacion al cierre, indexacion) mas transcripcion de audio y
-  descripcion de imagenes, que gastan IA pero nunca tuvieron pantalla propia.
+- **El catalogo unico de tareas es `lib/ai-tasks/catalog.ts`.** Ocho tareas de
+  base: las cuatro de `BACKGROUND_TASKS` (clasificacion de mensajes, resumen,
+  clasificacion al cierre, indexacion), transcripcion de audio y descripcion de
+  imagenes (que gastan IA pero nunca tuvieron pantalla propia) y las dos de
+  anuncios (`ads_analysis`, `ads_matching`); mas las tres de Grabaciones.
   Sumar una tarea es una entrada ahi, no una pantalla nueva.
 - **"Clasificacion al cierre" no tiene `agent_runs.source` propio**: corre
   adentro del run de `conversation_summary`. El filtro de Origen de Corridas
@@ -2567,7 +2569,7 @@ Tareas, que ahora solo redirige). Rama `feat/agentes-ia-tareas`.
 - **"Topes y avisos" arranca colapsada**, en una linea ("Sin topes" o un
   resumen chico). Mismo componente en Agentes IA y en la pestaña Costos de
   un agente.
-- **Las siete tareas tienen las mismas cinco pestañas** (Cómo funciona,
+- **Todas las tareas tienen las mismas cinco pestañas** (Cómo funciona,
   Configuración, Instrucciones, Corridas, Costos; `lib/ai-tasks/tabs.ts`). Lo
   propio de cada una lo declara el catálogo (`control`, `instructions`,
   `modelSource`); "Cómo funciona" lee los topes de las constantes reales
@@ -2689,6 +2691,17 @@ Cada persona con **«Usar el MCP»** (`mcp.usar`; Owner y Admin siempre, el Memb
 node scripts/build-mcp-catalog.mjs --check
 MCP_APP_URL=http://localhost:3000 node scripts/verify-mcp.mjs --remota   # permisos, confirmación, RLS, SQL, Conocimiento y, con el OAuth Server prendido, el flujo OAuth
 ```
+
+# Manual del sistema (lo que lee el asistente)
+
+`guias/manual/` tiene un capítulo por módulo, en lenguaje simple y sin marca (viaja a cada copia; `docs/` no): para qué sirve, cómo se usa, cómo decide por dentro, preguntas frecuentes y qué no hace. El «Asistente del equipo» lo lee con la herramienta `consultar_manual` (`lib/manual/`, sin embeddings ni gasto) y explica un caso real de atribución con `explicar_atribucion` (`lib/attribution/explain.ts`, con la sesión de la persona). El agente de leads no ve ninguna de las dos. Una herramienta nueva del asistente aparece prendida en los asistentes que ya existen, salvo que alguien la haya apagado (`effectiveAssistantToolKeys`, sin migración).
+
+## Lo que no se puede romper
+
+- **Si cambia cómo funciona o cómo se usa un módulo, su capítulo se actualiza EN EL MISMO CAMBIO.** Cada capítulo nombra en `cubre` los archivos con las reglas que explica (sobre todo los `*.cases.json`) y guarda su `huella`. `lib/manual/manual-freshness.test.ts` falla si uno de esos archivos cambió y el capítulo no se revisó; arreglarlo es corregir el texto y recién ahí `node scripts/manual-huellas.mjs --actualizar <capitulo>`. Actualizar la huella sin leer el capítulo es mentirle al asistente.
+- **`lib/manual/manual-structure.test.ts`** exige las cinco secciones y que cada pantalla del menú (`lib/nav/items.ts`) tenga su capítulo: un ítem nuevo del menú trae su capítulo. Prohíbe código, rutas, fechas, números de migración y nombres propios en el texto.
+- **Un capítulo de un módulo que no viaja a la plantilla de estudiantes** lleva `modulo_plantilla` y su ruta en los `paths` de ese módulo (`scripts/plantilla/manual-modulos.test.ts`); un capítulo común que nombra uno de esos módulos lo envuelve en `<!-- @plantilla-desde(...) -->`. En la plantilla de estudiantes la prueba de huellas no corre (el export saca partes de los archivos que cubre).
+- **Lo que el manual dice tiene que salir del código**, no de `docs/` ni de este archivo, que a veces quedan viejos.
 
 # Buenas practicas de desarrollo
 

@@ -37,10 +37,13 @@ describe("capa de herramientas propia", () => {
       expect(t.permission).toMatch(/^[a-z_]+\.[a-z_]+$/);
       expect(t.params).toBeDefined();
     }
-    // Decisión de producto (18/11/2026): lee contactos, conversaciones, tareas, agenda, servicios y Conocimiento; propone tarea y nota.
+    // Decisión de producto: lee contactos, conversaciones, tareas, agenda, servicios y Conocimiento; propone tarea y nota.
+    // Después se sumaron el manual del sistema y la explicación de la atribución de un contacto (las dos solo leen).
     expect([...DEFAULT_ASSISTANT_TOOL_KEYS].sort()).toEqual(
       [
         "buscar_conocimiento",
+        "consultar_manual",
+        "explicar_atribucion",
         "crear_nota",
         "crear_tarea", // @plantilla-quitar(tareas)
         "ver_agenda",
@@ -69,7 +72,8 @@ describe("capa de herramientas propia", () => {
     expect(keys).toContain("ver_agenda");
     expect(keys).not.toContain("crear_nota");
     expect(keys).not.toContain("buscar_conocimiento");
-    expect(Object.keys(asAiSdkTools(ctx(["assistant.use", "bookings.view"]), { agentId: null, runId: null }))).toEqual(["ver_agenda"]);
+    // El manual no toca datos del negocio: lo tiene cualquiera que use el asistente.
+    expect(Object.keys(asAiSdkTools(ctx(["assistant.use", "bookings.view"]), { agentId: null, runId: null })).sort()).toEqual(["consultar_manual", "ver_agenda"]);
   });
 
   it("solo las habilitadas para el asistente", () => {
@@ -109,5 +113,32 @@ describe("capa de herramientas propia", () => {
 
   it("parámetros que no cumplen el esquema: inválido, sin ejecutar", async () => {
     expect(await runPersonTool(ctx(["assistant.use", "contacts.edit"]), "crear_nota", { contacto_id: "no-es-uuid", texto: "" }, { byAi: false, approved: true })).toMatchObject({ ok: false, code: "invalid" });
+  });
+});
+
+describe("effectiveAssistantToolKeys", () => {
+  it("sin lista guardada: todas", async () => {
+    const { effectiveAssistantToolKeys, DEFAULT_ASSISTANT_TOOL_KEYS } = await import("./registry");
+    expect(effectiveAssistantToolKeys(null, null)).toEqual([...DEFAULT_ASSISTANT_TOOL_KEYS]);
+    expect(effectiveAssistantToolKeys([], {})).toEqual([...DEFAULT_ASSISTANT_TOOL_KEYS]);
+  });
+
+  it("un asistente viejo recibe prendidas las herramientas que se sumaron después", async () => {
+    const { effectiveAssistantToolKeys } = await import("./registry");
+    const keys = effectiveAssistantToolKeys(["ver_contactos", "buscar_conocimiento"], {});
+    expect(keys).toEqual(expect.arrayContaining(["ver_contactos", "buscar_conocimiento", "consultar_manual", "explicar_atribucion"]));
+    expect(keys).not.toContain("crear_nota");
+  });
+
+  it("lo que la persona apagó al guardar sigue apagado", async () => {
+    const { effectiveAssistantToolKeys, PERSON_TOOLS } = await import("./registry");
+    const known = PERSON_TOOLS.map((t) => t.key);
+    const keys = effectiveAssistantToolKeys(["ver_contactos"], { assistant_known_tools: known });
+    expect(keys).toEqual(["ver_contactos"]);
+  });
+
+  it("una clave guardada que ya no existe se ignora", async () => {
+    const { effectiveAssistantToolKeys } = await import("./registry");
+    expect(effectiveAssistantToolKeys(["ver_contactos", "vieja"], { assistant_known_tools: ["ver_contactos", "vieja"] })).not.toContain("vieja");
   });
 });

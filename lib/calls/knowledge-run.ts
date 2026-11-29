@@ -2,8 +2,9 @@
  * Mandar UNA llamada a la base de conocimiento (F31). Es lo que corre el job
  * `call_index_knowledge`.
  *
- * Solo llamadas de venta (`cierre`, `seguimiento`, `triaje`) con transcripcion:
- * una reunion de equipo NUNCA entra (ni por boton ni en automatico). El documento
+ * Cualquier llamada con transcripcion y tipo, salvo una reunion de equipo o una a
+ * la que nadie vino (`NOT_KNOWLEDGE_TYPES`): esas NUNCA entran (ni por boton ni en
+ * automatico). El documento
  * es siempre interno (`internal_only = true`) y lleva la etiqueta `llamadas`: lo
  * que se dijo en una llamada no llega al agente que habla con leads. Mandar dos
  * veces la misma llamada deja UN documento: el segundo reemplaza al primero.
@@ -17,7 +18,6 @@ import { ideaDate } from "./summary";
 
 type Db = SupabaseClient<Database>;
 
-/** Los tipos de llamada que entran a Conocimiento. */
 /** Nunca va a Conocimiento una reunion de equipo ni una a la que nadie vino. El resto lo decide el analizador. */
 export const NOT_KNOWLEDGE_TYPES = ["equipo", "no_show"] as const;
 export const KNOWLEDGE_TAG = "llamadas";

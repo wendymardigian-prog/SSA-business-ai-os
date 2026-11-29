@@ -235,7 +235,7 @@ export function SequenceEditor({ sequence, canEdit, aiProviders }: SequenceEdito
 
         {!canEdit && (
           <p className="mb-4 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-            Estás viendo la secuencia. Crear y editar secuencias es de Owner y Admin.
+            Estás viendo la secuencia. Para crearla o editarla hace falta el permiso «Editar secuencias».
           </p>
         )}
 

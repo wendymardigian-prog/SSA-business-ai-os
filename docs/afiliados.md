@@ -38,9 +38,10 @@ El trigger sobre `contact_touches` (`trg_affiliate_touch`) toma el `ref` del toq
   «Editar venta», con motivo, después de guardar la venta (`setSaleAffiliate`). Quien solo tiene `affiliates.assign`
   ve «Editar» con únicamente el afiliado. La sesión no puede tocar `sales` (AF010).
 - El destinatario «El afiliado de la venta» (`sale_affiliate`) en las reglas de comisión, con «si también es el
-  vendedor: pagar las dos / solo la mayor» (`when-also-seller.cases.json`) y la condición por tipo de afiliado.
+  vendedor: pagar las dos / solo la mayor» (`when_also_seller`, `when-also-seller.cases.json`) y la condición por tipo de afiliado.
+  «Pagar las dos / solo la mayor» existe en la regla y en el motor, pero todavía no tiene pantalla: sin dato, paga las dos.
 - Una comisión se puede editar a mano (`commission_edit`, queda `edited_manually`); los recálculos nunca la pisan.
-- Al dar de baja a alguien del equipo, sus asignaciones vigentes se avisan (F105).
+- El aviso de las asignaciones vigentes al dar de baja a alguien del equipo (F105) **no está construido**.
 
 ## Pantallas
 

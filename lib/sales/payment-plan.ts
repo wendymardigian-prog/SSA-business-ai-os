@@ -9,7 +9,7 @@
  *   reservation_installments   reserva + cuotas
  *   subscription               a mano: importe del ciclo, sin cuadre ni saldo
  *
- * La última cuota absorbe el redondeo: 1250 en 3 → 416,67 · 416,67 · 416,66.
+ * Los céntimos del redondeo van a las primeras cuotas: 1250 en 3 → 416,67 · 416,67 · 416,66.
  * Las fechas mensuales conservan el día de la primera: del 31 de enero caen el 28
  * (o 29) de febrero y el 31 de marzo.
  */

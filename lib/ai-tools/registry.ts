@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { createTaskCore } from "@/lib/tasks/core"; // @plantilla-quitar(tareas)
 import { searchKnowledgeForPerson } from "@/lib/knowledge/person-search";
+import { loadManual } from "@/lib/manual/load";
+import { searchManual } from "@/lib/manual/search";
+import { explainAttribution, type ExplainTouchRow } from "@/lib/attribution/explain";
+import { touchMetaIds } from "@/lib/attribution/meta-link";
+import { loadMetaNamesByIds } from "@/lib/attribution/meta-names";
 import { NO_ACCESS_MESSAGE, type PersonToolContext, type PersonToolDefinition } from "./types";
 
 /**
@@ -170,6 +175,83 @@ const searchKnowledge: PersonToolDefinition<{ consulta: string }> = {
   },
 };
 
+const readManual: PersonToolDefinition<{ consulta?: string; capitulo?: string }> = {
+  key: "consultar_manual",
+  label: "Consultar el manual del sistema",
+  description:
+    "Busca en el manual del sistema cómo funciona y cómo se usa cada módulo (contactos, bandeja, agenda, atribución, anuncios, automatizaciones, etc.). Sin parámetros devuelve el índice de capítulos; con «capitulo», ese capítulo; con «consulta», las secciones que coinciden. Usalo ante cualquier pregunta sobre el sistema y decí de qué capítulo sale la respuesta.",
+  access: "read",
+  // No toca datos del negocio: alcanza con poder usar el asistente.
+  permission: "assistant.use",
+  params: z.object({
+    consulta: z.string().trim().max(300).optional(),
+    capitulo: z.string().trim().max(80).optional(),
+  }),
+  fields: [],
+  summarize: (i) => (i.capitulo ? `Leer el capítulo «${i.capitulo}» del manual` : i.consulta ? `Buscar «${i.consulta}» en el manual` : "Ver el índice del manual"),
+  async run(_ctx, input) {
+    const chapters = loadManual();
+    if (chapters.length === 0) return { ok: false, code: "failed", message: "No pude leer el manual del sistema." };
+    const result = searchManual(chapters, input);
+    if (result.kind === "index") {
+      const message =
+        result.reason === "empty" ? "Índice del manual." : "No encontré eso en el manual. Estos son los capítulos: pedí el que corresponda con «capitulo».";
+      return { ok: true, data: { indice: result.index }, message };
+    }
+    return {
+      ok: true,
+      data: { secciones: result.hits, recortado: result.truncated },
+      message: `${result.hits.length} sección(es) del manual${result.truncated ? " (recortado: pedí un capítulo puntual para ver más)" : ""}.`,
+    };
+  },
+};
+
+const TOUCH_COLUMNS =
+  "id, occurred_at, origin, source, medium, campaign, content_label, term, channel, content_post_id, fbclid, meta_campaign_id, meta_adset_id, meta_ad_id, meta_match_status, meta_match_method, meta_match_reason";
+
+const explainContactAttribution: PersonToolDefinition<{ contacto_id: string }> = {
+  key: "explicar_atribucion",
+  label: "Explicar la atribución de un contacto",
+  description:
+    "Explica de dónde llegó un contacto: cada toque (cómo llegó, fuente, medio, campaña, canal), el primero y el último, y cómo se vinculó cada uno con una campaña, un conjunto o un anuncio de Meta (o por qué no). Para buscar el id del contacto, usá ver_contactos.",
+  access: "read",
+  permission: "contacts.view",
+  params: z.object({ contacto_id: uuid }),
+  fields: [],
+  summarize: () => "Explicar de dónde llegó un contacto",
+  async run(ctx, input) {
+    // Con la sesión: si la persona no ve el contacto, la RLS no devuelve ni el contacto ni sus toques.
+    const { data: contact, error: contactError } = await ctx.supabase
+      .from("contacts")
+      .select("id")
+      .eq("id", input.contacto_id)
+      .eq("workspace_id", ctx.workspaceId)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (contactError) {
+      console.error("[ai-tools] no pude leer el contacto:", contactError.code ?? "?");
+      return { ok: false, code: "failed", message: "No pude leerlo ahora. Probá de nuevo en un rato." };
+    }
+    if (!contact) return { ok: false, code: "no_access", message: NO_ACCESS_MESSAGE };
+    const { data, error } = await ctx.supabase
+      .from("contact_touches")
+      .select(TOUCH_COLUMNS)
+      .eq("workspace_id", ctx.workspaceId)
+      .eq("contact_id", input.contacto_id)
+      .order("occurred_at", { ascending: true })
+      .limit(200);
+    if (error) {
+      console.error("[ai-tools] no pude leer los toques:", error.code ?? "?");
+      return { ok: false, code: "failed", message: "No pude leerlo ahora. Probá de nuevo en un rato." };
+    }
+    const touches = (data ?? []) as unknown as ExplainTouchRow[];
+    // Los nombres del catálogo, también con la sesión: sin permiso para ver anuncios, se muestran los ids.
+    const names = await loadMetaNamesByIds(ctx.supabase as never, ctx.workspaceId, touches.map(touchMetaIds));
+    const explanation = explainAttribution(touches, names, ctx.timeZone);
+    return { ok: true, data: explanation, message: `${explanation.total_toques} toque(s).` };
+  },
+};
+
 // @plantilla-desde(tareas)
 const createTask: PersonToolDefinition<{ titulo: string; descripcion?: string; fecha?: string; contacto_id?: string }> = {
   key: "crear_tarea",
@@ -233,12 +315,43 @@ export const PERSON_TOOLS: readonly PersonToolDefinition<never>[] = [
   readAgenda,
   readServices, // @plantilla-quitar(servicios)
   searchKnowledge,
+  readManual,
+  explainContactAttribution,
   createTask, // @plantilla-quitar(tareas)
   createNote,
 ] as unknown as readonly PersonToolDefinition<never>[];
 
 /** Las que ofrece el asistente si nadie eligió otras: todas. */
 export const DEFAULT_ASSISTANT_TOOL_KEYS: readonly string[] = PERSON_TOOLS.map((t) => t.key);
+
+/**
+ * Las herramientas que existían cuando se creó el asistente, antes de que se guardara qué herramientas conocía
+ * cada uno. Un asistente que nunca guardó `tools_config.assistant_known_tools` conocía estas.
+ */
+export const ASSISTANT_TOOLS_KNOWN_BEFORE_TRACKING: readonly string[] = [
+  "ver_contactos",
+  "ver_conversaciones",
+  "ver_tareas",
+  "ver_agenda",
+  "ver_servicios",
+  "buscar_conocimiento",
+  "crear_tarea",
+  "crear_nota",
+];
+
+/**
+ * Las herramientas que ofrece de verdad un asistente. Una herramienta nueva (que no existía cuando alguien guardó la
+ * lista) aparece prendida; una que la persona apagó sigue apagada. Así sumar una herramienta no exige tocar la base.
+ * Pura.
+ */
+export function effectiveAssistantToolKeys(allowedTools: readonly string[] | null | undefined, toolsConfig: unknown): string[] {
+  if (!allowedTools || allowedTools.length === 0) return [...DEFAULT_ASSISTANT_TOOL_KEYS];
+  const raw = toolsConfig && typeof toolsConfig === "object" ? (toolsConfig as Record<string, unknown>).assistant_known_tools : undefined;
+  const known = new Set(Array.isArray(raw) ? raw.filter((k): k is string => typeof k === "string") : ASSISTANT_TOOLS_KNOWN_BEFORE_TRACKING);
+  const out = new Set(allowedTools.filter((k) => DEFAULT_ASSISTANT_TOOL_KEYS.includes(k)));
+  for (const key of DEFAULT_ASSISTANT_TOOL_KEYS) if (!known.has(key)) out.add(key);
+  return DEFAULT_ASSISTANT_TOOL_KEYS.filter((k) => out.has(k));
+}
 
 export function getPersonTool(key: string): PersonToolDefinition<unknown> | null {
   return (PERSON_TOOLS.find((t) => t.key === key) as PersonToolDefinition<unknown> | undefined) ?? null;

@@ -5,7 +5,8 @@
  *  - Siempre a una persona concreta (`recipient_id`): nunca el atajo «null = Owner/Admin».
  *  - NUNCA a quien hizo la accion.
  *  - Nada de esto frena ni revierte la operacion: `sendTaskNotifications` no lanza.
- *  - Sin email ni WhatsApp: solo campana.
+ *  - Aca solo se crea el aviso de la campana. Por defecto va solo a la campana, pero cada persona puede sumarle email,
+ *    WhatsApp o Slack en sus preferencias (`lib/notifications/preferences.ts`); los manda el job `notification_deliver`.
  *
  * `plan*` son funciones PURAS que dicen a quien y que avisar; `sendTaskNotifications` las escribe.
  */

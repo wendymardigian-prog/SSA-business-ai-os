@@ -1130,9 +1130,27 @@ try {
     { const { error } = await svc.from("social_accounts")
         .insert({ workspace_id: ws.id, platform: "youtube", username: "otra" });
       check(!!error, "no se pueden tener dos cuentas de la misma red en un workspace"); }
-    { const { error } = await svc.from("oauth_connections")
-        .insert({ workspace_id: ws.id, provider: "google", vault_secret_prefix: "otro" });
-      check(!!error, "no se pueden tener dos conexiones del mismo proveedor en un workspace"); }
+    // Desde la 00374 Google admite varios canales de YouTube por negocio (uno por fila, el id del canal en
+    // external_account_id), pero no el MISMO canal dos veces. El resto de los proveedores, una conexion por negocio.
+    { const extra = [];
+      const ins = (row) => svc.from("oauth_connections")
+        .insert({ workspace_id: ws.id, vault_secret_prefix: `oauth_zz_${randomUUID().slice(0, 8)}`, ...row }).select("id").maybeSingle();
+      const a = await ins({ provider: "google", external_account_id: "UCzz-test-canal-1" });
+      if (a.data) extra.push(a.data.id);
+      check(!a.error, "se puede conectar un canal de YouTube mas en el mismo workspace", a.error?.message);
+      const b = await ins({ provider: "google", external_account_id: "UCzz-test-canal-1" });
+      if (b.data) extra.push(b.data.id);
+      check(!!b.error, "no se puede conectar dos veces el mismo canal de YouTube en un workspace");
+      const c = await ins({ provider: "linkedin" });
+      if (c.data) extra.push(c.data.id);
+      check(!c.error, "se puede conectar LinkedIn", c.error?.message);
+      const d = await ins({ provider: "linkedin" });
+      if (d.data) extra.push(d.data.id);
+      check(!!d.error, "no se pueden tener dos conexiones de LinkedIn en un workspace");
+      if (extra.length) {
+        const { error } = await svc.from("oauth_connections").delete().in("id", extra);
+        check(!error, "limpieza de las conexiones de prueba", error?.message);
+      } }
     { const { error } = await svc.from("oauth_connections")
         .insert({ workspace_id: wsOtro.id, provider: "google", vault_secret_prefix: "oauth_google_otro" });
       check(!error, "pero otro workspace si puede conectar el mismo proveedor", error?.message); }

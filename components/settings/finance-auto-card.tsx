@@ -135,7 +135,7 @@ export function FinanceAutoCard({
           )}
         </Section>
 
-        <Section title="Cierre del mes" hint="Cuando pasan estos días desde que termina un mes, el sistema lo cierra solo y los automáticos de ese mes dejan de cambiar. 0 = el mismo día que termina.">
+        <Section title="Cierre del mes" hint="Cuando pasan estos días desde que termina un mes, el sistema lo cierra solo y los automáticos de ese mes dejan de cambiar. Con 0 (o 1), se cierra al día siguiente de que termina.">
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="finance-auto-close" className="text-sm">Cerrar automáticamente a los</label>
             <input

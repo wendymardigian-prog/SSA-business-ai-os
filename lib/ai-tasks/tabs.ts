@@ -1,5 +1,5 @@
 /**
- * Las pestañas de una tarea de IA: las MISMAS cinco para las siete tareas.
+ * Las pestañas de una tarea de IA: las MISMAS cinco para todas las tareas (`AI_TASK_IDS`).
  * Si una no aplica (Instrucciones en una tarea que no usa un modelo de
  * lenguaje, por ejemplo), la pestaña igual está y dice por qué, en vez de
  * desaparecer: así todas las tareas se leen igual.
