@@ -13,7 +13,10 @@
  *   lo decide el que llama (el guard de Admin, la RLS de la conversacion), y
  *   el workspace sale siempre de la sesion, nunca del pedido.
  *   `storeSecret`, `deleteSecret` y `listSecretNames` siguen con el cliente
- *   del usuario: ninguna devuelve un valor.
+ *   del usuario: ninguna devuelve un valor. Desde la 00539 la base deja pasar
+ *   por PERMISO, no por cargo (`channels.manage` para las claves de canal,
+ *   `integrations.manage` para el resto; listar, tambien `integrations.view`):
+ *   ver `lib/integrations/secret-permission.ts`.
  * - Solo desde el servidor. Nunca importar esto en un Client Component: lo
  *   verifica lib/vault-boundary.test.ts siguiendo los imports.
  * - El valor del secret nunca se loguea ni se mete en un mensaje de error:
@@ -38,7 +41,7 @@ export function isReadWithUserSession(message: string): boolean {
   return message.includes("permission denied for function read_secret");
 }
 
-/** Mensaje de la RPC cuando el usuario no es owner/admin del workspace. */
+/** Mensaje de la RPC cuando la persona no tiene el permiso de esa clave (00539) o no es del workspace. */
 export function isForbiddenSecretError(message: string): boolean {
   return message.includes("forbidden") || message.includes("permission denied");
 }

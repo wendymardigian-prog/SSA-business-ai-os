@@ -17,6 +17,7 @@
  * simultaneo con otro verify-*: comparten el prefijo y se pisan la limpieza.
  *
  *   node scripts/verify-permissions-matrix.mjs
+ *   node scripts/verify-permissions-matrix.mjs --despues-de-00539   # ademas, las claves de Vault por permiso
  */
 
 import { createClient } from "@supabase/supabase-js";
@@ -31,6 +32,8 @@ const env = Object.fromEntries(
 );
 const URL = env.NEXT_PUBLIC_SUPABASE_URL, ANON = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const svc = createClient(URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+
+const AFTER_00539 = process.argv.includes("--despues-de-00539");
 
 let failures = 0;
 let checks = 0;
@@ -318,6 +321,56 @@ try {
     }
     // Un caso "positivo" que no se probo nunca es una prueba vacia: tiene que haber al menos una persona que pueda.
     check(rows.some(([, , e]) => e === true), `${c.name}: hay al menos una persona que PUEDE (prueba positiva)`);
+  }
+
+  // ---- Claves de Vault (00539): guardar y borrar las decide el permiso de ESE secreto; listar nombres, cualquiera de
+  // las tres claves de integraciones. Sin la bandera se prueba lo de antes: solo Owner y Admin.
+  if (AFTER_00539) {
+    console.log("\n— Vault: guardar, borrar y listar claves por permiso —");
+    const BUSINESS = `zz_test_negocio_${uid()}`; // cualquier nombre que no es de un canal pide integrations.manage
+    const CHANNEL = "zernio_api_key"; // de un canal: pide channels.manage (es el workspace de prueba)
+    const can = async (actor, rpc, args) => {
+      const { error } = await actor.client.rpc(rpc, { workspace_id: ws.id, ...args });
+      return { ok: !error, error };
+    };
+    try {
+    const vaultRows = [
+      // [quien, actor, guarda negocio, guarda canal, lista]
+      ["el Owner", owner, true, true, true],
+      ["un Admin", admin, true, true, true],
+      ["un Member de sistema", member, false, false, false],
+      ["un rol con solo integrations.manage", await customActor(["integrations.manage"]), true, false, true],
+      ["un rol con solo channels.manage", await customActor(["channels.manage"]), false, true, true],
+      ["un rol con solo integrations.view", await customActor(["integrations.view"]), false, false, true],
+      ["un rol con una clave sin relacion", await customActor(["dashboards.chat.view"]), false, false, false],
+    ];
+    for (const [who, actor, business, channel, list] of vaultRows) {
+      for (const [name, expected] of [[BUSINESS, business], [CHANNEL, channel]]) {
+        const stored = await can(actor, "store_secret", { secret_name: name, secret_value: `zz-test-${uid()}` });
+        check(stored.ok === expected, `${who} ${expected ? "PUEDE" : "NO puede"} guardar ${name === CHANNEL ? "una clave de canal" : "una clave del negocio"}`,
+          stored.ok === expected ? undefined : stored.error?.message ?? "la guardo");
+        if (!expected) check(/forbidden/.test(stored.error?.message ?? ""), `${who}: el rechazo es "forbidden"`, stored.error?.message);
+        // Borrar: se siembra con el servidor y se prueba con la persona.
+        await svc.rpc("store_secret", { workspace_id: ws.id, secret_name: name, secret_value: "zz-test-semilla" });
+        const removed = await can(actor, "delete_secret", { secret_name: name });
+        check(removed.ok === expected, `${who} ${expected ? "PUEDE" : "NO puede"} borrar ${name === CHANNEL ? "una clave de canal" : "una clave del negocio"}`,
+          removed.ok === expected ? undefined : removed.error?.message ?? "la borro");
+      }
+      await svc.rpc("store_secret", { workspace_id: ws.id, secret_name: BUSINESS, secret_value: "zz-test-semilla" });
+      const { data: names, error: listErr } = await actor.client.rpc("list_secret_names", { workspace_id: ws.id });
+      const listed = !listErr && (names ?? []).includes(BUSINESS);
+      check(listed === list, `${who} ${list ? "PUEDE" : "NO puede"} ver los nombres de las claves`, listed === list ? undefined : listErr?.message ?? "los vio");
+    }
+    // Lo que no se puede: ver el valor (solo el servidor, 00143), aunque tenga el permiso.
+    { const { data, error } = await (await customActor(["integrations.manage"])).client.rpc("read_secret", { workspace_id: ws.id, secret_name: BUSINESS });
+      check(!!error && data == null, "un rol con integrations.manage NO puede leer el valor de una clave", error?.message ?? "lo leyo"); }
+    } finally {
+      // Las claves de Vault no se van con el workspace: se borran aca, pase lo que pase.
+      for (const name of [BUSINESS, CHANNEL]) {
+        const { error } = await svc.rpc("delete_secret", { workspace_id: ws.id, secret_name: name });
+        check(!error, `limpieza de la clave ${name}`, error?.message);
+      }
+    }
   }
 
   console.log(`\n${checks} comprobaciones sobre ${cases.length} casos.`);
