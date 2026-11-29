@@ -38,8 +38,13 @@ Lo garantiza la base, no la pantalla:
   arma la base (`vault_secret_key`, migración 00017). El nombre que llega de
   afuera no puede tener `:`, así que no hay forma de apuntar a otro workspace.
 - `store_secret`, `delete_secret` y `list_secret_names` comprueban con
-  `auth.uid()` que quien llama es Owner o Admin de **ese** workspace. Si no,
-  responden `forbidden`. Solo el service role (webhooks, cron) pasa sin ese
+  `auth.uid()` que quien llama tiene permiso en **ese** workspace. Si no,
+  responden `forbidden`. Desde la migración 00539 lo decide el permiso, no el
+  cargo: Owner y Admin siempre; guardar o borrar una clave de un canal (Zernio,
+  Evolution) pide `channels.manage` y cualquier otra `integrations.manage`
+  (`private.secret_manage_key`, gemela de `lib/integrations/secret-permission.ts`);
+  listar los NOMBRES alcanza con `integrations.view`, `integrations.manage` o
+  `channels.manage`. Solo el service role (webhooks, cron) pasa sin ese
   chequeo, y siempre usa el workspace de la fila que está procesando.
 - `read_secret`, la única que devuelve un valor, **solo la ejecuta el service
   role** (migración 00143). Ningún usuario, tampoco el Owner, puede leer una
