@@ -154,8 +154,8 @@ Lo generado queda marcado como **sin revisar** hasta que alguien lo apruebe.
 Aprobar es justamente esa revisión.
 
 La **voz de marca** (cómo escribe el negocio, a quién le habla, ejemplos y
-qué evitar) se configura una vez en Ajustes → Tareas en segundo plano, y se
-usa en todas las generaciones.
+qué evitar) se configura una vez en el **copywriter** (Agentes IA,
+`components/agents/copywriter-section.tsx`), y se usa en todas las generaciones.
 
 ## Guardado automático y versiones (Contenido v4, C6)
 
@@ -291,8 +291,9 @@ Cinco bloques (B10 a B14, F73 a F105) con el plano en
   hace falta migrarlas.
 - **Clasificación** de idea y pieza: formato, oferta, pilar, etapa del embudo
   (Descubrimiento, Consideración, Decisión) y referencia. La oferta y el pilar
-  se eligen de una lista que se administra en **Ajustes → Contenido**
-  (`settings.manage`): se crean, se renombran y se **archivan**; no se borran,
+  se eligen de una lista: los **pilares** se administran en Contenido, detrás
+  del engranaje (`settings.general`), y las ofertas son los **productos** de
+  Ajustes → Productos. Se crean, se renombran y se **archivan**; no se borran,
   porque una pieza vieja seguiría siendo de esa oferta.
 - **Autor y fechas** visibles en la idea, la pieza, el kanban y la lista.
 

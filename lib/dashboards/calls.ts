@@ -11,9 +11,9 @@
  *   promedios: son `null` y la pantalla muestra su estado vacio.
  * - **Nada se pierde.** Una llamada sin objecion, sin resultado o sin
  *   calificacion va a "Sin dato", asi la suma de las filas es el total.
- * - Las semanas empiezan el lunes, en la zona del negocio: una llamada del
- *   domingo a las 23:30 en Costa Rica (lunes en UTC) cuenta en la semana de ese
- *   domingo, no en la siguiente.
+ * - Las semanas empiezan el lunes, en la zona que se pasa (la de quien mira,
+ *   `resolveViewerTimezone`): una llamada del domingo a las 23:30 en Costa Rica
+ *   (lunes en UTC) cuenta en la semana de ese domingo, no en la siguiente.
  * - Los criterios van de 1 a 5 (como los puntua la IA); los puntajes de closer
  *   y de lead, de 0 a 100.
  */
@@ -224,7 +224,7 @@ export function qualificationMatrix(calls: DashboardCall[]): QualificationMatrix
 // ── Evolucion por semana ─────────────────────────────────────────────────
 
 export interface WeekPoint {
-  /** El lunes de la semana (AAAA-MM-DD), en la zona del negocio. */
+  /** El lunes de la semana (AAAA-MM-DD), en la zona que se pasa (la de quien mira). */
   weekStart: string;
   avgCloserScore: number | null;
   calls: number;

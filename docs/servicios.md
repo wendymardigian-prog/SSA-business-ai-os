@@ -115,7 +115,8 @@ Todo vive dentro de `ref` del paso (se copia al servicio como el botón de A2):
 ## Reuniones del servicio (Servicios A4, F135 a F139)
 
 Una grabación se une sola a su servicio (`app_servicio.svc_call_link_apply`, gemela `callLinkPlan` con
-`call-link.cases.json`): por la reunión de un paso, por el área «Servicio» o el tipo «Clase» y el contacto. Con más de
+`call-link.cases.json`): solo si es del área «Servicio» (o de uno de sus tipos) y tiene contacto, por la reunión de un
+paso o por el contacto; una del tipo «Clase» nunca se une sola (`isServiceMeeting`). Con más de
 un candidato queda «Por revisar» y avisa `call_service_review`; lo vinculado a mano (`service_link = manual`) no lo
 rehace nada. La ficha del servicio tiene el bloque «Reuniones» (agenda + grabación, con su estado) y un paso Reunión
 puede completarse «Cuando hay grabación». Una reunión que terminó hace 2 a 26 h sin grabación avisa una vez

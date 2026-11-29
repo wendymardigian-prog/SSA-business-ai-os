@@ -50,7 +50,7 @@ export function ContactSequencesSection({
           Este contacto nunca estuvo en una secuencia.{" "}
           {canEnroll
             ? "Podés inscribirlo desde acá, o dejar que lo haga un flow."
-            : "Los contactos entran desde un flow o los inscribe un Owner o Admin."}
+            : "Los contactos entran desde un flow o los inscribe alguien con permiso para editar secuencias."}
         </EmptyHint>
       ) : (
         <ul className="space-y-2">

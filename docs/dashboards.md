@@ -1,15 +1,17 @@
 # Dashboards
 
-Hay cuatro, y se cambia entre ellos con el selector de la barra superior:
+Hay seis (`DASHBOARDS`, `lib/dashboards/available.ts`), y se cambia entre ellos con el selector de la barra superior:
 
 | Dashboard | Qué contesta | Quién lo ve |
 |---|---|---|
-| **Chat** | Cuánto se responde, qué tan rápido y quién. | Todos, con su alcance de leads |
-| **Contenido orgánico** | Cómo rinde lo que se publica. | Owner/Admin, o `dashboards.content.view` |
-| **Anuncios** | Gasto, clics y leads de Meta Ads. | Owner/Admin, o `dashboards.ads.view` |
-| **Unificado** | Lo orgánico y lo pago del mismo período, lado a lado. | Owner/Admin |
+| **Chat** | Cuánto se responde, qué tan rápido y quién. | `dashboards.chat.view`, con su alcance de leads |
+| **Contenido orgánico** | Cómo rinde lo que se publica. | `dashboards.content.view` |
+| **Agenda** | Reuniones, quién agenda y de dónde viene. | `dashboards.agenda.view` |
+| **Llamadas** | Cómo le va al equipo en las llamadas analizadas. | `calls.view`, con su alcance |
+| **Meta Ads** | Gasto, leads y costo por lead. | `dashboards.ads.view` |
+| **Unificado** | Lo orgánico y lo pago del mismo período, lado a lado. | `dashboards.unified.view` (lo pago sigue pidiendo `dashboards.ads.view`) |
 
-Tres reglas valen para los cuatro:
+Tres reglas valen para todos:
 
 1. **Un hueco se dibuja como hueco.** Un día sin dato no aparece como cero: el
    gráfico corta la línea. Un cero dice "ese día no pasó nada", que es una

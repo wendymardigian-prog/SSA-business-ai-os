@@ -1,7 +1,7 @@
 # Fusión de contactos
 
 Unir dos contactos (el duplicado y el principal) mueve **todo** lo que colgaba del duplicado al principal, en una sola transacción. Lo
-hace la función de base `merge_contacts` (migración **00207**); `linkContacts` (`lib/actions/contacts.ts`, solo Owner/Admin) comprueba
+hace la función de base `merge_contacts` (migración **00207**); `linkContacts` (`lib/actions/contacts.ts`, pide `contacts.merge`) comprueba
 permiso y que los dos contactos se vean y le delega con el cliente de servicio. La función solo la ejecuta `service_role`: ni el Owner
 con su sesión la puede llamar directo.
 

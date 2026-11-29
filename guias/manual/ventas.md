@@ -10,7 +10,7 @@ cubre:
   - lib/sales/payment-plan.ts
   - lib/sales/fees.ts
   - lib/assignment/resolve.ts
-huella: 6c7b9a306551015f
+huella: 4ca325fbfe2c9893
 ---
 # Ventas y pagos
 

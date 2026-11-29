@@ -374,12 +374,18 @@ reasignar una reunión (abajo): esto cambia con quién se agendan las reuniones
 
 ## Reasignar anfitrión (Agenda v2)
 
-Cambia quién atiende la llamada, sin avisarle al invitado y sin crear un
-evento nuevo. Solo Owner/Admin (alcance total), sobre una agenda activa, a
+Cambia quién atiende la llamada. Tiene dos modos (`ReassignMode`): **mantener**
+(el de siempre y el que viene elegido: sin avisarle al invitado y sin crear un
+evento nuevo, lo que describe esta sección) y **crear una reunión nueva**
+(`recreate`): una reunión igual en el calendario del nuevo anfitrión, con Meet
+nuevo a su nombre, y se borra la anterior; Google le manda al invitado la
+cancelación de la vieja y la invitación nueva. `recreate` solo se puede si el
+nuevo anfitrión tiene un calendario de Google donde crearla
+(`canHostRecreateBooking`). Solo Owner/Admin (alcance total), sobre una agenda activa, a
 alguien que ya tiene perfil de agenda en el workspace —
 `lib/scheduling/booking/reassign.ts` / `components/scheduling/bookings/detail-panel.tsx`.
 
-- **Por qué no se mueve el evento de Google**: no hay forma de pasar un
+- **Por qué el modo mantener no mueve el evento de Google**: no hay forma de pasar un
   evento de una cuenta a otra sin permisos de edición compartidos entre
   calendarios (que acá no hay), y borrar y crear uno nuevo le manda al
   invitado un mail de cancelación y otro de invitación. El organizador en

@@ -166,7 +166,7 @@ y `permissions.call_areas`.
 ## Área y tipo de una grabación (00300, 6/11/2026)
 
 Agenda y grabaciones usan **la misma lista** de áreas y tipos (`booking_categories`,
-se edita en Agenda → Configuración → Áreas y tipos, con `scheduling.manage_categories`).
+se edita en Agenda → Configuración → Categorías, con `scheduling.manage_categories`).
 Cada fila puede tener una descripción ("cuándo se usa") que lee la IA.
 
 `calls` guarda `area_id`, `category_id` (el tipo o, si solo se sabe el área, el área),
@@ -179,7 +179,7 @@ Cada fila puede tener una descripción ("cuándo se usa") que lee la IA.
 2. La reunión vinculada: su área y su tipo.
 3. Una regla (nombre, correo, duración, personas, solo equipo). Apuntan a un id de la
    lista; una regla vieja con una clave ("equipo") se sigue entendiendo.
-4. El área por defecto de la conexión (Etapa 2, todavía no existe).
+4. El área por defecto de la conexión (Mi Fathom, `fathom_settings`; ver más arriba).
 5. La IA, solo entre las opciones activas. Una opción que no está en la lista no se acepta.
 6. Si nada decide, **Sin clasificar**: la lista lo avisa arriba y tiene su filtro (`?area=sin`).
 
@@ -282,8 +282,8 @@ Configuración; todas tienen las mismas cinco pestañas que el resto de las tare
   "Resumir". Queda en el historial del contacto ("Resumen de llamada").
 - **Conocimiento** (`call_index_knowledge`): la transcripción por turnos, con el
   hablante y el minuto, como documento **interno** (`internal_only = true`,
-  etiqueta `llamadas`). Solo `cierre`, `seguimiento` y `triaje`; nunca una
-  reunión de equipo. Mandarla dos veces deja UN documento.
+  etiqueta `llamadas`). Entra cualquier tipo salvo una reunión de equipo o una a
+  la que nadie vino (`NOT_KNOWLEDGE_TYPES`). Mandarla dos veces deja UN documento.
 - **Triggers de flujos**: `call_analyzed` (una llamada CON contacto queda
   analizada: análisis nuevo o regenerado, no una corrección) y `call_linked` (se
   vincula un contacto a una llamada). Filtros y variables `{{call.*}}` en

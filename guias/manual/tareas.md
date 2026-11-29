@@ -10,7 +10,7 @@ cubre:
   - lib/tasks/due-view.ts
   - lib/tasks/notifications.ts
   - lib/tasks/types.ts
-huella: 8876fdc99ff16344
+huella: c8c0f93c00c90462
 ---
 # Tareas
 
@@ -88,7 +88,7 @@ Hay siete avisos: te asignaron una tarea, te sumaron como seguidor, cambió una 
 - Siempre le llegan a una persona concreta y nunca a quien hizo el cambio.
 - «Cambió» no se repite: como mucho uno sin leer por persona y tarea cada 10 minutos.
 - El aviso de vencimiento sale una vez por tarea y por fecha: a partir de las 8 de la mañana del negocio, al responsable y a los seguidores. Si la tarea no tiene a ninguno de los dos, no avisa a nadie.
-- Por defecto llegan a la campana. Cada persona puede elegir recibirlos también por email o WhatsApp en «Mi cuenta» → «Notificaciones».
+- Por defecto llegan a la campana. Cada persona puede elegir recibirlos también por email, WhatsApp o Slack (si el negocio conectó Slack) en «Mi cuenta» → «Notificaciones».
 - Un aviso que no se pudo mandar nunca hace fallar la tarea.
 
 ### Tareas que se crean solas
@@ -138,7 +138,7 @@ No. La tarea vieja queda como estaba y para la fecha nueva vuelve a aparecer «C
 - No es un gestor de proyectos completo: el proyecto es una etiqueta de texto, sin tablero ni presupuesto propio.
 - No adelanta fechas solo: la regla de dependencias únicamente atrasa.
 - No mira la hora para las reglas de fechas: todo es por día.
-- No avisa al que hizo el cambio, ni avisa por email o WhatsApp si la persona no lo eligió.
+- No avisa al que hizo el cambio, ni avisa por email, WhatsApp o Slack si la persona no lo eligió.
 - No tiene campo de hora en el panel de la tarea: la hora se agrega desde la celda de la fecha o arrastrando en el calendario.
 - Una tarea no le manda nada al lead: para escribirle está el seguimiento y las automatizaciones.
 - No muestra más de 5.000 tareas en la pantalla a la vez.
