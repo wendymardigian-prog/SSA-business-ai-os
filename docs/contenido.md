@@ -143,6 +143,13 @@ el editor de flows con la palabra, el tipo y la red ya puestos.
 Y al publicar, el sistema **completa solo** el id del post en esa
 automatización. Antes había que volver a entrar al flow y pegarlo a mano.
 
+En la tarjeta de cada red esto vive en la sección plegada **«Automatización de
+comentarios y mensajes · opcional»** («¿Qué le pedís a la gente en este post?»
+y «¿Qué palabra?»). **No se publica**: Instagram no lo ve. Solo sirve para el
+aviso de arriba y para conectar el post con su automatización al salir
+(`lib/publishing/settled.ts`). La opción «Link» no hace nada y ya no se ofrece
+(sigue visible en una pieza que la tenía).
+
 ### Generar con IA
 
 El botón escribe el guion y los captions a partir del título, el formato y
@@ -209,6 +216,23 @@ aviso a la campana.
 
 Hay una guarda contra publicar dos veces: la base decide qué corrida se lleva
 la publicación. Publicar dos veces no se puede deshacer.
+
+**Publicar ahora, por red.** Cada tarjeta tiene «En una fecha | Ahora». Con
+«Ahora» la fecha queda bloqueada y aparece «Publicar ahora en {red}», que pide
+confirmación (nunca lo dispara el guardado automático). Va por
+`setNetworkPublishMode({ auto: true, now: true })`: deja la red en «El sistema
+la publica» y la manda ya, aunque estuviera en la cola con fecha (la misma fila:
+Zernio la actualiza con `publishNow`, la cola propia borra el job viejo). El
+botón queda gris con el motivo si la pieza no está aprobada, falta la cuenta,
+el archivo o hay un error en la red.
+
+**Los botones de toda la pieza** («Programar» y «Publicar ahora») **no mandan
+las redes de «La subo yo»** (`networks[].auto === false`, `planSchedule`), y la
+confirmación de «Publicar ahora» dice en qué redes sale (`publishNowTargets`).
+
+**El caption de cada red** ya no es una caja vacía: dice «Usa el caption base»
+con su comienzo, «Ver» (lleva al campo base, `#caption-base`) y «Escribir uno
+distinto»; con uno propio, «Copiar el caption base» y «Volver a usar el base».
 
 Ver [publicacion.md](publicacion.md) para el detalle de cada red.
 
@@ -308,6 +332,25 @@ en orden** (↑ ↓ para mover; no se arrastra, para que se pueda con teclado).
 La misma función valida en el editor y en el servidor: un carrusel con un solo
 archivo no se programa aunque alguien se saltee la pantalla. Una red sin formato
 sigue el modelo anterior (usa toda la biblioteca, sin chequeo de formato).
+
+**El formato se elige con tarjetas** que dibujan su forma (Reel 9:16,
+publicación 4:5, video de YouTube 16:9; `components/content/editor/format-cards.tsx`),
+y los archivos con **casillas**: cada uno dice tipo, peso, proporción y en qué
+otra red se usa; un carrusel tiene «Agregar todas». Así una variante por red
+(un video para Instagram y otro para TikTok, o el último slide de un carrusel
+distinto en cada red) es subir todo a la biblioteca y que cada red elija lo suyo.
+
+**La proporción** la decide `lib/content/format-aspect.ts` (puro; lo usan el
+editor y `validateNetwork`, o sea el servidor):
+
+- **Error** (no se programa) solo si la red lo rechaza: una imagen del feed de
+  Instagram (Imagen o Carrusel) tiene que estar entre 4:5 y 1.91:1, según Meta.
+- **Aviso** (deja seguir) si la red lo publica con bandas o recortado: un video
+  que no es 9:16 en un Reel, una Historia o un video de TikTok; un Short que no
+  es vertical; un carrusel de Instagram o Threads con imágenes de distinta
+  proporción (se recortan todas a la de la primera).
+- Un archivo sin medidas no se revisa. Si Meta cambia sus reglas, se cambia ese
+  archivo y su test.
 
 ### Los drawers
 
