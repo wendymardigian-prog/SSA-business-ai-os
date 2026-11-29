@@ -119,3 +119,25 @@ describe("MediaUploader, como está hoy (antes de DS8)", () => {
     expect(source).toContain("onRemoved?.(id, result.data.removedFrom)");
   });
 });
+
+describe("MediaUploader con la ventana de subida", () => {
+  it("«Subir archivos» abre la ventana en vez del selector, y el selector lo abre la ventana", () => {
+    expect(source).toContain('import { UploadDialog } from "@/components/content/upload-dialog"');
+    expect(source).toContain("onClick={() => setDialogOpen(true)}");
+    expect(source).toContain("onPick={() => inputRef.current?.click()}");
+    expect(source).toContain("accept={CONTENT_UPLOAD_ACCEPT}");
+  });
+
+  it("cerrada, la ventana no dibuja nada", () => {
+    const html = render({ media: [file("a", "a.jpg")] });
+
+    expect(html).not.toContain("Arrastrá tus archivos acá");
+    expect(html).not.toContain('role="dialog"');
+  });
+
+  it("se sube de a uno por la cola y se refresca una sola vez al terminar la tanda", () => {
+    expect(source).toContain("queueFromFiles(");
+    expect((source.match(/router\.refresh\(\)/g) ?? []).length).toBe(2); // una al subir, otra al quitar
+    expect(source).toContain("if (queueAllOk(itemsRef.current))");
+  });
+});
