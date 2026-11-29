@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type DragEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, Trash2, Upload } from "lucide-react";
@@ -10,6 +10,17 @@ import { describeFile, idOf } from "@/lib/content/media-library";
 import { probeMediaFile } from "@/lib/content/media-probe";
 import { cn } from "@/lib/utils";
 import { Tip } from "@/components/ui/tooltip";
+import { UploadDialog } from "@/components/content/upload-dialog";
+import {
+  CONTENT_UPLOAD_ACCEPT,
+  currentUpload,
+  hasDraggedFiles,
+  queueAllOk,
+  queueFinished,
+  queueFromFiles,
+  updateItem,
+  type UploadItem,
+} from "@/lib/content/upload-queue";
 
 /**
  * La biblioteca de archivos de una pieza (F92) y la subida (F18).
@@ -32,6 +43,12 @@ import { Tip } from "@/components/ui/tooltip";
  *
  * `tus-js-client` se carga solo cuando hace falta (import dinamico): la
  * mayoria de las subidas son imagenes y no tienen por que pagar ese peso.
+ *
+ * «Subir archivos» abre una ventana (`UploadDialog`) con una zona para
+ * arrastrar; tambien se puede soltar directo sobre la biblioteca. Los archivos
+ * entran a una cola (`lib/content/upload-queue.ts`) y se suben de a uno, en
+ * orden; uno que falla no frena a los demas. Si todos salen bien, la ventana se
+ * cierra sola; si no, queda abierta con el motivo de cada uno.
  */
 
 const PLATFORM_NAMES: Record<string, string> = {
@@ -72,21 +89,79 @@ export function MediaUploader({
 }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [progress, setProgress] = useState<number | null>(null);
+  const [items, setItems] = useState<UploadItem[]>([]);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dropActive, setDropActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // La cola vive tambien en refs: la tanda se recorre en un bucle asincronico
+  // y una tanda nueva puede sumarse mientras otra sube.
+  const itemsRef = useRef<UploadItem[]>([]);
+  const filesRef = useRef(new Map<string, File>());
+  const runningRef = useRef(false);
+  const keySeq = useRef(0);
   const [notice, setNotice] = useState<string | null>(null);
 
   const files = liveMedia(media);
   const grouped = new Set(groups.flatMap((g) => g.entries.map(idOf)));
   const loose = grouped.size === 0 ? files : files.filter((f) => !grouped.has(idOf(f)));
 
-  async function upload(file: File) {
+  function setQueue(update: (prev: UploadItem[]) => UploadItem[]) {
+    itemsRef.current = update(itemsRef.current);
+    setItems(itemsRef.current);
+  }
+
+  /** Suma una tanda a la cola, abre la ventana y arranca (si no estaba subiendo ya). */
+  function enqueue(picked: File[]) {
+    if (picked.length === 0) return;
     setError(null);
     setNotice(null);
-    setBusy(file.name);
-    setProgress(null);
+    const batch = queueFromFiles(
+      picked.map((f) => f.name),
+      () => `u${++keySeq.current}`,
+    );
+    batch.forEach((item, i) => {
+      if (item.status === "waiting") filesRef.current.set(item.key, picked[i]);
+    });
+    // Una cola ya terminada no se arrastra a la tanda nueva.
+    setQueue((prev) => [...(queueFinished(prev) ? [] : prev), ...batch]);
+    setDialogOpen(true);
+    void drain();
+  }
 
+  async function drain() {
+    if (runningRef.current) return;
+    runningRef.current = true;
+    let uploaded = false;
+    try {
+      for (;;) {
+        const next = itemsRef.current.find((i) => i.status === "waiting");
+        if (!next) break;
+        const file = filesRef.current.get(next.key);
+        filesRef.current.delete(next.key);
+        if (!file) {
+          setQueue((prev) => updateItem(prev, next.key, { status: "error", error: "No pude leer el archivo" }));
+          continue;
+        }
+        setQueue((prev) => updateItem(prev, next.key, { status: "uploading", progress: null }));
+        const result = await upload(file, (percent) =>
+          setQueue((prev) => updateItem(prev, next.key, { progress: percent })),
+        );
+        if (result.ok) uploaded = true;
+        setQueue((prev) =>
+          updateItem(prev, next.key, result.ok ? { status: "done", progress: null } : { status: "error", progress: null, error: result.error }),
+        );
+      }
+    } finally {
+      runningRef.current = false;
+    }
+    if (uploaded) router.refresh();
+    if (queueAllOk(itemsRef.current)) {
+      setDialogOpen(false);
+      setQueue(() => []);
+    }
+  }
+
+  async function upload(file: File, onProgress: (percent: number) => void): Promise<{ ok: true } | { ok: false; error: string }> {
     try {
       // Los primeros bytes, que es con lo que el servidor decide el tipo.
       const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
@@ -98,17 +173,14 @@ export function MediaUploader({
         declaredMime: file.type || undefined,
       });
 
-      if (!ticket.ok) {
-        setError(ticket.error);
-        return;
-      }
+      if (!ticket.ok) return { ok: false, error: ticket.error };
 
       // Mientras se sube se leen las dimensiones y la duracion: es lo que
       // permite mostrar la proporcion y avisar de un Reel demasiado largo.
       const [probed] = await Promise.all([
         probeMediaFile(file, ticket.data.mime),
         ticket.data.resumable
-          ? uploadResumable(file, ticket.data.path, ticket.data.mime, setProgress)
+          ? uploadResumable(file, ticket.data.path, ticket.data.mime, onProgress)
           : uploadSimple(file, ticket.data.path, ticket.data.token!, ticket.data.mime),
       ]);
 
@@ -124,18 +196,43 @@ export function MediaUploader({
         durationMs: probed.durationMs,
       });
 
-      if (!attached.ok) {
-        setError(attached.error);
-        return;
-      }
-      router.refresh();
+      if (!attached.ok) return { ok: false, error: attached.error };
+      return { ok: true };
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No pude subir el archivo");
-    } finally {
-      setBusy(null);
-      setProgress(null);
+      return { ok: false, error: err instanceof Error ? err.message : "No pude subir el archivo" };
     }
   }
+
+  function closeDialog() {
+    setDialogOpen(false);
+    // Lo que ya termino no se vuelve a mostrar; lo que sigue subiendo, si.
+    if (queueFinished(itemsRef.current)) setQueue(() => []);
+  }
+
+  // Atajo: soltar archivos directo sobre la biblioteca, sin abrir la ventana.
+  const dropHandlers = canEdit
+    ? {
+        onDragOver: (e: DragEvent<HTMLDivElement>) => {
+          if (dialogOpen || !hasDraggedFiles(e.dataTransfer?.types)) return;
+          e.preventDefault();
+          setDropActive(true);
+        },
+        onDragLeave: (e: DragEvent<HTMLDivElement>) => {
+          if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
+          setDropActive(false);
+        },
+        onDrop: (e: DragEvent<HTMLDivElement>) => {
+          if (dialogOpen || !hasDraggedFiles(e.dataTransfer?.types)) return;
+          e.preventDefault();
+          setDropActive(false);
+          enqueue([...(e.dataTransfer.files ?? [])]);
+        },
+      }
+    : {};
+
+  const uploading = currentUpload(items);
+  const busy = items.some((i) => i.status === "waiting" || i.status === "uploading");
+  const failedWhileClosed = !dialogOpen && queueFinished(items) ? items.filter((i) => i.status === "error").length : 0;
 
   async function remove(item: MediaEntry, label: string) {
     const id = idOf(item);
@@ -214,7 +311,16 @@ export function MediaUploader({
   };
 
   return (
-    <div>
+    <div className="relative" {...dropHandlers}>
+      {dropActive && (
+        <div
+          className="pointer-events-none absolute -inset-1 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-primary-edge bg-background/85 text-sm font-medium"
+          aria-hidden
+        >
+          <Upload className="mr-2 h-4 w-4" aria-hidden />
+          Soltá para subir
+        </div>
+      )}
       {files.length === 0 && groups.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground">
           Todavía no hay archivos. Subilos una vez y después elegís cuáles publica cada red.
@@ -249,25 +355,43 @@ export function MediaUploader({
           <input
             ref={inputRef}
             type="file"
-            accept=".jpg,.jpeg,.png,.webp,.gif,.mp4,.mov,.pdf"
+            accept={CONTENT_UPLOAD_ACCEPT}
             multiple
             className="sr-only"
             aria-label="Elegir archivos para subir"
-            onChange={async (e) => {
+            onChange={(e) => {
               const picked = [...(e.target.files ?? [])];
               e.target.value = "";
-              for (const file of picked) await upload(file);
+              enqueue(picked);
             }}
           />
           <button
             type="button"
-            onClick={() => inputRef.current?.click()}
-            disabled={Boolean(busy)}
-            className="mt-3 inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm disabled:opacity-60"
+            onClick={() => setDialogOpen(true)}
+            className="mt-3 inline-flex h-9 max-w-full items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-accent"
           >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />}
-            {busy ? `Subiendo ${busy}${progress !== null ? ` (${progress}%)` : ""}` : "Subir archivos"}
+            {busy ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden /> : <Upload className="h-4 w-4 shrink-0" aria-hidden />}
+            <span className="truncate">
+              {busy
+                ? `Subiendo ${uploading?.name ?? "archivos"}${uploading?.progress != null ? ` (${uploading.progress}%)` : ""}`
+                : "Subir archivos"}
+            </span>
           </button>
+          {failedWhileClosed > 0 && (
+            <p role="alert" className="mt-2 rounded-lg bg-red-500/10 p-2 text-xs text-red-600 dark:text-red-400">
+              {failedWhileClosed === 1 ? "Un archivo no se subió." : `${failedWhileClosed} archivos no se subieron.`}{" "}
+              <button type="button" onClick={() => setDialogOpen(true)} className="font-medium underline">
+                Ver el motivo
+              </button>
+            </p>
+          )}
+          <UploadDialog
+            open={dialogOpen}
+            onClose={closeDialog}
+            onPick={() => inputRef.current?.click()}
+            onFiles={enqueue}
+            items={items}
+          />
         </>
       )}
 
