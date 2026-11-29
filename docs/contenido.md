@@ -352,6 +352,29 @@ editor y `validateNetwork`, o sea el servidor):
 - Un archivo sin medidas no se revisa. Si Meta cambia sus reglas, se cambia ese
   archivo y su test.
 
+### La portada del Reel y del video de TikTok (29/11/2026)
+
+En «Opciones de instagram» (formato Reel) y «Opciones de tiktok» (formato Video)
+hay una sección **Portada** (`components/content/editor/cover-picker.tsx`; las
+reglas, puras, en `lib/content/reel-cover.ts`). Sin elegir nada sale el primer
+cuadro, como siempre.
+
+- **Un momento del video** (las dos redes): «Elegir el momento» pide un link
+  firmado del video de la red (`signPieceMediaPreview`, con la sesión: la pieza
+  se lee con la RLS y el archivo sale de su biblioteca, nunca de una ruta del
+  navegador), lo muestra con un deslizador de a 0,1 s y guarda
+  `options.coverOffsetMs` al soltar, recortado a la duración. «Volver al primer
+  cuadro» lo borra.
+- **Una imagen** (solo el Reel): una JPG o PNG de la biblioteca de la pieza
+  (`coverCandidates`), guardada como `options.coverImageId`. Le gana al momento
+  y **no se publica como parte del Reel** (salvo que también esté marcada en los
+  archivos de la red: la tarjeta lo avisa). Una WebP no se ofrece.
+- La imagen cuenta como uso de la red (no aparece «Sin usar»). Quitarla de la
+  biblioteca limpia la portada (`removeFileFromNetworks`), y una portada que ya
+  no existe vuelve sola al momento del video, con un aviso en la tarjeta.
+- Un cambio de portada en algo programado en Zernio se reenvía solo: el reenvío
+  compara las `options` de la red.
+
 ### Los drawers
 
 El tablero abre **drawers** en la URL: `?idea=<id>` y `?piece=<id>`. Se comparte
