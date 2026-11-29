@@ -26,7 +26,7 @@ import { TabBodySkeleton } from "@/components/agents/detail-tabs";
 import { parseRulesSnapshot } from "@/lib/ai-learning/rules";
 import { areaKeyForAnalyzerAgent } from "@/lib/calls/area-analyzers"; // @plantilla-quitar(llamadas)
 import { loadCallConfig } from "@/lib/calls/config-data"; // @plantilla-quitar(llamadas)
-import { DEFAULT_ASSISTANT_TOOL_KEYS, PERSON_TOOLS } from "@/lib/ai-tools/registry";
+import { effectiveAssistantToolKeys, PERSON_TOOLS } from "@/lib/ai-tools/registry";
 import type { AgentTypeDefinition } from "@/lib/agent/agent-types";
 
 /**
@@ -399,7 +399,7 @@ export default async function AgentDetailPage({
         agent.type === "assistant" && on("config")
           ? {
               all: PERSON_TOOLS.map((t) => ({ key: t.key, label: t.label, description: t.description, access: t.access, permission: t.permission })),
-              enabled: agent.allowedTools.length > 0 ? agent.allowedTools : [...DEFAULT_ASSISTANT_TOOL_KEYS],
+              enabled: effectiveAssistantToolKeys(agent.allowedTools, agent.toolsConfig),
             }
           : undefined,
       providers,

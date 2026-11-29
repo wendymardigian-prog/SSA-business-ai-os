@@ -1066,3 +1066,14 @@ encolaba jobs que fallaban a propósito.
 - **Clasificación al cierre**: con la herramienta, el JSON suma la clave `calificacion` y el prompt los niveles del negocio. Sin la
   herramienta, el prompt queda exactamente igual. Un número fuera de 1-5 se ignora sin perder el resumen.
 - **Reglas de respuesta**: el campo «Calificación del contacto (1 a 5)» con «mayor que» y «menor que».
+
+## El asistente del equipo y el manual del sistema
+
+El «Asistente del equipo» (Owner y Admin por defecto, permiso `assistant.use`) suma dos herramientas de solo lectura en `lib/ai-tools/registry.ts`:
+
+- **`consultar_manual`**: lee los capítulos de `guias/manual/` (cargador `lib/manual/load.ts`, búsqueda pura `lib/manual/search.ts`: palabras sin tildes, más peso al título y a la sección, tope de 9000 caracteres). Sin parámetros devuelve el índice; con `capitulo`, ese capítulo; con `consulta`, las secciones que más coinciden; si nada coincide, el índice (nunca algo vacío). No gasta: no usa embeddings. El prompt fijo del asistente le pide consultarlo ante cualquier pregunta sobre el sistema y citar el capítulo.
+- **`explicar_atribucion`** (`contacts.view`): lee con la sesión de la persona los toques del contacto (la RLS decide) y los nombres del catálogo de Meta (sin `dashboards.ads.view`, se ven los ids), y los traduce con `lib/attribution/explain.ts`, que reusa las frases de `meta-match-reasons.ts` (las mismas que la ficha). No devuelve la URL de entrada ni los ids de clic.
+
+**Herramientas nuevas en asistentes viejos:** `allowed_tools` está guardado en cada asistente, así que una herramienta nueva no aparecería sola. `effectiveAssistantToolKeys` suma prendida toda herramienta que no existía cuando se guardó la lista (`tools_config.assistant_known_tools`, que escribe `updateAssistantTools`; si falta, se toma `ASSISTANT_TOOLS_KNOWN_BEFORE_TRACKING`). Lo que la persona apagó sigue apagado. Sin migración.
+
+Cómo se mantiene al día el manual: ver la sección «Manual del sistema» de `CLAUDE.md`.

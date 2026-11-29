@@ -2689,6 +2689,17 @@ node scripts/build-mcp-catalog.mjs --check
 MCP_APP_URL=http://localhost:3000 node scripts/verify-mcp.mjs --remota   # permisos, confirmación, RLS, SQL, Conocimiento y, con el OAuth Server prendido, el flujo OAuth
 ```
 
+# Manual del sistema (lo que lee el asistente)
+
+`guias/manual/` tiene un capítulo por módulo, en lenguaje simple y sin marca (viaja a cada copia; `docs/` no): para qué sirve, cómo se usa, cómo decide por dentro, preguntas frecuentes y qué no hace. El «Asistente del equipo» lo lee con la herramienta `consultar_manual` (`lib/manual/`, sin embeddings ni gasto) y explica un caso real de atribución con `explicar_atribucion` (`lib/attribution/explain.ts`, con la sesión de la persona). El agente de leads no ve ninguna de las dos. Una herramienta nueva del asistente aparece prendida en los asistentes que ya existen, salvo que alguien la haya apagado (`effectiveAssistantToolKeys`, sin migración).
+
+## Lo que no se puede romper
+
+- **Si cambia cómo funciona o cómo se usa un módulo, su capítulo se actualiza EN EL MISMO CAMBIO.** Cada capítulo nombra en `cubre` los archivos con las reglas que explica (sobre todo los `*.cases.json`) y guarda su `huella`. `lib/manual/manual-freshness.test.ts` falla si uno de esos archivos cambió y el capítulo no se revisó; arreglarlo es corregir el texto y recién ahí `node scripts/manual-huellas.mjs --actualizar <capitulo>`. Actualizar la huella sin leer el capítulo es mentirle al asistente.
+- **`lib/manual/manual-structure.test.ts`** exige las cinco secciones y que cada pantalla del menú (`lib/nav/items.ts`) tenga su capítulo: un ítem nuevo del menú trae su capítulo. Prohíbe código, rutas, fechas, números de migración y nombres propios en el texto.
+- **Un capítulo de un módulo que no viaja a la plantilla de estudiantes** lleva `modulo_plantilla` y su ruta en los `paths` de ese módulo (`scripts/plantilla/manual-modulos.test.ts`); un capítulo común que nombra uno de esos módulos lo envuelve en `<!-- @plantilla-desde(...) -->`. En la plantilla de estudiantes la prueba de huellas no corre (el export saca partes de los archivos que cubre).
+- **Lo que el manual dice tiene que salir del código**, no de `docs/` ni de este archivo, que a veces quedan viejos.
+
 # Buenas practicas de desarrollo
 
 Un trabajo no esta terminado hasta cumplir la "Definicion de terminado" de `.claude/rules/00-protocolo-de-trabajo.md` (compila, lint, tests, pantalla mirada, `.env.example` al dia, migracion idempotente, sin secretos). No se dice "listo" si algo fallo.

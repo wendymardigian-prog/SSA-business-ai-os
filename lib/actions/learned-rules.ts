@@ -115,9 +115,15 @@ export async function updateAssistantTools(agentId: string, keys: string[]): Pro
   const known = new Set(PERSON_TOOLS.map((t) => t.key));
   const clean = [...new Set(keys.filter((k): k is string => typeof k === "string" && known.has(k)))];
   if (clean.length === 0) return { ok: false, error: "Dejá al menos una herramienta, o apagá el asistente." };
-  const { data: agent } = await g.service.from("agents").select("id, type, allowed_tools").eq("id", agentId).eq("workspace_id", g.ctx.workspace.id).is("deleted_at", null).maybeSingle();
+  const { data: agent } = await g.service.from("agents").select("id, type, allowed_tools, tools_config").eq("id", agentId).eq("workspace_id", g.ctx.workspace.id).is("deleted_at", null).maybeSingle();
   if (!agent || agent.type !== "assistant") return { ok: false, error: "Ese agente no es el asistente." };
-  const { error } = await g.ctx.supabase.from("agents").update({ allowed_tools: clean }).eq("id", agentId);
+  // Se anota qué herramientas existían al guardar: una que se sume después aparece prendida, y una que la persona
+  // apagó ahora sigue apagada (`effectiveAssistantToolKeys`).
+  const toolsConfig = {
+    ...(agent.tools_config && typeof agent.tools_config === "object" && !Array.isArray(agent.tools_config) ? (agent.tools_config as Record<string, unknown>) : {}),
+    assistant_known_tools: PERSON_TOOLS.map((t) => t.key),
+  };
+  const { error } = await g.ctx.supabase.from("agents").update({ allowed_tools: clean, tools_config: toolsConfig as never }).eq("id", agentId);
   if (error) {
     console.error("[agents] no pude guardar las herramientas del asistente:", error.message);
     return { ok: false, error: "No pude guardar las herramientas." };

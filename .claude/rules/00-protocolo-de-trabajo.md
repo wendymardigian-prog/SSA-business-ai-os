@@ -56,4 +56,5 @@ Un trabajo está terminado cuando:
 - la pantalla tocada se miró funcionando, o se dice con claridad que no se pudo;
 - si hay una variable de entorno nueva, está en `.env.example` con su comentario;
 - si hay cambio en la base, la migración es idempotente y está numerada a continuación de la última;
+- si cambió cómo funciona o cómo se usa un módulo (una regla, una pantalla, un botón, un permiso), su capítulo del manual del sistema (`guias/manual/`) dice lo nuevo y su huella está actualizada (`node scripts/manual-huellas.mjs --revisar` en verde): es lo que lee el asistente para explicarle el sistema al equipo;
 - no queda ninguna clave ni dato personal en el código ni en los logs.

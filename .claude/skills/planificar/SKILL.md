@@ -54,7 +54,7 @@ Escribila en el archivo del plan y mostrala también en el chat.
 - Contexto: por qué se hace
 - Decisiones tomadas
 - Fuera de alcance
-- Archivos a crear o modificar (y qué existente se reutiliza)
+- Archivos a crear o modificar (y qué existente se reutiliza). Si cambia cómo funciona o cómo se usa un módulo, incluye su capítulo de `guias/manual/`
 - Pasos, en orden
 - Casos borde resueltos
 - Criterios de aceptación (cosas que se puedan comprobar mirando)
