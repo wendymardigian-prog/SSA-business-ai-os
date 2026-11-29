@@ -9,7 +9,9 @@ cubre:
   - lib/content/network-format.ts
   - lib/content/assignee.ts
   - lib/dashboards/piece-index.ts
-huella: 917f20be6f2f3f38
+  - lib/content/reel-cover.ts
+  - lib/content/format-aspect.ts
+huella: c0a473f353e9bad1
 ---
 # Contenido
 
@@ -42,10 +44,18 @@ En la barra de arriba elegís «Kanban», «Calendario» o «Lista», y podés f
 
 1. Tocá «+ Post» o abrí una pieza del tablero. Se abre un panel lateral con todo: guion, «Notas de grabación», clasificación, archivos, «Caption base», una tarjeta por red y, si ya salió, el rendimiento.
 2. Todo se guarda solo: al elegir una opción, o al salir de un campo de texto. No hay botón de guardar.
-3. En «Agregar una red» sumás Instagram, TikTok, YouTube, LinkedIn o Threads. Cada red elige su formato y qué archivos usa, en orden (con las flechas ↑ ↓).
+3. En «Agregar una red» sumás Instagram, TikTok, YouTube, LinkedIn o Threads. Cada red elige su formato con unas tarjetas que dibujan su forma, y marca con casillas qué archivos usa, en orden (con las flechas ↑ ↓). En un carrusel, «Agregar todas» suma de una vez las imágenes que sirven.
 4. Cada red puede tener su propio caption, sus archivos y su llamado a la acción. Si no les ponés nada, usan lo de la pieza.
 5. La fecha se pone por red, o con «Fecha para todas las redes».
 6. El estado se cambia con el desplegable de arriba. Para mandarla a revisión elegís «En revision».
+
+### La portada del Reel y del video de TikTok
+
+En la tarjeta de Instagram con formato Reel, dentro de «Opciones de instagram», está la sección «Portada». Sin tocar nada, la portada es el primer cuadro del video.
+1. **Un momento del video:** tocá «Elegir el momento». Se abre el video con un deslizador: movelo hasta el cuadro que querés y soltalo, y queda guardado. «Volver al primer cuadro» lo deshace.
+2. **Una imagen:** primero subí una foto JPG o PNG en los archivos de la pieza. Después, en «Portada», elegí «Una imagen» y marcá cuál. Esa foto va solo como portada: no se publica como parte del Reel.
+
+En TikTok, con formato Video, está el mismo deslizador para elegir el momento (TikTok no acepta una imagen propia como portada).
 
 ### Aprobar, programar y publicar
 
@@ -115,6 +125,8 @@ Cada red muestra uno de cinco estados: «Sin fecha», «Fecha tentativa», «Pro
 | LinkedIn | Solo texto, Imagen, Carrusel PDF, Video |
 | Threads | Solo texto, Imagen, Carrusel (de 2 a 10), Video |
 
+El editor también mira la proporción de cada archivo. Una imagen del feed de Instagram tiene que estar entre 4:5 y 1.91:1: fuera de eso no se programa, porque Instagram la rechaza. Si un video no es vertical en un Reel, una Historia o un video de TikTok, solo avisa: la red lo publica con bandas o recortado. Un archivo sin medidas no se revisa.
+
 Lo que se programa se valida en el servidor con la misma regla que el editor: un carrusel con un solo archivo no se programa aunque alguien se saltee la pantalla. TikTok tiene un tope diario de 15 videos y 15 fotos, contando lo publicado y lo ya programado para ese día en la zona del negocio.
 
 ### Quién publica cada red
@@ -123,6 +135,13 @@ Lo que se programa se valida en el servidor con la misma regla que el editor: un
 - **YouTube, LinkedIn y Threads** los publica el sistema a la hora elegida. YouTube puede salir por Postproxy o por la conexión directa de Google, según lo que tenga configurado la cuenta en «Integraciones».
 - **LinkedIn publica solo texto desde el sistema.** Si la red tiene imagen, video o PDF, el intento falla con un mensaje claro: esa publicación la subís a mano y la marcás como publicada.
 - En YouTube, sin visibilidad elegida, el video queda privado: nunca sale público por omisión.
+
+### La portada
+
+- Si elegís una imagen, le gana al momento del video. Solo sirven las JPG o PNG que están en los archivos de la pieza.
+- La imagen de portada cuenta como usada por Instagram, así que no aparece como «Sin usar».
+- Si borrás de los archivos la imagen que era portada, la portada vuelve sola al momento del video y la tarjeta lo avisa.
+- Si cambiás la portada de una red ya programada, se le manda la versión nueva a Zernio, como con cualquier otro cambio.
 
 ### Reintentos y publicar dos veces
 
@@ -230,6 +249,12 @@ No. El responsable lo cambia quien creó la pieza, un Owner o un Admin.
 **¿El copywriter publica algo solo?**
 No. Solo escribe el guion y los captions de la pieza. Programar y publicar sigue siendo de una persona.
 
+**Elegí una imagen de portada. ¿Se va a ver como una foto más del Reel?**
+No. Va solo como portada. Se publicaría además solo si también la marcaste como archivo de la red, y en ese caso la tarjeta te avisa.
+
+**Puse una foto WebP y no me la ofrece como portada. ¿Por qué?**
+Instagram solo acepta portadas JPG o PNG. Convertila a uno de esos formatos y subila de nuevo.
+
 **Si marco algo como publicado y después conecto la cuenta, ¿se duplica?**
 No. Cuando el sistema lee las publicaciones de la cuenta, reconoce la que marcaste por el link, o por ser la única marcada a mano de esa red dentro de las 24 horas de la fecha real. Si hay dos posibles, no adivina ninguna.
 
@@ -243,3 +268,4 @@ No. Cuando el sistema lee las publicaciones de la cuenta, reconoce la que marcas
 - No inventa métricas: lo que la red no entrega queda vacío.
 - No asegura que una publicación trajo seguidores: solo mide leads por comentarios y por links con el código.
 - No reintenta cuando la cuenta está desconectada o la red rechazó el contenido.
+- No deja usar una imagen propia como portada de un video de TikTok, de una Historia ni de un carrusel: solo del Reel.
