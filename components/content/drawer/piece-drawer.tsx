@@ -74,6 +74,7 @@ import {
 import type { PieceData } from "@/lib/content/load-piece";
 import { isManualStatus, type BoardColumn } from "@/lib/content/status";
 import { platformLabel } from "@/lib/platforms";
+import { publishNowTargets } from "@/lib/content/schedule";
 import type { ContentPostStatus } from "@/lib/types/database";
 import { MediaUploader } from "../media-uploader";
 import { DesignChangedNotices, PieceDesignerBar } from "./piece-designer"; // @plantilla-quitar(disenador)
@@ -166,6 +167,18 @@ export function PieceDrawer({
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const inFlight = useRef(0);
+  const baseCaptionRef = useRef<HTMLTextAreaElement>(null);
+
+  // «Ver» desde una red que usa el caption base: lleva al campo, lo enfoca y
+  // lo marca un momento para que se vea cual es.
+  const showBaseCaption = useCallback(() => {
+    const el = baseCaptionRef.current;
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.focus({ preventScroll: true });
+    el.classList.add("ring-2", "ring-primary-edge");
+    window.setTimeout(() => el.classList.remove("ring-2", "ring-primary-edge"), 1500);
+  }, []);
   const saveChain = useRef<Promise<boolean>>(Promise.resolve(true));
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const titleInput = useRef<HTMLInputElement>(null);
@@ -594,10 +607,22 @@ export function PieceDrawer({
         run(() => saved(() => scheduleNetworks({ postId: post.id })), "Programado.");
         break;
 
-      case "publish_now":
-        if (!window.confirm("¿Publicar ahora en las redes con fecha?")) return;
+      case "publish_now": {
+        // Lo mismo que va a hacer el servidor (planSchedule): sin «La subo yo»
+        // ni las ya publicadas. Se dice cuales, para no publicar a ciegas.
+        const targets = publishNowTargets(draft.networks, {
+          connected,
+          existing: publications.map((p) => ({ platform: p.platform, status: p.status })),
+        });
+        if (targets.length === 0) {
+          window.alert("No hay ninguna red que publique el sistema. Las de «La subo yo» se publican desde su tarjeta.");
+          return;
+        }
+        const names = targets.map(platformLabel).join(", ");
+        if (!window.confirm(`¿Publicar ahora en ${names}? Sale en este momento.`)) return;
         run(() => saved(() => scheduleNetworks({ postId: post.id, now: true })), "Saliendo.");
         break;
+      }
 
       case "approve":
         run(() => saved(() => approvePost({ postId: post.id })), "Aprobada.");
@@ -934,7 +959,7 @@ export function PieceDrawer({
         </section>
 
         {/* ── Caption base, justo despues del guion ── */}
-        <section aria-label="Caption base">
+        <section id="caption-base" aria-label="Caption base" className="scroll-mt-4">
           <label className="block">
             <span className="flex flex-wrap items-baseline justify-between gap-x-3">
               <span className="text-xs font-medium">Caption base</span>
@@ -944,6 +969,7 @@ export function PieceDrawer({
             </span>
             <textarea
               rows={3}
+              ref={baseCaptionRef}
               value={draft.caption}
               onChange={(e) => edit("caption", e.target.value)}
               disabled={!editable}
@@ -1195,6 +1221,18 @@ export function PieceDrawer({
                     defaultPublisher={accountView.effective?.defaultPublisher ?? defaultPublisherByPlatform[network.platform] ?? null}
                     accountView={accountView}
                     library={library}
+                    usage={usage}
+                    baseCaption={draft.caption}
+                    onShowBaseCaption={showBaseCaption}
+                    onPublishNow={() =>
+                      run(
+                        () =>
+                          saved(() =>
+                            setNetworkPublishMode({ postId: post.id, platform: network.platform, auto: true, now: true }),
+                          ),
+                        `${platformLabel(network.platform)}: saliendo.`,
+                      )
+                    }
                     usesGeneralDate={
                       generalDate.mode === "general" && Boolean(generalDate.at) && !closedPlatforms.has(network.platform)
                     }

@@ -91,6 +91,8 @@ export async function setNetworkPublishMode(input: {
   postId: string;
   platform: string;
   auto: boolean;
+  /** «Publicar ahora en {red}»: sale ya, aunque tuviera fecha. */
+  now?: boolean;
 }): Promise<ScheduleActionResult<{ postStatus: string }>> {
   const result = await runSetPublishMode(await scheduleContext(), input);
   revalidatePath(CONTENT_PATH);

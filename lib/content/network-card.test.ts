@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { networkAuto, networkCardView, publisherLine, systemPublishes } from "./network-card";
+import { networkAuto, networkCardView, publishNowBlock, publishNowOffered, publisherLine, systemPublishes } from "./network-card";
 import type { NetworkStateView } from "./network-state";
 
 const state = (id: NetworkStateView["id"], over: Partial<NetworkStateView> = {}): NetworkStateView => ({
@@ -140,5 +140,33 @@ describe("quien publica la red: el sistema o la persona", () => {
     expect(systemPublishes({ network: { auto: true }, publication: undefined, connected: true })).toBe(true);
     expect(systemPublishes({ network: { auto: true }, publication: undefined, connected: false })).toBe(false);
     expect(systemPublishes({ network: { auto: false }, publication: undefined, connected: true })).toBe(false);
+  });
+});
+
+describe("publicar ahora por red", () => {
+  const view = (over: Partial<ReturnType<typeof networkCardView>> = {}) => ({
+    manualChip: false,
+    mode: "self" as const,
+    systemDisabledReason: null,
+    selfDisabledReason: null,
+    canMarkPublished: true,
+    canUndoManual: false,
+    ...over,
+  });
+
+  it("no se ofrece en una red publicada o publicándose", () => {
+    expect(publishNowOffered({ id: "pub", label: "Publicado", manual: false, at: null })).toBe(false);
+    expect(publishNowOffered({ id: "sched", label: "Publicando", manual: false, at: null })).toBe(false);
+    expect(publishNowOffered({ id: "sched", label: "Programado", manual: false, at: null })).toBe(true);
+    expect(publishNowOffered({ id: "none", label: "Sin fecha", manual: false, at: null })).toBe(true);
+  });
+
+  it("dice por qué no se puede, en orden", () => {
+    expect(
+      publishNowBlock({ card: view({ systemDisabledReason: "Se programa cuando la pieza esté aprobada." }), filesMissing: true, canSchedule: false }),
+    ).toBe("Se programa cuando la pieza esté aprobada.");
+    expect(publishNowBlock({ card: view(), filesMissing: true, canSchedule: false })).toBe("Elegí el archivo que se publica.");
+    expect(publishNowBlock({ card: view(), filesMissing: false, canSchedule: false })).toBe("Revisá los avisos de esta red primero.");
+    expect(publishNowBlock({ card: view(), filesMissing: false, canSchedule: true })).toBeNull();
   });
 });

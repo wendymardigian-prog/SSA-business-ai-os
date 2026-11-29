@@ -28,7 +28,16 @@ export interface NetworkPlan {
   publisher?: string | null;
   /** La cuenta principal elegida para esta red (`networks[].account_id`); null = la de siempre. */
   accountId?: string | null;
+  /**
+   * Lo que pidio la persona (`networks[].auto`): false = «La subo yo». Los
+   * botones de toda la pieza no la tocan; undefined (piezas de antes) sigue
+   * como siempre.
+   */
+  auto?: boolean | null;
 }
+
+/** El motivo cuando un boton de toda la pieza saltea una red de «La subo yo». */
+export const SELF_PUBLISHED_REASON = "La subís vos: en «Cómo se publica» elegiste «La subo yo».";
 
 export interface ExistingPublication {
   platform: string;
@@ -191,6 +200,13 @@ export function planSchedule(
     // la fecha es este momento y la red sin fecha tambien sale.
     if (!network.plannedAt && context.mode !== "now") continue;
 
+    // «La subo yo»: ni «Programar» ni «Publicar ahora» de toda la pieza la
+    // mandan. Se publica desde su tarjeta, que la cambia a «El sistema la publica».
+    if (network.auto === false) {
+      plan.skipped.push({ platform: network.platform, reason: SELF_PUBLISHED_REASON });
+      continue;
+    }
+
     const decision = canScheduleNetwork(network, context);
     if (decision.ok) {
       plan.schedule.push({ platform: network.platform, at: decision.at, publisher: decision.publisher });
@@ -281,3 +297,23 @@ export const NETWORK_STATE_LABELS: Record<NetworkDisplayState, string> = {
   published: "Publicado",
   failed: "Fallo",
 };
+
+/**
+ * Las redes que «Publicar ahora» de toda la pieza va a mandar, para decirlo
+ * en la confirmacion: con cuenta conectada, que no sean de «La subo yo» y que
+ * no esten publicadas o publicandose. El servidor vuelve a mirar todo
+ * (`planSchedule`): esto solo es lo que se le anuncia a la persona.
+ */
+export function publishNowTargets(
+  networks: Array<{ platform: string; auto?: boolean | null }>,
+  context: { connected: string[]; existing: Array<{ platform: string; status: string | null }> },
+): string[] {
+  return networks
+    .filter((n) => n.auto !== false)
+    .filter((n) => context.connected.includes(n.platform))
+    .filter((n) => {
+      const status = context.existing.find((p) => p.platform === n.platform)?.status;
+      return status !== "published" && status !== "publishing";
+    })
+    .map((n) => n.platform);
+}

@@ -110,9 +110,19 @@ async function liveRow(service: Db, postId: string, platform: string) {
 
 export async function runSetPublishMode(
   ctx: ScheduleContextInput,
-  input: { postId: string; platform: string; auto: boolean },
+  input: {
+    postId: string;
+    platform: string;
+    auto: boolean;
+    /**
+     * «Publicar ahora en {red}»: sale en este momento, aunque ya estuviera en la
+     * cola con fecha (la adelanta). Solo con `auto: true`.
+     */
+    now?: boolean;
+  },
 ): Promise<ScheduleActionResult<{ postStatus: string }>> {
   if (!ctx.canPublish) return { ok: false, error: "Cambiar cómo se publica es de quien puede publicar." };
+  if (input.now && !input.auto) return { ok: false, error: "Publicar ahora es que la publique el sistema." };
 
   const piece = await loadPiece(ctx, input.postId);
   if (!piece) return { ok: false, error: "No encontré esa pieza." };
@@ -128,8 +138,15 @@ export async function runSetPublishMode(
     // Programar valida todo lo que hace falta y en el servidor (F77): cuenta
     // conectada con publicador, pieza aprobada, fecha futura, archivos del
     // formato y tope diario. Aunque la llamada se saltee el editor.
-    if (!row || !QUEUED.includes(row.status ?? "")) {
-      const scheduled = await runScheduleNetworks(ctx, { postId: piece.id, platform: input.platform });
+    // Con `now` se programa aunque ya este en la cola: la misma fila pasa a
+    // salir ya (Zernio la actualiza con publishNow; el job viejo de la cola
+    // propia se borra antes de encolar el nuevo). No sale dos veces.
+    if (input.now || !row || !QUEUED.includes(row.status ?? "")) {
+      const scheduled = await runScheduleNetworks(ctx, {
+        postId: piece.id,
+        platform: input.platform,
+        ...(input.now ? { now: true } : {}),
+      });
       if (!scheduled.ok) return scheduled;
     }
   } else if (row && (QUEUED.includes(row.status ?? "") || row.status === "failed")) {
@@ -148,7 +165,13 @@ export async function runSetPublishMode(
     entityType: "channel",
     entityId: ctx.workspaceId,
     action: "update",
-    metadata: { kind: "content_publish_mode", post_id: piece.id, platform: input.platform, auto: input.auto },
+    metadata: {
+      kind: "content_publish_mode",
+      post_id: piece.id,
+      platform: input.platform,
+      auto: input.auto,
+      ...(input.now ? { now: true } : {}),
+    },
     performedBy: ctx.userId,
   });
 
