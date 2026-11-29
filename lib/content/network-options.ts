@@ -30,7 +30,13 @@ export const instagramOptionsSchema = z.object({
   // Colaboracion: hasta 3 usuarios que reciben la invitacion de Instagram. Se limpian (sin @, validos, sin repetidos) en
   // vez de rechazar: una lista con un usuario mal escrito no puede tirar todas las opciones de la red.
   collaborators: z.preprocess(cleanCollaborators, z.array(z.string()).max(3)).optional(),
+  /** La portada del Reel como un momento del video, en milisegundos desde el inicio. */
   coverOffsetMs: z.number().int().min(0).optional(),
+  /**
+   * La portada del Reel como una imagen de la biblioteca de la pieza (su id, `idOf`). Le gana a `coverOffsetMs`.
+   * La imagen NO se publica como parte del Reel salvo que la red tambien la tenga en `files`. Ver `reel-cover.ts`.
+   */
+  coverImageId: z.string().min(1).max(200).optional(),
 });
 
 // ── TikTok (A8) ────────────────────────────────────────────────────────────

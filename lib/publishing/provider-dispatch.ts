@@ -103,6 +103,20 @@ export async function runProviderSchedule(
       });
     }
 
+    // La portada del Reel tambien tiene que vivir en Zernio: el link firmado vence antes de que salga el post. Usa la
+    // misma copia (`provider_media`) que el resto de la media: una imagen que ya se subio no se sube de nuevo.
+    if (publisher.uploadsMedia && input.coverImage) {
+      const client = (deps.zernioClientFor ?? createZernioClient)(credentials.token);
+      const [url] = await ensureMediaInZernio(supabase, {
+        workspaceId: row.workspace_id,
+        client: client as never,
+        media: [input.coverImage.entry],
+        signedUrls: [input.coverImage.url],
+        fetchImpl: deps.fetchImpl,
+      });
+      input.coverImage = { entry: input.coverImage.entry, url };
+    }
+
     const timezone = await workspaceTimezone(supabase, row.workspace_id);
     const request = {
       input,

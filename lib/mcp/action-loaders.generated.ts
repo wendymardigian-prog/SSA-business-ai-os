@@ -97,6 +97,7 @@ export const ACTION_MODULES: Record<string, () => Promise<Record<string, unknown
   "forms/responses": () => import("@/lib/actions/forms/responses") as Promise<Record<string, unknown>>, // @plantilla-quitar(formularios)
   "forms/test-conditions": () => import("@/lib/actions/forms/test-conditions") as Promise<Record<string, unknown>>, // @plantilla-quitar(formularios)
   "google-connections": () => import("@/lib/actions/google-connections") as Promise<Record<string, unknown>>,
+  "inbox-list": () => import("@/lib/actions/inbox-list") as Promise<Record<string, unknown>>,
   "integrations": () => import("@/lib/actions/integrations") as Promise<Record<string, unknown>>,
   "knowledge": () => import("@/lib/actions/knowledge") as Promise<Record<string, unknown>>,
   "knowledge-sources": () => import("@/lib/actions/knowledge-sources") as Promise<Record<string, unknown>>,

@@ -41,8 +41,22 @@ function mediaItems(input: PublishInput) {
  * El tipo sale del FORMATO de la red (F93, Contenido v4 C9), no de
  * `options.contentType`, que ya no existe. El SDK solo declara 'story': feed,
  * Reel y carrusel los decide Zernio por la media que recibe.
+ *
+ * La portada del Reel: con una imagen (`coverUrl`, una URL publica JPG o PNG)
+ * va `instagramThumbnail` y NO `thumbOffset` (Zernio lo ignoraria igual); sin
+ * imagen, el momento del video como siempre. La imagen solo vale en un Reel.
  */
-export function instagramData(options: Record<string, unknown>, format?: string | null) {
+export function instagramData(options: Record<string, unknown>, format?: string | null, coverUrl?: string | null) {
+  if (format === "reel" && coverUrl) {
+    const rest = { ...options };
+    delete rest.coverOffsetMs;
+    return { ...instagramBaseData(rest, format), instagramThumbnail: coverUrl };
+  }
+  return instagramBaseData(options, format);
+}
+
+/** Lo de Instagram sin la imagen de portada: es el cuerpo de siempre. */
+function instagramBaseData(options: Record<string, unknown>, format?: string | null) {
   return {
     ...(format === "story" ? { contentType: "story" as const } : {}),
     ...(typeof options.shareToFeed === "boolean" ? { shareToFeed: options.shareToFeed } : {}),
@@ -157,7 +171,7 @@ function createBody(
 
   const platformSpecificData =
     input.platform === "instagram"
-      ? instagramData(input.options, input.format)
+      ? instagramData(input.options, input.format, input.coverImage?.url)
       : input.platform === "tiktok"
         ? tiktokData(input.options)
         : undefined;

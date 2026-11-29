@@ -275,3 +275,43 @@ export async function removeMedia(input: {
   revalidatePath(CONTENT_PATH);
   return { ok: true, data: { removedFrom: stripped.affected } };
 }
+
+/** Cuanto dura el link de la vista previa: lo que dura la edicion de una portada, sin ser una credencial larga. */
+const PREVIEW_SIGNED_SECONDS = 60 * 60;
+
+/**
+ * Un link para ver un archivo de la pieza en el editor (la portada del Reel: elegir un momento del video).
+ *
+ * La pieza se lee con la SESION: si la RLS no la deja ver, no hay link. El archivo sale de la biblioteca de la pieza,
+ * nunca de una ruta que mande el navegador, y se firma con el cliente del usuario (la policy `content_media_select`
+ * deja leer a los miembros del workspace dueño de la carpeta).
+ */
+export async function signPieceMediaPreview(input: {
+  postId: string;
+  fileId: string;
+}): Promise<MediaActionResult<{ url: string }>> {
+  const { workspace, supabase } = await getWorkspace();
+
+  const { data: post } = await supabase
+    .from("content_posts")
+    .select("id, media")
+    .eq("id", input.postId)
+    .eq("workspace_id", workspace.id)
+    .maybeSingle();
+
+  if (!post) return { ok: false, error: "No encontre esa pieza" };
+
+  const library = ensureMediaIds((Array.isArray(post.media) ? post.media : []) as unknown as MediaEntry[]);
+  const target = library.find((m) => m.id === input.fileId && !m.deleted_at);
+  if (!target) return { ok: false, error: "Ese archivo ya no esta en la pieza" };
+  if (!pathBelongsToWorkspace(target.storage_path, workspace.id)) {
+    return { ok: false, error: "No pude abrir ese archivo" };
+  }
+
+  const { data, error } = await supabase.storage
+    .from("content-media")
+    .createSignedUrl(target.storage_path, PREVIEW_SIGNED_SECONDS);
+  if (error || !data?.signedUrl) return { ok: false, error: "No pude abrir el video para la vista previa" };
+
+  return { ok: true, data: { url: data.signedUrl } };
+}

@@ -167,6 +167,40 @@ describe("quitar un archivo de las redes (F92)", () => {
   });
 });
 
+describe("la imagen de portada de un Reel", () => {
+  const reel: NetworkEntry = {
+    platform: "instagram",
+    format: "reel",
+    files: ["bbbb-2222"],
+    options: { coverImageId: "aaaa-1111", shareToFeed: true },
+  };
+
+  it("cuenta como uso: la imagen no aparece sin usar", () => {
+    expect(usageByFile([A, B, C], [reel]).get("aaaa-1111")).toEqual(["instagram"]);
+    expect(unusedFiles([A, B, C], [reel]).map(idOf)).toEqual(["cccc-3333"]);
+  });
+
+  it("si la red deja de ser Reel, la portada no cuenta", () => {
+    const image: NetworkEntry = { ...reel, format: "image", files: ["cccc-3333"] };
+    expect(usageByFile([A, B, C], [image]).get("aaaa-1111")).toEqual([]);
+  });
+
+  it("al quitar la imagen de la biblioteca, se limpia la portada y se avisa", () => {
+    const { networks: out, affected } = removeFileFromNetworks([reel], "aaaa-1111");
+    expect(affected).toEqual(["instagram"]);
+    expect(out[0].options).toEqual({ shareToFeed: true });
+    expect(out[0].files).toEqual(["bbbb-2222"]);
+  });
+
+  it("si la imagen tambien era un archivo del Reel, se saca de los dos lados una sola vez", () => {
+    const both: NetworkEntry = { ...reel, files: ["bbbb-2222", "aaaa-1111"] };
+    const { networks: out, affected } = removeFileFromNetworks([both], "aaaa-1111");
+    expect(affected).toEqual(["instagram"]);
+    expect(out[0].files).toEqual(["bbbb-2222"]);
+    expect(out[0].options).toEqual({ shareToFeed: true });
+  });
+});
+
 describe("como se muestra un archivo", () => {
   it("la proporcion usa las conocidas y no inventa decimales", () => {
     expect(aspectRatioLabel(1080, 1920)).toBe("9:16");

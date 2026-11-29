@@ -62,13 +62,27 @@ export function usageByFile(library: MediaEntry[], networks: NetworkEntry[]): Ma
   for (const entry of liveMedia(library)) usage.set(idOf(entry), []);
 
   for (const network of networks) {
-    for (const id of networkFileIds(network, library)) {
+    const ids = networkFileIds(network, library);
+    // La imagen de portada de un Reel tambien es un uso de la red, aunque no se publique como parte del Reel.
+    const cover = reelCoverId(network);
+    if (cover) ids.push(cover);
+    for (const id of ids) {
       const list = usage.get(id);
       if (list && !list.includes(network.platform)) list.push(network.platform);
     }
   }
 
   return usage;
+}
+
+/**
+ * El id de la imagen de portada de un Reel, o null (ver `reel-cover.ts`). Se lee aca, sin importar ese modulo, para
+ * no armar un ciclo de imports: la regla es la misma que `allowsCoverImage`.
+ */
+function reelCoverId(network: NetworkEntry): string | null {
+  if (network.platform !== "instagram" || network.format !== "reel") return null;
+  const id = (network.options as Record<string, unknown> | undefined)?.coverImageId;
+  return typeof id === "string" && id.length > 0 ? id : null;
 }
 
 /** Los archivos que ninguna red usa ("sin usar", en naranja). */
@@ -82,8 +96,8 @@ export function unusedFiles(library: MediaEntry[], networks: NetworkEntry[]): Me
  *
  * Es lo que pasa al quitarlo de la biblioteca: ninguna red puede quedar
  * apuntando a algo que ya no existe. Devuelve las redes afectadas para
- * avisarlo. Solo toca `files`: una red del modelo anterior no tiene ids a los
- * que apuntar.
+ * avisarlo. Toca `files` y la imagen de portada (`options.coverImageId`): una
+ * red del modelo anterior no tiene ids a los que apuntar.
  */
 export function removeFileFromNetworks(
   networks: NetworkEntry[],
@@ -92,9 +106,20 @@ export function removeFileFromNetworks(
   const affected: string[] = [];
 
   const out = networks.map((network) => {
-    if (!Array.isArray(network.files) || !network.files.includes(fileId)) return network;
+    const inFiles = Array.isArray(network.files) && network.files.includes(fileId);
+    const options = network.options as Record<string, unknown> | undefined;
+    // La portada elegida tambien apunta al archivo: se limpia, y la portada vuelve al momento del video.
+    const isCover = options?.coverImageId === fileId;
+    if (!inFiles && !isCover) return network;
     affected.push(network.platform);
-    return { ...network, files: network.files.filter((id) => id !== fileId) };
+    const next: NetworkEntry = { ...network };
+    if (inFiles) next.files = (network.files as string[]).filter((id) => id !== fileId);
+    if (isCover) {
+      const rest = { ...options };
+      delete rest.coverImageId;
+      next.options = rest;
+    }
+    return next;
   });
 
   return { networks: out, affected };
