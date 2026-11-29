@@ -143,7 +143,7 @@ export function CollisionAlert({
                   </div>
                 ) : (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Un Owner o Admin decide qué hacer.
+                    Decide alguien con permiso para editar secuencias.
                   </p>
                 )}
               </li>

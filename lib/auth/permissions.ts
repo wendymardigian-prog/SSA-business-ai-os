@@ -13,8 +13,9 @@
  *    de lo que parecería razonable. Un rol de sistema que cambia de
  *    comportamiento al refactorizar es un permiso que alguien pierde o gana
  *    sin que nadie lo decida.
- * 2. **Owner y Admin se diferencian en una sola cosa**: transferir la
- *    propiedad del workspace. Todo lo demás lo puede un Admin.
+ * 2. **Owner y Admin se diferencian en las claves solo-Owner** (`ownerOnly`):
+ *    quitar personas del equipo (`team.remove`) y transferir la propiedad del
+ *    workspace (`workspace.transfer`). Todo lo demás lo puede un Admin.
  *
  * Modulo puro: no sabe de Supabase. Los guards lo consultan; la base tiene
  * su propia copia de la parte que le toca (`has_permission`).
@@ -162,7 +163,7 @@ export const PERMISSION_KEYS: PermissionDefinition[] = [
 
   // ── Contenido ───────────────────────────────────────────────────────────
   { key: "content.view", module: "content", label: "Ver el tablero de contenido", description: "Las ideas y piezas del equipo." },
-  { key: "content.create", module: "content", label: "Crear y editar piezas", description: "Las suyas, hasta mandarlas a revisión." },
+  { key: "content.create", module: "content", label: "Crear y editar piezas", description: "Las que creó o tiene asignadas, en cualquier estado." },
   { key: "content.approve", module: "content", label: "Aprobar y devolver piezas", description: "Decidir si una pieza pasa a programarse." },
   { key: "content.publish", module: "content", label: "Programar y publicar", description: "Lo que sale a las redes de verdad." },
   { key: "content.ai", module: "content", label: "Generar copy con IA", description: "Gasta del presupuesto de IA del negocio." },

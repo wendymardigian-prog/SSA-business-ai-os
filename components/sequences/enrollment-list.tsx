@@ -97,7 +97,7 @@ export function EnrollmentList({
             <p className="mt-1 text-xs text-muted-foreground">
               {canManage
                 ? "Podés inscribir a alguien desde acá, desde su ficha, o dejar que lo haga un flow con el nodo «Inscribir en secuencia»."
-                : "Los contactos entran desde un flow o los inscribe un Owner o Admin."}
+                : "Los contactos entran desde un flow o los inscribe alguien con permiso para editar secuencias."}
             </p>
           </div>
         ) : (

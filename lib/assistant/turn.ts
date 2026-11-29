@@ -15,7 +15,7 @@ import { ToolLoopAgent, stepCountIs, tool, type LanguageModel, type ToolSet } fr
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { asAiSdkTools, IA_USE_PERMISSION } from "@/lib/ai-tools/run";
-import { DEFAULT_ASSISTANT_TOOL_KEYS, getPersonTool } from "@/lib/ai-tools/registry";
+import { effectiveAssistantToolKeys, getPersonTool } from "@/lib/ai-tools/registry";
 import type { PersonToolContext } from "@/lib/ai-tools/types";
 import { openAiRun, summarizeForStep, type AiRunHandle, type UsageLike } from "@/lib/ai/run";
 import { getWorkspaceModel, type AiModelResult } from "@/lib/ai/provider";
@@ -57,6 +57,7 @@ export interface AssistantAgentRow {
   temperature: number | null;
   max_output_tokens: number | null;
   allowed_tools: string[] | null;
+  tools_config: unknown;
   daily_cost_limit_usd: number | null;
   daily_cost_limit_action: "notify" | "disable";
   monthly_cost_limit_usd: number | null;
@@ -64,7 +65,7 @@ export interface AssistantAgentRow {
 }
 
 const AGENT_COLUMNS =
-  "id, name, is_enabled, system_prompt, provider, model, temperature, max_output_tokens, allowed_tools, daily_cost_limit_usd, daily_cost_limit_action, monthly_cost_limit_usd, monthly_cost_limit_action";
+  "id, name, is_enabled, system_prompt, provider, model, temperature, max_output_tokens, allowed_tools, tools_config, daily_cost_limit_usd, daily_cost_limit_action, monthly_cost_limit_usd, monthly_cost_limit_action";
 
 export interface AssistantGenerateInput {
   model: LanguageModel;
@@ -143,6 +144,7 @@ export function assistantSystemPrompt(agent: Pick<AssistantAgentRow, "system_pro
     "- Crear o cambiar algo queda propuesto para que la persona lo apruebe; nunca digas que ya está hecho hasta que lo apruebe.",
     "- Si no tenés acceso a algo, decilo sin dar datos.",
     "- Si respondés con algo de Conocimiento, citá el documento y la página (por ejemplo: «Fuente: «Manual», pág. 3»).",
+    "- Si te preguntan cómo funciona o cómo se usa el sistema, consultá el manual del sistema antes de responder, decí de qué capítulo sale y no inventes reglas que el manual no dice.",
     "",
     `Te habla: ${who.name?.trim() || "una persona del equipo"}. Ahora es ${when} (${who.timeZone}).`,
   ].join("\n");
@@ -329,7 +331,7 @@ async function runSegment(input: {
   };
 
   const tools: ToolSet = {
-    ...recordingTools(asAiSdkTools(ctx, { agentId: agent.id, runId: run.runId, enabledKeys: agent.allowed_tools && agent.allowed_tools.length > 0 ? agent.allowed_tools : DEFAULT_ASSISTANT_TOOL_KEYS }), state, async (step) => {
+    ...recordingTools(asAiSdkTools(ctx, { agentId: agent.id, runId: run.runId, enabledKeys: effectiveAssistantToolKeys(agent.allowed_tools, agent.tools_config) }), state, async (step) => {
       await run.step({ kind: "tool_call", name: step.tool, input: step.input, output: { ok: step.ok, mensaje: step.message, propuesta_id: step.proposal_id ?? null } });
       emit({ type: "step", step });
       await persist();

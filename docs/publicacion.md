@@ -119,9 +119,11 @@ leerían al revés.
 
 ## Aprobar antes de publicar
 
-Una pieza tiene que estar aprobada para programarse, y **una vez programada
-no se edita** sin desprogramar primero. Si se pudiera, se editaría un caption
-que ya está en la cola y saldría algo distinto de lo que se aprobó.
+Una pieza tiene que estar aprobada para programarse. Desde el 22/10/2026 (M10,
+00253) **se edita en cualquier estado**, también programada: lo agendado en
+Zernio se reenvía al guardar, agregar o sacar un archivo
+(`lib/publishing/content-resync.ts`, validado antes de escribir), y lo ya
+publicado solo lleva un aviso (`editNotices`).
 
 ## Correcciones de la Etapa 2 (27/9/2026)
 

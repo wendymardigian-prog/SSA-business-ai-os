@@ -90,11 +90,16 @@ comparte su ritmo, porque WhatsApp bloquea por número. El despachador
   recomendado.
 - **Un broadcast puede ir más lento, nunca más rápido** (`combinePolicies`: de
   cada regla, la más lenta).
-- **Los topes por minuto, hora y día cuentan solo los broadcasts**
-  (`broadcast_recipients`). Lo demás que sale por el número no entra en esa
-  cuenta: lo frena el tope único del número (200 por hora,
-  `claim_automated_send`, que el despachador también respeta) y la regla de
-  abajo.
+- **En WhatsApp, los topes del número cuentan TODO lo que sale por él**
+  (`send_lane_counts`, 00420): broadcasts, la cola de las automatizaciones, lo
+  que escribe el equipo, el celular, el agente y los grupos. Si esa cuenta
+  falla, cae a contar solo los broadcasts. Los topes propios de UN broadcast
+  (más lentos que el número) cuentan solo los de ese broadcast. Además, por
+  hora, un broadcast usa el cupo **sin la reserva del 20 % para lo urgente** y
+  con el **calentamiento** del número (`broadcastCeiling`,
+  `lib/broadcasts/channels.ts`; ver [cola-whatsapp.md](cola-whatsapp.md)).
+  Sigue valiendo el tope único del número (200 por hora,
+  `claim_automated_send`) y la regla de abajo.
 
 ### La cola le hace lugar a lo que sale en el momento (7/11/2026)
 
@@ -246,7 +251,5 @@ node scripts/verify-broadcasts.mjs --despues-de-00355   # además, volver a borr
 - **Media en WhatsApp** (imagen, audio, recurso de la banca) todavía no: solo texto.
 - **Instagram**: queda afuera. Si algún día se suma, solo para quien tenga la
   ventana de 24 h abierta (`reply_window_until`).
-- **Calentamiento de un número nuevo** (empezar con pocos por día e ir subiendo):
-  hoy se hace bajando el máximo por día a mano.
 - **La audiencia se congela al confirmar**: un programado no suma a quien entre
   a los filtros después (solo saca a quien perdió la etiqueta del filtro).

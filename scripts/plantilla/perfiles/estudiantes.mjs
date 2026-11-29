@@ -17,6 +17,7 @@ export const MODULES = {
   llamadas: {
     label: "Llamadas (Fathom y el analizador de llamadas)",
     paths: [
+      "guias/manual/grabaciones.md",
       `${D}/llamadas`,
       `${D}/dashboards/llamadas`,
       "lib/calls",
@@ -81,6 +82,7 @@ export const MODULES = {
   formularios: {
     label: "Formularios (encuestas, fin de dia y contratos)",
     paths: [
+      "guias/manual/formularios.md",
       `${D}/formularios`,
       `${D}/eod`,
       `${D}/contacts/[contactId]/formularios`,
@@ -132,6 +134,8 @@ export const MODULES = {
   ventas: {
     label: "Ventas (ventas, pagos, cobranza y mora)",
     paths: [
+      "guias/manual/ventas.md",
+      "guias/manual/afiliados.md",
       `${D}/ventas`,
       "lib/sales",
       "components/sales",
@@ -183,6 +187,7 @@ export const MODULES = {
   tareas: {
     label: "Tareas",
     paths: [
+      "guias/manual/tareas.md",
       `${D}/tareas`,
       "lib/tasks",
       "components/tasks",
@@ -220,6 +225,7 @@ export const MODULES = {
   finanzas: {
     label: "Finanzas (gastos, proveedores, gastos que se repiten y resumen)",
     paths: [
+      "guias/manual/finanzas.md",
       `${D}/finanzas`,
       "lib/finance",
       "components/finance",
@@ -243,6 +249,7 @@ export const MODULES = {
   comisiones: {
     label: "Comisiones",
     paths: [
+      "guias/manual/comisiones.md",
       "lib/commissions",
       "components/commissions",
       "app/api/v1/commissions",
@@ -283,6 +290,7 @@ export const MODULES = {
   servicios: {
     label: "Servicios y portal (camino del cliente, accesos, programa)",
     paths: [
+      "guias/manual/clientes-y-portal.md",
       `${D}/settings/productos/[id]/variantes`,
       `${D}/clientes`,
       `${D}/portal`,
@@ -356,6 +364,7 @@ export const MODULES = {
   disenador: {
     label: "Diseñador IA (diseños, plantillas, generaciones y el servicio de render)",
     paths: [
+      "guias/manual/disenador.md",
       `${D}/disenos`,
       "app/d",
       "lib/designer",
@@ -418,6 +427,7 @@ export const EXCLUDED = Object.keys(MODULES);
 const SCOPES = ["llamadas", "ventas", "comisiones", "tareas", "servicios"];
 export const excludeTests = [
   { path: "scripts/export-template.test.ts", modules: ["proyecto"], why: "prueba el export desde el repo del proyecto (necesita git y los archivos de plantilla); en la copia no tiene que correr" },
+  { path: "lib/manual/manual-freshness.test.ts", modules: ["proyecto"], why: "compara la huella de cada capítulo del manual con el código completo; el export saca partes de esos archivos" },
   { path: "lib/cron/guards.test.ts", modules: ["proyecto"], why: "lee las migraciones del proyecto una por una; en la plantilla van consolidadas" },
   { path: "lib/dashboards/chat/core-migration.test.ts", modules: ["proyecto"], why: "lee la migracion 00305 por su nombre; en la plantilla van consolidadas" },
   { path: "lib/email/portal-invite-email.test.ts", modules: ["servicios"], why: "prueba la invitación al portal, que es de Servicios" },

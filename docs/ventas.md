@@ -61,7 +61,7 @@ Los flujos de cobranza precreados (cuatro, en borrador y apagados) se crean al a
 
 ## Métodos de pago (Extra I, bloque MP)
 
-Los métodos de pago dejaron de ser una lista fija: viven en `workspaces.payment_methods` (jsonb, 00224) y se administran en Ajustes > General > Ventas (`sales.settings`). Cada uno tiene nombre, **comisión del procesador** (porcentaje + monto fijo, con tope opcional) y estado activo o inactivo (nunca se borra: un pago viejo conserva su método).
+Los métodos de pago dejaron de ser una lista fija: viven en `workspaces.payment_methods` (jsonb, 00224) y se administran en Ajustes > General > Ventas (`sales.settings`). Cada uno tiene nombre, **comisión del procesador** (porcentaje + monto fijo; nunca pasa del monto cobrado, `providerFeeCents`) y estado activo o inactivo (nunca se borra: un pago viejo conserva su método).
 
 - **El pago congela la comisión al cobrar:** `provider_fee_percent`, `provider_fee_fixed` y `provider_fee_amount` (y la reversión de un cobro los limpia). Cambiar la comisión de un método después no toca los pagos ya cobrados; la ficha del pago muestra «Cobrado · Comisión (2,9 % + 0,30) · Neto». «Corregir la comisión» de un pago cobrado queda en el historial.
 - **La base valida el método** (`payments_validate_method`, `PM001`): un pago solo puede usar un método que exista en el negocio. `create_sale` no se tocó: un trigger copia el porcentaje y el fijo del snapshot de la opción de pago cuando el pago nace cobrado.

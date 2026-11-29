@@ -98,9 +98,8 @@ export const guardrailsSchema = z.object({
       /** Apagado = 24/7, que es el default. */
       enabled: z.boolean().default(false),
       /**
-       * Los tramos se guardan como hora de pared de la zona del negocio y se
-       * cortan en esa zona. Costa Rica no tiene horario de verano, asi que es
-       * equivalente a guardarlo corrido a UTC, y se lee sin hacer cuentas.
+       * Los tramos se guardan como hora de pared de la zona del negocio
+       * (`workspaces.timezone`) y se cortan en esa zona (`lib/agent/guardrails.ts`).
        */
       slots: z.array(businessHoursSlotSchema).max(28).default([]),
       /** Fuera de horario: no responde, o responde con un aviso fijo (sin modelo). */

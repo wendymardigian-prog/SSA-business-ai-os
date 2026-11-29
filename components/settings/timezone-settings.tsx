@@ -7,9 +7,10 @@ import { updateWorkspaceTimezone } from "@/lib/actions/workspace";
 import { TimezoneSelect } from "@/components/ui/timezone-select";
 
 /**
- * Zona horaria del negocio (F3). Los dashboards cortan los días ("Hoy", "Esta
- * semana") con esta zona. El guardado valida en el servidor: una zona inválida
- * se rechaza.
+ * Zona horaria del negocio (F3): la de las reglas que no dependen de quien mira
+ * (horario del agente, topes de gasto, lo que se programa). Los dashboards cortan
+ * los días con la zona de quien mira (`resolveViewerTimezone`); esta es solo su
+ * respaldo. El guardado valida en el servidor: una zona inválida se rechaza.
  */
 export function TimezoneSettings({ timezone }: { timezone: string }) {
   const router = useRouter();
@@ -42,7 +43,7 @@ export function TimezoneSettings({ timezone }: { timezone: string }) {
         {pending && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        Con esta zona se cortan los días y las semanas en los dashboards.
+        La hora del negocio: la usan el horario del agente, los topes de gasto y lo que se programa. Cada persona ve las fechas y los dashboards en su propia zona (menú de perfil).
       </p>
       <div className="mt-3">
         <label htmlFor="timezone-select" className="sr-only">
