@@ -4,7 +4,8 @@
 //
 // Pasos de `applyProfile` (todos sobre la copia, nunca sobre el repo):
 //   1. Borra las rutas de los modulos que la plantilla no lleva y los tests de `excludeTests`
-//      (y pone los reemplazos que declara el modulo, como el sitio por defecto).
+//      (y pone los reemplazos que declara el modulo, como el sitio por defecto), y saca de
+//      scripts/test-basicos.json los tests que se fueron.
 //   2. Borra las herramientas de quien mantiene la plantilla (scripts/plantilla, las
 //      migraciones consolidadas, el verificador) y restos de trabajo local.
 //   3. Saca lo marcado (ver markers.mjs) en cada archivo de texto.
@@ -86,6 +87,24 @@ export function copyTrackedPath(repo, srcRel, destAbs) {
 }
 
 /** Aplica el perfil sobre la copia `out`. Devuelve un resumen. */
+/** Saca de scripts/test-basicos.json de la copia los tests que ya no están. Devuelve los que sacó. */
+export function pruneBasicTests(out) {
+  const p = join(out, "scripts", "test-basicos.json");
+  if (!existsSync(p)) return [];
+  const json = JSON.parse(readFileSync(p, "utf8"));
+  const dropped = [];
+  for (const [key, list] of Object.entries(json)) {
+    if (key.startsWith("_") || !Array.isArray(list)) continue;
+    json[key] = list.filter((f) => {
+      const keep = existsSync(join(out, f));
+      if (!keep) dropped.push(f);
+      return keep;
+    });
+  }
+  if (dropped.length) writeFileSync(p, JSON.stringify(json, null, 2) + "\n");
+  return dropped;
+}
+
 export function applyProfile({ repo, out, profile }) {
   const { MODULES, EXCLUDED, excludeTests = [], isToolingPath, PACKAGES = {}, SUPABASE_DIR, TEMPLATE_FILES } = profile;
   const removed = [];
@@ -105,6 +124,9 @@ export function applyProfile({ repo, out, profile }) {
     }
   }
   for (const t of excludeTests) if (t.modules.some((m) => EXCLUDED.includes(m))) rm(t.path);
+  // La lista de tests básicos de `npm test` no puede nombrar un test que se fue con su módulo
+  // (scripts/lib/test-scope.test.ts exige que cada uno exista).
+  pruneBasicTests(out);
 
   // 2. Herramientas de la plantilla y restos de trabajo local.
   for (const rel of profile.TOOLING ?? []) rm(rel);

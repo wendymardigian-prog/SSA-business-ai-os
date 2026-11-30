@@ -102,7 +102,8 @@ Cada instalación es su propia copia, con su propia base y su propio deploy.
 - Instalar dependencias: `npm install`
 - Correr en desarrollo: `npm run dev` (http://localhost:3000)
 - Build: `npm run build` (regenera también `public/embed/embed.js`)
-- Tests: `npx vitest run`
+- Tests: `npm test` (lo cambiado + guardias + básicos; la batería completa, `npm run test:completa`, solo cuando hace falta)
+- Compilar: `npm run typecheck` (una compilación a la vez en la máquina)
 - Lint: `npm run lint`
 
 ## Base de datos (CLI de Supabase)
@@ -586,7 +587,7 @@ supabase/
 2. Si el Member de sistema la tiene: en `MEMBER_PERMISSION_KEYS` Y en `private.member_permission_keys()` (migración nueva).
 3. El guard en la página (`requirePermission`) y en la acción (`getPermissionAction`).
 4. La política de la tabla con `has_permission(workspace_id, 'la.clave')` (migración nueva).
-5. `npx vitest run` (los tests de catálogo, paridad y matriz de acceso) y `node scripts/verify-permissions-matrix.mjs`.
+5. `npm test` (los tests de catálogo, paridad y matriz de acceso) y `node scripts/verify-permissions-matrix.mjs`.
 
 # Buenas prácticas de desarrollo
 

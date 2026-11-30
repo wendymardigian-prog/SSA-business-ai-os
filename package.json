@@ -8,7 +8,10 @@
     "build:embed": "node scripts/build-embed.mjs",
     "start": "next start",
     "lint": "eslint .",
-    "test": "vitest run",
+    "test": "node scripts/test.mjs",
+    "test:base": "node scripts/test.mjs base",
+    "test:completa": "node scripts/test.mjs completa",
+    "typecheck": "node scripts/typecheck.mjs",
     "test:watch": "vitest"
   },
   "dependencies": {

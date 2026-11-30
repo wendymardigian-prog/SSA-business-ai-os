@@ -102,4 +102,13 @@ describe("export-template --perfil=estudiantes", () => {
     expect(text).not.toContain("--perfil");
     expect(text).toContain('const outArg = arg("out") || "../template-export";');
   });
+
+  it("la lista de tests básicos de npm test solo nombra tests que la copia tiene", () => {
+    const json = JSON.parse(readFileSync(join(destP, "scripts/test-basicos.json"), "utf8")) as Record<string, unknown>;
+    const files = Object.entries(json)
+      .filter(([k]) => !k.startsWith("_"))
+      .flatMap(([, v]) => v as string[]);
+    expect(files.length).toBeGreaterThan(0);
+    for (const f of files) expect(existsSync(join(destP, f)), f).toBe(true);
+  });
 });

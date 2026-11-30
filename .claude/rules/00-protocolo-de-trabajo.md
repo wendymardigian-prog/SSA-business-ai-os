@@ -52,7 +52,7 @@ Resumen en lenguaje simple: qué quedó hecho, qué se probó, qué **no** se pu
 ## Definición de terminado
 
 Un trabajo está terminado cuando:
-- compila (`npx tsc --noEmit`), pasa el lint (`npm run lint`) y los tests (`npx vitest run`);
+- compila (`npm run typecheck`), pasa el lint (`npm run lint`) y los tests (`npm test`: lo cambiado + guardias + básicos; la batería completa, `npm run test:completa`, solo si la persona la pide);
 - la pantalla tocada se miró funcionando, o se dice con claridad que no se pudo;
 - si hay una variable de entorno nueva, está en `.env.example` con su comentario;
 - si hay cambio en la base, la migración es idempotente y está numerada a continuación de la última;

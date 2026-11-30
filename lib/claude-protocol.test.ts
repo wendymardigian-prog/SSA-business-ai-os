@@ -109,11 +109,15 @@ describe("la configuración de Claude Code", () => {
     expect(own.permissions.defaultMode).toBe(client.permissions.defaultMode);
     for (const rule of client.permissions.allow) expect(own.permissions.allow, rule).toContain(rule);
     expect(own.hooks.UserPromptSubmit).toEqual(client.hooks.UserPromptSubmit);
+    // El gancho que frena la batería completa y el tsc directo (heavy-guard) va en las dos.
+    expect(own.hooks.PreToolUse).toEqual(client.hooks.PreToolUse);
   });
 
   it("los permisos que se dan de entrada son solo de lectura o de verificación", () => {
     for (const rule of client.permissions.allow as string[]) {
-      expect(rule, rule).toMatch(/^Bash\((git (status|diff|log)|npx tsc --noEmit|npm run lint|npx vitest run)/);
+      expect(rule, rule).toMatch(
+        /^Bash\((git (status|diff|log)|npx tsc --noEmit|npm run lint|npx vitest run|npm test|npm run test|node scripts\/test\.mjs|npm run typecheck)/,
+      );
     }
   });
 });
