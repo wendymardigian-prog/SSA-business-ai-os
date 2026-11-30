@@ -73,6 +73,11 @@ export const NOTIFICATION_TYPES = [
   "eod_submitted",
   /** A la hora configurada: a quien le toca y todavía no envió el de hoy (E13). Va SOLO a esa persona. */
   "eod_reminder",
+  /**
+   * El evento de la agenda de un camino de «Después de enviar» se apagó o se borró. Va SOLO a quien editó
+   * el formulario por última vez (si no es Owner ni Admin: ellos reciben `form_destination_broken`).
+   */
+  "form_destination_broken_editor",
   // @plantilla-hasta(formularios)
   /** Un flujo mandó un aviso al equipo (nodo "Avisar en la campana"). */
   "flow_notice",
@@ -96,6 +101,8 @@ export const NOTIFICATION_TYPES = [
   "render_not_configured",
   /** A una persona del equipo se le cortó su Google Calendar o su Fathom (copia para Owner y Admin). */
   "team_connection_lost",
+  /** El evento de un camino de «Después de enviar» de un formulario se apagó o se borró: «Destino roto». */
+  "form_destination_broken",
   // @plantilla-desde(webhooks)
   // Webhooks entrantes.
   /** Un endpoint acumuló 5 envíos con error en una hora. Va a quien lo creó y a Owner/Admin. */
@@ -209,6 +216,8 @@ export type NotificationEntity =
   | "eod_report"
   /** Un reporte de fin de día para completar (el id es el del formulario). */
   | "eod_form"
+  /** Un formulario (el aviso abre su editor). */
+  | "form"
   // @plantilla-hasta(formularios)
   /** Un endpoint de webhooks entrantes (el id es el del endpoint).  @plantilla-quitar(webhooks) */
   | "webhook_endpoint" // @plantilla-quitar(webhooks)
@@ -249,6 +258,7 @@ const SYSTEM_DEFINITIONS = {
   google_business_token_error: systemDef("google_business_token_error", "Una conexión del negocio no se renovó"),
   render_not_configured: systemDef("render_not_configured", "Falta el servicio de render del Diseñador IA"),
   team_connection_lost: systemDef("team_connection_lost", "Se cortó una conexión de alguien del equipo"),
+  form_destination_broken: systemDef("form_destination_broken", "Un formulario lleva a un evento apagado"),
 } satisfies Partial<Record<NotificationType, NotificationDefinition>>;
 
 export const NOTIFICATION_DEFINITIONS: Record<NotificationType, NotificationDefinition> = {
@@ -510,6 +520,12 @@ export const NOTIFICATION_DEFINITIONS: Record<NotificationType, NotificationDefi
     tone: "warning",
     entity: "eod_form",
   },
+  form_destination_broken_editor: {
+    type: "form_destination_broken_editor",
+    label: "Un formulario lleva a un evento apagado",
+    tone: "warning",
+    entity: "form",
+  },
   // @plantilla-hasta(formularios)
   conversation_assigned: { type: "conversation_assigned", label: "Te asignaron una conversación", tone: "info", entity: "conversation" },
   whatsapp_call_missed: { type: "whatsapp_call_missed", label: "Llamada perdida de WhatsApp", tone: "warning", entity: "conversation" },
@@ -585,6 +601,7 @@ export const SYSTEM_AREA_LINKS = {
   ads: "/dashboard/anuncios",
   designer: "/dashboard/disenos",
   team: "/dashboard/settings/team",
+  forms: "/dashboard/formularios",
 } as const;
 export type SystemArea = keyof typeof SYSTEM_AREA_LINKS;
 
@@ -657,6 +674,8 @@ export function linkFor(
 
     case "eod_form":
       return entityId ? `/dashboard/eod/${entityId}` : "/dashboard/eod";
+    case "form":
+      return entityId ? `/dashboard/formularios/${entityId}?tab=campos` : "/dashboard/formularios";
     // @plantilla-hasta(formularios)
 
     // @plantilla-desde(finanzas)
@@ -721,6 +740,8 @@ export function linkFor(
 
     // Fallos del sistema: la pantalla donde se arregla, según el área que viaja en la metadata.
     case "system":
+      // Un formulario con «Destino roto» abre su editor (el resto, la pantalla del área).
+      if (metadata?.area === "forms" && typeof metadata.form_id === "string") return `/dashboard/formularios/${metadata.form_id}?tab=campos`;
       return systemAreaLink(metadata?.area);
 
     // @plantilla-desde(disenador)

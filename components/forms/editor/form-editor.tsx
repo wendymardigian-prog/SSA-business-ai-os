@@ -82,6 +82,7 @@ export function FormEditor({
   const [slug, setSlug] = useState(form.slug);
   const [status, setStatus] = useState(form.status);
   const [snapshot, setSnapshot] = useState(form.publishedSnapshot);
+  const [publishedSuccess, setPublishedSuccess] = useState(form.publishedSuccess);
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ fieldKey: string | null; nonce: number } | null>(null);
@@ -158,8 +159,9 @@ export function FormEditor({
         slug,
         definition: draft.definition,
         extraChecks: typeChecks(form.type, { surveyConfig, contractConfig, contactMode: contactConfig.mode, eodConfig }),
+        success: form.type === "eod" ? undefined : draft.success,
       }),
-    [form.type, slug, draft.definition, surveyConfig, contractConfig, contactConfig.mode, eodConfig],
+    [form.type, slug, draft.definition, draft.success, surveyConfig, contractConfig, contactConfig.mode, eodConfig],
   );
   // Lo mismo que `check`, pero sabiendo de que pregunta es cada problema (para marcarlo en su tarjeta).
   const issues = useMemo(
@@ -169,10 +171,12 @@ export function FormEditor({
         slug,
         definition: draft.definition,
         extraChecks: typeChecks(form.type, { surveyConfig, contractConfig, contactMode: contactConfig.mode, eodConfig }),
+        success: form.type === "eod" ? undefined : draft.success,
       }),
-    [form.type, slug, draft.definition, surveyConfig, contractConfig, contactConfig.mode, eodConfig],
+    [form.type, slug, draft.definition, draft.success, surveyConfig, contractConfig, contactConfig.mode, eodConfig],
   );
-  const unpublished = hasUnpublishedChanges(draft.definition, snapshot);
+  // «Después de enviar» también entra al publicar (00540): un cambio ahí también es «cambios sin publicar».
+  const unpublished = hasUnpublishedChanges(draft.definition, snapshot) || (snapshot !== null && hasUnpublishedChanges(draft.success, publishedSuccess));
   const reasons = check.ok ? [] : check.reasons;
   const publishBlocked = disabled || publishing || saveState === "conflict";
 
@@ -224,6 +228,7 @@ export function FormEditor({
       if (result.ok) {
         setStatus("published");
         setSnapshot(draft.definition);
+        setPublishedSuccess(draft.success);
         setPublishMessage({
           tone: "success",
           text: result.changed ? `Publicado: versión ${result.versionNumber}` : "Ya estaba al día: no hay cambios para publicar.",
@@ -334,6 +339,7 @@ export function FormEditor({
               <ChannelsTab definition={draft.definition} onChange={(definition) => setDraft({ ...draft, definition })} disabled={disabled} neverPublished={neverPublished} />
             ) : section === "campos" && isPublicFormType(form.type) ? (
               <FieldsTab
+                formId={form.id}
                 draft={draft}
                 onChange={changeDraft}
                 disabled={disabled}

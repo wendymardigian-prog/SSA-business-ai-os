@@ -8,6 +8,7 @@
 import { validateDefinitionDetailed } from "./definition-schema";
 import type { FormDefinition, FormType } from "./fields";
 import { SLUG_PATTERN } from "./list";
+import { successBlocking } from "./publish";
 
 export interface PublishIssues {
   /** Lo que no es de una pregunta. */
@@ -33,6 +34,8 @@ export function publishIssues(input: {
   definition: unknown;
   /** Las reglas propias de cada tipo (`typeChecks`): devuelven motivos que no son de una pregunta. */
   extraChecks?: Array<(definition: FormDefinition) => string[]>;
+  /** «Después de enviar»: lo que frena Publicar va a la lista general. */
+  success?: unknown;
 }): PublishIssues {
   const general: string[] = [];
   const byField: Record<string, string[]> = {};
@@ -51,6 +54,7 @@ export function publishIssues(input: {
   // Las reglas de cada tipo solo corren sobre una definicion que ya es valida (igual que al publicar).
   if (result.ok && result.definition) {
     for (const check of input.extraChecks ?? []) general.push(...check(result.definition));
+    general.push(...successBlocking(input.type, input.success, result.definition.fields));
   }
 
   const total = general.length + Object.values(byField).reduce((sum, list) => sum + list.length, 0);

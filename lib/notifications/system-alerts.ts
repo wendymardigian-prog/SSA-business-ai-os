@@ -35,6 +35,7 @@ export type SystemFailureType = Extract<
   | "google_business_token_error"
   | "render_not_configured"
   | "team_connection_lost"
+  | "form_destination_broken"
 >;
 
 /** Cuánto tiempo no se repite el mismo aviso aunque se haya leído. */

@@ -34,6 +34,9 @@ export interface ResponseTableRow {
   answers: Record<string, StoredAnswer>;
   score: number | null;
   npsCategory: string | null;
+  /** 00540: el número de respuesta y el camino que tomó. */
+  number: number | null;
+  pathLabel: string;
   attribution: Record<string, string>;
   metaNames: MetaRowNames;
   metaStatus: string;
@@ -101,6 +104,8 @@ export function ResponsesTable({
   const showScore = formType === "survey";
   const tableColumns = useMemo<DataColumn<ResponseTableRow>[]>(() => {
     const base: Record<string, DataColumn<ResponseTableRow>["render"]> = {
+      number: (row) => (row.number ? `n.º ${row.number}` : "—"),
+      path: (row) => row.pathLabel,
       date: (row) => formatInZone(row.createdAt, timeZone),
       // La fila entera abre la respuesta; el contacto es texto (docs/tablas.md).
       contact: (row) => (row.contactId ? row.contactName : <span className="text-muted-foreground">Sin contacto</span>),

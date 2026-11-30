@@ -844,6 +844,7 @@ DROP SCHEMA IF EXISTS app_servicio CASCADE;
 -- Enlaces a tablas de los modulos.
 ALTER TABLE public.content_ideas DROP COLUMN call_id;            -- la llamada de la que salio la idea
 ALTER TABLE public.flows DROP COLUMN form_id;                    -- el formulario desde el que se creo el flujo
+ALTER TABLE public.bookings DROP COLUMN form_submission_id;      -- la respuesta de formulario de la que vino la reunion (00540)
 ALTER TABLE public.flow_sessions DROP COLUMN inbound_webhook_id; -- el envio de webhook que arranco la sesion
 
 -- Contacto: la salud de pago (la calculaban los pagos).
@@ -922,6 +923,7 @@ DROP TABLE
   public.forms,
   public.form_versions,
   public.form_submissions,
+  public.form_submission_counters, -- numero de respuesta por negocio (00540)
   public.contract_signatures,
   public.eod_reports,
   public.sales,
@@ -955,6 +957,7 @@ DROP FUNCTION public.get_public_form(p_slug text);
 DROP FUNCTION public.publish_form_version(p_form_id uuid, p_actor uuid);
 DROP FUNCTION public.form_metrics_daily(p_form_id uuid, p_from date, p_to date);
 DROP FUNCTION public.form_versions_protect_published();
+DROP FUNCTION public.form_submissions_assign_number(); -- numero de respuesta (00540)
 DROP FUNCTION public.submit_form_response(p_form_id uuid, p_version_id uuid, p_idempotency_key uuid, p_answers jsonb, p_attribution jsonb, p_meta jsonb, p_contact_hint jsonb, p_extra jsonb);
 DROP FUNCTION public.find_contact_for_form(p_workspace_id uuid, p_phone text, p_email text, p_social jsonb);
 DROP FUNCTION public.record_contract_signature(p_submission_id uuid, p_signature_path text, p_legal jsonb, p_signer_name text, p_signer_email text);

@@ -20,6 +20,9 @@ const ROOT_GROUPS: Record<string, string> = {
   submission: "Formulario",
   answer: "Formulario",
   answer_raw: "Formulario",
+  // «Después de enviar» de un formulario (00540): el número de respuesta y las UTM de la visita.
+  response: "Formulario",
+  utm: "Atribución",
   message: "Mensaje",
   comment: "Comentario",
   content: "Comentario",
@@ -51,6 +54,15 @@ export const PREVIOUS_STEPS_GROUP = "Pasos anteriores";
 const STEP_OUTPUTS = new Set(["ai.response", "contact.result", "contact.fail_reason"]);
 
 const KNOWN_LABELS: Record<string, string> = {
+  "response.number": "Número de respuesta",
+  "response.id": "Identificador de la respuesta",
+  "response.score": "Puntuación total",
+  "utm.source": "UTM source",
+  "utm.medium": "UTM medium",
+  "utm.campaign": "UTM campaign",
+  "utm.content": "UTM content",
+  "utm.term": "UTM term",
+  "utm.id": "UTM id",
   "contact.first_name": "Nombre de pila",
   "contact.display_name": "Nombre completo",
   "contact.name": "Nombre completo",

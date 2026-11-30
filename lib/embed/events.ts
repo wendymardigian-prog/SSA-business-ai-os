@@ -23,7 +23,7 @@ export const EMBED_EVENTS = [
 export type EmbedEventName = (typeof EMBED_EVENTS)[number];
 
 /** Eventos internos del protocolo (no se exponen con `on`). */
-export const EMBED_INTERNAL_EVENTS = ["agenda:loaded", "agenda:height", "agenda:ui"] as const;
+export const EMBED_INTERNAL_EVENTS = ["agenda:loaded", "agenda:height", "agenda:ui", "form:navigate"] as const;
 export type EmbedInternalEventName = (typeof EMBED_INTERNAL_EVENTS)[number];
 
 export type EmbedMessageType = EmbedEventName | EmbedInternalEventName;
@@ -106,4 +106,20 @@ export function isTrustedOrigin(origin: string, allowed: string | string[]): boo
       return false;
     }
   });
+}
+
+/**
+ * «Llevar a otra página» de un formulario insertado en otra web: el formulario le pide a la página que lo
+ * contiene que cambie ENTERA a esta dirección. Solo una dirección http(s) válida; cualquier otra cosa se ignora (nunca
+ * `javascript:`). El mensaje solo se acepta del origen de la app (`isTrustedOrigin`, en `embed-source`).
+ */
+export function navigateTarget(payload: unknown): string | null {
+  const raw = typeof payload === "object" && payload !== null ? (payload as { url?: unknown }).url : null;
+  if (typeof raw !== "string" || raw.length > 4000) return null;
+  try {
+    const url = new URL(raw);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
 }

@@ -1,3 +1,4 @@
+import { parseOutcome } from "@/lib/forms/success-paths";
 import { createServiceClient } from "@/lib/supabase/server";
 import { metaLinkFromAttribution, metaLinkFromTouch, touchMetaIds, type MetaLink } from "@/lib/attribution/meta-link";
 import { EMPTY_META_NAMES, loadMetaNamesByIds, metaIdsFrom } from "@/lib/attribution/meta-names";
@@ -38,19 +39,21 @@ export default async function RespuestaPage({ params }: { params: Promise<{ id: 
 
   const { data: submission } = await supabase
     .from("form_submissions")
-    .select("id, form_id, form_version_id, status, answers, contact_id, contact_created, dedupe, score, nps_category, attribution, meta, created_at")
+    .select("id, form_id, form_version_id, status, answers, contact_id, contact_created, dedupe, score, nps_category, attribution, meta, created_at, number, outcome")
     .eq("id", submissionId)
     .eq("form_id", id)
     .eq("workspace_id", workspace.id)
     .maybeSingle();
   if (!submission) notFound();
 
-  const [{ data: form }, { data: version }, contactRes, members, timeZone] = await Promise.all([
+  const [{ data: form }, { data: version }, contactRes, members, timeZone, bookingRes] = await Promise.all([
     supabase.from("forms").select("id, name, type").eq("id", id).maybeSingle(),
     supabase.from("form_versions").select("version_number, definition").eq("id", submission.form_version_id).maybeSingle(),
     submission.contact_id ? supabase.from("contacts").select("id, display_name, email").eq("id", submission.contact_id).maybeSingle() : Promise.resolve({ data: null }),
     getWorkspaceMembers(workspace.id),
     resolveViewerTimezone(workspace.timezone),
+    // La reunión que vino del link con `rid` (00540). Con la sesión: la RLS decide si se ve.
+    supabase.from("bookings").select("id, start_at, status").eq("form_submission_id" as never, submissionId).order("start_at", { ascending: false }).limit(1),
   ]);
   if (!form) notFound();
 
@@ -109,6 +112,10 @@ export default async function RespuestaPage({ params }: { params: Promise<{ id: 
         matchedBy: dedupe.matched_by ?? null,
         conflicts: describeConflicts(dedupe),
         contactNotes: describeContactNotes(meta),
+        number: (submission as { number?: number | null }).number ?? null,
+        outcome: parseOutcome((submission as { outcome?: unknown }).outcome),
+        hasOutcome: !!(submission as { outcome?: unknown }).outcome,
+        bookingStartAt: (bookingRes.data?.[0] as { start_at?: string } | undefined)?.start_at ?? null,
       }}
       fieldOrder={fieldsOf(version?.definition).map((f) => f.key)}
       contact={contactRes.data ? { id: contactRes.data.id, name: contactRes.data.display_name || contactRes.data.email || "Sin nombre" } : null}

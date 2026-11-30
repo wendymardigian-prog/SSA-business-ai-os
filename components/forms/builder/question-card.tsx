@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, type DragEvent } from "react";
-import { ArrowDown, ArrowUp, Copy, GitBranch, GripVertical, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, GitBranch, GripVertical, Split, Trash2 } from "lucide-react";
 import { FIELD_TYPE_LABELS, type FormField } from "@/lib/forms/fields";
 import { cn } from "@/lib/utils";
 import { FIELD_ICONS } from "./field-icons";
@@ -34,6 +34,8 @@ export interface QuestionCardProps {
   mappingChip: string | null;
   /** Un reporte de fin de dia: sin condiciones ni contacto; muestra lo que mide. */
   extraChip: string | null;
+  /** «Decide los caminos 1 y 2»: los caminos de «Después de enviar» que usan esta pregunta. */
+  pathsChip?: string | null;
   /** Lo que falta para publicar, ya unido con saltos de linea (un texto, para que `memo` compare por valor). */
   problems: string;
   dropIndicator: "before" | "after" | null;
@@ -42,7 +44,7 @@ export interface QuestionCardProps {
 
 const smallBtn = "rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring";
 
-function QuestionCardImpl({ field, index, count, selected, disabled, conditionChip, mappingChip, extraChip, problems, dropIndicator, actions }: QuestionCardProps) {
+function QuestionCardImpl({ field, index, count, selected, disabled, conditionChip, mappingChip, extraChip, pathsChip = null, problems, dropIndicator, actions }: QuestionCardProps) {
   const Icon = FIELD_ICONS[field.type];
   const name = field.label || FIELD_TYPE_LABELS[field.type];
   const problemList = problems ? problems.split("\n") : [];
@@ -89,6 +91,11 @@ function QuestionCardImpl({ field, index, count, selected, disabled, conditionCh
           )}
           {mappingChip && <span className="truncate rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] text-primary-ink">{mappingChip}</span>}
           {extraChip && <span className="truncate rounded-full bg-muted px-2 py-0.5 text-[10.5px]">{extraChip}</span>}
+          {pathsChip && (
+            <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-red-100 px-2 py-0.5 text-[10.5px] text-red-800 dark:bg-red-500/15 dark:text-red-200">
+              <Split className="h-3 w-3 shrink-0" aria-hidden /> <span className="truncate">{pathsChip}</span>
+            </span>
+          )}
         </span>
         {!disabled && (
           <span className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 group-aria-[current=true]:opacity-100">

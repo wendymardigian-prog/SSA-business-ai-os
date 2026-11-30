@@ -18,7 +18,7 @@ import { encodeAttr } from "@/lib/attribution/embed-attr";
 import { pageAttribution, trackVisit, type TrackEnv } from "@/lib/attribution/browser";
 import { STORE_KEY } from "@/lib/attribution/store";
 import { ATTRIBUTION_KEYS } from "@/lib/attribution/keys";
-import { parseEmbedMessage, isTrustedOrigin, isEmbedEventName, embedMessage, type EmbedEventName } from "./events";
+import { parseEmbedMessage, isTrustedOrigin, isEmbedEventName, embedMessage, navigateTarget, type EmbedEventName } from "./events";
 import { createLoadWatchdog, parseFallbackAttr, renderFallback, LOAD_TIMEOUT_MS, type FallbackElement } from "./fallback";
 import type { FallbackPayload } from "@/lib/scheduling/booker/unavailable-defaults";
 
@@ -67,7 +67,7 @@ export interface EmbedWindow {
   addEventListener(type: string, cb: (ev: MessageEventLike) => void): void;
   setTimeout(cb: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
-  location: { href: string; search: string; hostname?: string };
+  location: { href: string; search: string; hostname?: string; assign?(url: string): void };
   /** El `localStorage` de la web que contiene el script: ahí se guarda la atribución (`ssa_attr`). Puede lanzar o faltar. */
   localStorage?: { getItem(key: string): string | null; setItem(key: string, value: string): void };
   Agenda?: AgendaGlobal;
@@ -450,6 +450,15 @@ export class EmbedRuntime {
       return;
     }
     if (msg.type === "agenda:ui") return;
+    if (msg.type === "form:navigate") {
+      // Un formulario insertado que lleva a otra página cambia la página ENTERA, no solo el recuadro.
+      const url = navigateTarget(msg.payload);
+      if (!url) return;
+      const loc = this.env.window.location;
+      if (typeof loc.assign === "function") loc.assign(url);
+      else loc.href = url;
+      return;
+    }
     for (const cb of this.listeners.get(msg.type) ?? []) {
       try {
         cb(msg.payload);

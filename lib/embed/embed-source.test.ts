@@ -243,6 +243,20 @@ describe("runtime del embed (F39, F41, F58)", () => {
 });
 
 describe("embed de un formulario (F10)", () => {
+  it("«Llevar a otra página»: cambia la página ENTERA, solo desde el origen de la app y solo a http(s)", () => {
+    const env = makeEnv("");
+    const assigned: string[] = [];
+    env.window.location.assign = (url: string) => assigned.push(url);
+    const container = env.register(Object.assign(new FakeEl("div"), { id: "f1" }));
+    const rt = new EmbedRuntime(env, "");
+    rt.processQueue([["init", { origin: ORIGIN }], ["inline", { elementOrSelector: "#f1", calLink: "f/aplicacion" }]]);
+    expect(container.find((e) => e.tag === "iframe")).toBeTruthy();
+    env.window.fire({ origin: "https://evil.com", data: embedMessage("form:navigate", { url: "https://evil.com/robo" }, "") });
+    env.window.fire({ origin: ORIGIN, data: embedMessage("form:navigate", { url: "javascript:alert(1)" }, "") });
+    env.window.fire({ origin: ORIGIN, data: embedMessage("form:navigate", { url: "https://os.x.com/calendario/ventas/a?email=ana%40x.es&rid=7" }, "") });
+    expect(assigned).toEqual(["https://os.x.com/calendario/ventas/a?email=ana%40x.es&rid=7"]);
+  });
+
   it("carga /f/<slug>, pasa los parámetros de la página y la atribución, y NO los sensibles", () => {
     const env = makeEnv("?utm_source=facebook&ad_id=123&email=ana%40x.com&token=secreto&msclkid=m1");
     const container = env.register(Object.assign(new FakeEl("div"), { id: "f1" }));

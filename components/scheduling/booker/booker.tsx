@@ -267,6 +267,8 @@ export function Booker({
           // cliente donde vive el widget (`embed.landingPage`, la manda el
           // script); en la página pública directa, ella misma.
           landingPage: (typeof attribution.landing_page === "string" ? attribution.landing_page : null) ?? embed.landingPage ?? (typeof window !== "undefined" ? window.location.href : null),
+          // El número de respuesta del formulario que trajo a la persona (00540): une la reunión con esa respuesta.
+          ...(embed.rid ? { rid: embed.rid } : {}),
         };
 
     try {

@@ -81,3 +81,16 @@ describe("parseEmbedParams (F25, F39)", () => {
     expect(normalizeHexColor(null)).toBeNull();
   });
 });
+
+describe("rid: el número de respuesta del formulario que trajo a la persona (00540)", () => {
+  it("se lee aparte y NO se precarga como respuesta de la reserva", () => {
+    const p = parseEmbedParams(new URLSearchParams("name=Laura%20G%C3%B3mez&email=laura%40x.es&facturacion=alta&rid=1043"));
+    expect(p.rid).toBe("1043");
+    expect(p.prefill.answers).toEqual({ facturacion: "alta" });
+    expect(p.prefill.name).toBe("Laura Gómez");
+    expect(p.prefill.email).toBe("laura@x.es");
+  });
+  it("un rid que no son dígitos se descarta", () => {
+    expect(parseEmbedParams(new URLSearchParams("rid=abc")).rid).toBeNull();
+  });
+});

@@ -24,6 +24,10 @@ export interface LoadedSubmission {
   answers: Record<string, StoredAnswer>;
   score: number | null;
   nps_category: string | null;
+  /** 00540: el número de respuesta. */
+  number: number | null;
+  /** 00540: qué camino tomó (`outcome`, tal como se guardó). */
+  outcome: unknown;
   /** La atribución tal como se guardó (el CSV la lee así). */
   rawAttribution: Record<string, unknown>;
   /** Aplanada: lo que leen las columnas, los filtros y los grupos. */
@@ -46,7 +50,7 @@ export async function loadFormResponses(
   const cap = FORM_LIMITS.exportMaxRows;
   const query = supabase
     .from("form_submissions")
-    .select("id, created_at, status, contact_id, answers, score, nps_category, attribution")
+    .select("id, created_at, status, contact_id, answers, score, nps_category, attribution, number, outcome")
     .eq("form_id", input.formId)
     .eq("workspace_id", input.workspaceId);
   const { data, error } = await applyResponseFilters(query, input.filters, input.timeZone)
@@ -66,6 +70,8 @@ export async function loadFormResponses(
       answers: (s.answers ?? {}) as unknown as Record<string, StoredAnswer>,
       score: s.score,
       nps_category: s.nps_category,
+      number: (s as { number?: number | null }).number ?? null,
+      outcome: (s as { outcome?: unknown }).outcome ?? null,
       rawAttribution,
       attribution: flatAttribution(rawAttribution),
     };

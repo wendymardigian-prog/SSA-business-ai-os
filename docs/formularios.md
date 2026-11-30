@@ -214,6 +214,28 @@ Una web externa (un sitio estático, sin servidor) manda sus formularios **desde
 - **La casilla de emails de marketing**: una pregunta de consentimiento mapeada a "Suscripción a emails de marketing" (`MARKETING_CONSENT_TARGET`, solo de formularios: no está en `FIXED_TARGETS`). Sin marcar y con contacto NUEVO → **Sin suscribir** (00278); marcada → modo `consent`, que solo saca de Sin suscribir. Se aplica después de guardar (`marketingConsentAction`), en `try/catch`; `submit_form_response` no se tocó.
 - **Link de baja nuevo**: `POST /api/public/email/unsubscribe-link?workspace=<slug del workspace>` (`lib/email/unsubscribe-link.ts`): siempre `{ ok: true }`, el envío va en `after()`, 5/h por IP y 3/día por email.
 
+## Después de enviar según las respuestas (00540, 30/11/2026)
+
+«Qué pasa al enviar» tiene tres modos:
+
+- **Mostrar un mensaje**: título, texto y botón opcional, con variables («Insertar variable»).
+- **Llevar a otra página**: a una dirección o a un evento de la agenda (activos y ocultos). Una tabla de parámetros `clave = valor`: la clave se escribe libre y el valor es una variable (respuestas, contacto, número de respuesta, puntuación de la encuesta, UTM) o un texto fijo. Con un evento vienen puestos `name`, `email`, `phone` y las preguntas que coinciden con las del formulario del evento, y el sistema suma siempre `rid` (el número de respuesta). «Así queda el link» muestra el resultado ya codificado. Se avisa que esos datos quedan en el historial y en la analítica de la web de destino.
+- **Según las respuestas**: caminos con nombre, condiciones (todas o alguna, con el evaluador de las automatizaciones) y un final (mensaje u otra página). Gana el primero que se cumple; «Si no se cumple ninguno» va siempre último. Se ordenan arrastrando o con Subir/Bajar. Condiciones disponibles: las preguntas, la puntuación de la encuesta, las UTM y «Contacto nuevo».
+
+**Cómo funciona al enviar.** El servidor elige el camino y arma el link (`lib/forms/success-paths.ts`, `lib/forms/success-link.ts`, los dos puros). La página pública muestra «Te estamos llevando…» y salta en la misma pestaña; insertada en otra web, cambia la página entera; «Ir ahora» a los 3 segundos. Qué camino tomó y el link quedan en `form_submissions.outcome`.
+
+**El final rige al publicar.** Se congela con la versión (`form_versions.success`). Un formulario publicado antes de la 00540 sigue con su final hasta la próxima publicación. El editor marca «cambios sin publicar» también por el final.
+
+**La reunión unida a la respuesta.** Al reservar con `rid`, la reunión queda con `bookings.form_submission_id` solo si es del mismo contacto que la respuesta (`lib/forms/booking-link.ts`).
+
+**Destino roto.** Si el evento de un camino se apaga, se borra, es interno o su dueño queda inactivo, la persona ve el final por defecto, el camino se marca y se avisa (campana y correo) a Owner y Admin y a quien editó el formulario por última vez, una vez hasta que se arregle (`forms.success_alerts`).
+
+**En el editor.** Una pestaña por camino debajo del formulario para ver su final; la pregunta que usan los caminos lleva «Decide los caminos…»; borrarla pide confirmación y deja el camino «Incompleto»; «Probar caminos» evalúa en el navegador con respuestas de ejemplo o una ya recibida. Un camino incompleto no frena Publicar (se saltea y se avisa); lo que no funcionaría nunca (página sin dirección o sin evento, clave inválida) sí frena.
+
+**En Respuestas.** Columnas «N.º» y «Camino»; el detalle muestra el número, el camino, el link que se generó y la reunión agendada desde ese link.
+
+Contratos y EOD no tienen caminos. Pendiente: escribir `{{` en un texto para buscar una variable (hoy se inserta con el botón).
+
 ## Lo que no se puede romper
 
 - La definición pública **solo** por `get_public_form`.

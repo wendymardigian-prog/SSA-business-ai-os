@@ -112,6 +112,8 @@ export type FormRow = {
   current_version_id: string | null;
   design: Json;
   success: Json;
+  /** 00540: caminos con «Destino roto» que ya avisaron: `{ <id del camino | "page" | "fallback">: <id del evento> }`. */
+  success_alerts?: Json;
   contact_config: Json;
   survey_config: Json | null;
   contract_config: Json | null;
@@ -224,6 +226,8 @@ export type FormVersionRow = {
   contract_text_sha256: string | null;
   published_by: string | null;
   published_at: string;
+  /** 00540: el «Después de enviar» congelado al publicar. NULL en versiones anteriores (usan `forms.success`). */
+  success: Json | null;
   created_at: string;
   updated_at: string;
 };
@@ -257,6 +261,10 @@ export type FormSubmissionRow = {
   /** Para Ventas y CX: sin FK todavia. */
   sale_id: string | null;
   service_id: string | null;
+  /** 00540: número de respuesta, correlativo por negocio (lo asigna un trigger; va en el link a la agenda como `rid`). */
+  number: number;
+  /** 00540: qué camino tomó y el link final (`EndOutcome`, lib/forms/success-paths.ts). */
+  outcome: Json | null;
   created_at: string;
   updated_at: string;
 };
@@ -7315,6 +7323,8 @@ export interface Database {
           ical_uid: string | null;
           google_event_deleted_at: string | null;
           is_do_not_contact_at_booking: boolean;
+          /** 00540: la respuesta de formulario de la que viene (link con `rid`). La escribe el servidor después de crear. */
+          form_submission_id?: string | null;
           /** Agenda v2 (00130): el horario dejó de contar como ocupado. null = nunca se liberó. */
           slot_released_at: string | null;
           slot_released_by: string | null;

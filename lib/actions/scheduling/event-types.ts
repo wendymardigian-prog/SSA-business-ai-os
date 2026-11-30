@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server"; // @plantilla-quitar(formularios)
 import { getPermissionAction, type PermissionContext } from "@/lib/auth/guards";
 import { createServiceClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
@@ -33,6 +34,7 @@ import { createEventFlows } from "@/lib/scheduling/automation/templates";
 import { isUserBookable } from "@/lib/scheduling/bookable";
 import { hostChangeBlocker, hostChangeError } from "@/lib/scheduling/host-change";
 import { getWorkspaceMembers } from "@/lib/workspace-members";
+import { alertFormsUsingEvent } from "@/lib/forms/broken-destination"; // @plantilla-quitar(formularios)
 
 /**
  * Eventos (F16 a F22). Crear pide lo minimo y completa el resto con lo que la
@@ -373,6 +375,8 @@ export async function setEventStatus(input: { eventId: string; status: "active" 
   const { error } = await ctx.supabase.from("event_types").update({ status: input.status }).eq("id", row.id);
   if (error) return { ok: false, error: `No pude cambiar el estado: ${error.message}` };
   await logAudit({ supabase: ctx.supabase, workspaceId: ctx.workspace.id, entityType: "event_type", entityId: row.id, action: "event_type.updated", changes: { status: { old: row.status, new: input.status } }, performedBy: ctx.user.id });
+  // Un formulario que lleva a este evento queda con «Destino roto»: se avisa, sin demorar la respuesta.
+  if (input.status === "inactive" && row.status !== "inactive") after(async () => alertFormsUsingEvent(await createServiceClient(), ctx.workspace.id, row.id)); // @plantilla-quitar(formularios)
   revalidatePath(LIST_PATH);
   revalidatePath(`${LIST_PATH}/${row.id}`);
   return { ok: true };
@@ -456,6 +460,7 @@ export async function deleteEventType(input: { eventId: string; confirm?: boolea
   await ctx.supabase.from("flows").update({ status: "draft" }).eq("event_type_id", row.id);
 
   await logAudit({ supabase: ctx.supabase, workspaceId: ctx.workspace.id, entityType: "event_type", entityId: row.id, action: "event_type.deleted", metadata: { future_bookings: futureBookings }, performedBy: ctx.user.id });
+  after(async () => alertFormsUsingEvent(await createServiceClient(), ctx.workspace.id, row.id)); // @plantilla-quitar(formularios)
   revalidatePath(LIST_PATH);
   return { ok: true };
 }

@@ -357,6 +357,15 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
     defaults: BELL,
   },
   {
+    key: "form_destination_broken",
+    section: "formularios",
+    label: "Un formulario que editaste lleva a un evento apagado",
+    description: "Un camino de «Después de enviar» lleva a un evento de la agenda que se apagó o se borró: mientras tanto se ve el final por defecto.",
+    types: ["form_destination_broken_editor"],
+    audience: ALL,
+    defaults: BELL_EMAIL,
+  },
+  {
     key: "eod_submitted",
     section: "formularios",
     label: "Reportes de fin de día enviados",
@@ -453,6 +462,7 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
       "google_business_token_error",
       "render_not_configured",
       "team_connection_lost",
+      "form_destination_broken",
     ],
     audience: ADMINS,
     defaults: SYSTEM_FAILURE_DEFAULTS,
