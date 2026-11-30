@@ -194,7 +194,7 @@ export function UnlinkedList({ data, view, days, canManage }: { data: UnlinkedPa
               Lo que llega acá son visitas cuyos parámetros de URL traen etiquetas escritas a mano (por ejemplo «ad-n4-techo») en vez de los ids del anuncio. En cada anuncio de Meta, en <strong className="text-foreground">Parámetros de URL</strong>, pegá esto:
             </p>
             <div className="flex items-start gap-2">
-              <code className="min-w-0 flex-1 break-all rounded-md bg-muted p-2 font-mono text-[11px] text-foreground">{META_URL_PARAMS}</code>
+              <code className="min-w-0 flex-1 break-all rounded-md bg-muted p-2 font-mono text-[0.6875rem] text-foreground">{META_URL_PARAMS}</code>
               <button type="button" onClick={copyParams} className={secondary} aria-label="Copiar los parámetros">
                 {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
               </button>
@@ -492,7 +492,7 @@ function Values({ values }: { values: Array<{ label: string; value: string }> })
 
 function Badge({ children, tone }: { children: React.ReactNode; tone?: "strong" }) {
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${tone === "strong" ? "bg-primary/10 text-primary-ink" : "bg-muted text-muted-foreground"}`}>{children}</span>
+    <span className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-medium ${tone === "strong" ? "bg-primary/10 text-primary-ink" : "bg-muted text-muted-foreground"}`}>{children}</span>
   );
 }
 

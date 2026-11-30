@@ -385,6 +385,8 @@ export function ContentDashboard(props: ContentDashboardProps) {
           ))}
         </div>
 
+        {/* En un monitor ancho, los dos gráficos lado a lado (30/11/2026): estirados a 2.000 px quedaban como una línea. */}
+        <div className="xl:grid xl:grid-cols-2 xl:gap-x-6">
         <Section
           title="Crecimiento de seguidores"
           grouping={growthGrouping}
@@ -409,6 +411,7 @@ export function ContentDashboard(props: ContentDashboardProps) {
             emptyMessage="No se publico nada en este periodo."
           />
         </Section>
+        </div>
 
         <section className="mt-6">
           <div className="mb-2 flex items-center justify-between gap-2">

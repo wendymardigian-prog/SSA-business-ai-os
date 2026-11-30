@@ -19,21 +19,21 @@ export function DraftAlert({ card, href }: { card: DraftsCard; href: string }) {
       role="status"
       className="flex flex-wrap items-center gap-3.5 rounded-xl border border-warn/45 bg-warn/10 px-4 py-3"
     >
-      <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[9px] bg-warn/20 text-warn">
+      <span className="grid h-[2.125rem] w-[2.125rem] shrink-0 place-items-center rounded-[0.5625rem] bg-warn/20 text-warn">
         <Hourglass className="h-4 w-4" aria-hidden />
       </span>
-      <span className="min-w-[220px] flex-1">
-        <b className="text-[15px] tabular-nums">{headline}</b>
+      <span className="min-w-[13.75rem] flex-1">
+        <b className="text-[0.9375rem] tabular-nums">{headline}</b>
         <span className="mt-0.5 block text-xs text-muted-foreground">
           {card.pendingUnder6h > 0 && (
-            <span className="mr-1.5 inline-block h-[7px] w-[7px] rounded-full bg-bad align-[1px] motion-safe:animate-pulse" aria-hidden />
+            <span className="mr-1.5 inline-block h-[0.4375rem] w-[0.4375rem] rounded-full bg-bad align-[1px] motion-safe:animate-pulse" aria-hidden />
           )}
           {detail}
         </span>
       </span>
       <Link
         href={href}
-        className="h-[34px] shrink-0 whitespace-nowrap rounded-[9px] bg-primary px-3.5 text-sm font-semibold leading-[34px] text-primary-foreground transition-colors hover:bg-primary/90"
+        className="h-[2.125rem] shrink-0 whitespace-nowrap rounded-[0.5625rem] bg-primary px-3.5 text-sm font-semibold leading-[2.125rem] text-primary-foreground transition-colors hover:bg-primary/90"
       >
         Ir a la cola de aprobación
       </Link>

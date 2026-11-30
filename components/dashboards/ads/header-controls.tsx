@@ -26,7 +26,7 @@ const SELECT =
  */
 export function SyncedPill({ label }: { label: string | null }) {
   return (
-    <span className="hidden items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 sm:inline-flex">
+    <span className="hidden items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[0.6875rem] font-medium text-emerald-700 dark:text-emerald-400 sm:inline-flex">
       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgba(34,197,94,0.18)]" aria-hidden />
       {label ? `Sincronizado · ${label}` : "Sincronizado"}
     </span>
@@ -112,7 +112,7 @@ function SyncNowButton({ adAccountId }: { adAccountId: string }) {
         Sincronizar ahora
       </button>
       {message && (
-        <p role="status" className={`text-[11px] leading-relaxed ${message.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>
+        <p role="status" className={`text-[0.6875rem] leading-relaxed ${message.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>
           {message.text}
         </p>
       )}
@@ -155,7 +155,7 @@ export function HeaderActions({
         >
           <div className="space-y-0.5">
             <p className="text-xs font-semibold">Cuenta conectada</p>
-            <p className="text-[11px] text-muted-foreground">{account.name || "Meta Ads"}</p>
+            <p className="text-[0.6875rem] text-muted-foreground">{account.name || "Meta Ads"}</p>
           </div>
           <div className="flex items-center gap-2 text-xs">
             {account.lastError ? (
@@ -170,18 +170,18 @@ export function HeaderActions({
               </>
             )}
           </div>
-          {account.lastError && <p className="text-[11px] leading-relaxed text-muted-foreground">{account.lastError}</p>}
+          {account.lastError && <p className="text-[0.6875rem] leading-relaxed text-muted-foreground">{account.lastError}</p>}
           <div className="space-y-1">
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Account ID</p>
+            <p className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground">Account ID</p>
             <p className="break-all font-mono text-xs">{account.id}</p>
           </div>
           <div className="flex justify-between gap-3 text-xs">
             <div className="space-y-1">
-              <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Moneda</p>
+              <p className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground">Moneda</p>
               <p>{account.currency ?? "—"}</p>
             </div>
             <div className="space-y-1 text-right">
-              <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Última sincronización</p>
+              <p className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground">Última sincronización</p>
               <p>{syncedLabel ?? "—"}</p>
             </div>
           </div>

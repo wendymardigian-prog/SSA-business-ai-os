@@ -95,7 +95,7 @@ export function DualAxisChart({
       <svg
         viewBox={`0 0 100 ${HEIGHT}`}
         preserveAspectRatio="none"
-        className="h-[180px] w-full"
+        className="h-[11.25rem] w-full 3xl:h-[15rem]"
         role="img"
         aria-label="Grafico de tendencias"
       >
@@ -179,7 +179,7 @@ export function DualAxisChart({
         })}
       </svg>
 
-      <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
+      <div className="mt-1 flex justify-between text-[0.625rem] text-muted-foreground">
         <span>{formatBucket(buckets[0])}</span>
         {buckets.length > 2 && <span>{formatBucket(buckets[Math.floor(buckets.length / 2)])}</span>}
         <span>{formatBucket(buckets[buckets.length - 1])}</span>
@@ -195,7 +195,7 @@ export function ChartLegend({ series }: { series: ChartSeries[] }) {
   return (
     <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
       {series.map((s) => (
-        <li key={s.key} className="flex items-center gap-1 text-[11px] text-muted-foreground">
+        <li key={s.key} className="flex items-center gap-1 text-[0.6875rem] text-muted-foreground">
           <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: s.color }} aria-hidden />
           {s.label}
         </li>

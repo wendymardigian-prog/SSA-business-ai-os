@@ -157,7 +157,7 @@ export function ChatDashboardShell({
       />
 
       <div data-dashboard-scroll className="min-h-0 flex-1 overflow-auto px-4 pb-24 pt-4 md:px-6">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-4">
+        <div className="flex flex-col gap-4">
           {/* Franja de contexto */}
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-border px-2.5 py-1">
@@ -182,7 +182,7 @@ export function ChatDashboardShell({
           </div>
 
           {setupWarning && (
-            <p role="alert" className="flex items-start gap-2 rounded-[14px] border border-dashed border-bad/50 bg-card p-3 text-xs text-muted-foreground">
+            <p role="alert" className="flex items-start gap-2 rounded-[0.875rem] border border-dashed border-bad/50 bg-card p-3 text-xs text-muted-foreground">
               <AlertTriangle className="mt-px h-4 w-4 shrink-0 text-bad" aria-hidden />
               {setupWarning}
             </p>

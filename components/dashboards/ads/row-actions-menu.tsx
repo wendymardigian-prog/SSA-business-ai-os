@@ -58,7 +58,7 @@ export function RowActionsMenu({ label, actions, x, y, onClose }: { label: strin
       className="fixed z-50 space-y-0.5 rounded-lg border border-border bg-popover p-1 shadow-lg"
     >
       <Tip asChild content={label}>
-        <p className="truncate px-2.5 py-1 text-[11px] text-muted-foreground">
+        <p className="truncate px-2.5 py-1 text-[0.6875rem] text-muted-foreground">
           {label}
         </p>
       </Tip>

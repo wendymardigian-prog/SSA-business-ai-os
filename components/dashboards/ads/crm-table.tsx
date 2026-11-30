@@ -266,13 +266,13 @@ function FirstCell({ row, level }: { row: CrmRow; level: CrmLevel }) {
       )}
       <div className="min-w-0">
         <Tip asChild content={row.name ?? row.objectId}>
-          <p className="max-w-[170px] truncate font-medium text-foreground sm:max-w-[240px]">
+          <p className="max-w-[10.625rem] truncate font-medium text-foreground sm:max-w-[15rem]">
             {row.name || row.objectId}
           </p>
         </Tip>
         {trail.length > 0 && (
           <Tip asChild content={trail.join(" · ")}>
-            <p className="max-w-[170px] truncate text-[11px] text-muted-foreground sm:max-w-[240px]">
+            <p className="max-w-[10.625rem] truncate text-[0.6875rem] text-muted-foreground sm:max-w-[15rem]">
               {trail.join(" · ")}
             </p>
           </Tip>
@@ -370,8 +370,8 @@ function NoSignalNotice() {
         <ol className="list-decimal space-y-1 pl-4 text-muted-foreground">
           {ADS_GUIDE_STEPS.map((step) => <li key={step}>{step}</li>)}
         </ol>
-        <code className="block break-all rounded-md bg-muted p-2 text-[11px] text-foreground">{ADS_URL_PARAMS}</code>
-        <p className="text-[11px] text-muted-foreground">La guía completa está en docs/atribucion.md («Guía: parámetros de URL para los anuncios»).</p>
+        <code className="block break-all rounded-md bg-muted p-2 text-[0.6875rem] text-foreground">{ADS_URL_PARAMS}</code>
+        <p className="text-[0.6875rem] text-muted-foreground">La guía completa está en docs/atribucion.md («Guía: parámetros de URL para los anuncios»).</p>
       </Popover>
     </div>
   );
@@ -480,7 +480,7 @@ export function CrmLevelBody({
     <>
       <p className="mb-1 font-semibold text-foreground">{column.tip.title}</p>
       <p className="text-muted-foreground">{column.tip.body}</p>
-      <p className="mt-1 text-[11px] text-muted-foreground">Clic para ordenar o fijar la columna.</p>
+      <p className="mt-1 text-[0.6875rem] text-muted-foreground">Clic para ordenar o fijar la columna.</p>
     </>
   );
   const ariaSort = (key: SortKey) => (sort?.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined);
@@ -518,13 +518,13 @@ export function CrmLevelBody({
                     colSpan={pinned.length}
                     scope="colgroup"
                     style={stickyStyle(0)}
-                    className="sticky z-10 bg-card px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-foreground shadow-[inset_0_2px_0_0_var(--color-primary-edge),6px_0_6px_-6px_rgba(0,0,0,0.35)]"
+                    className="sticky z-10 bg-card px-2 py-1.5 text-left text-[0.6875rem] font-semibold uppercase tracking-wider text-foreground shadow-[inset_0_2px_0_0_var(--color-primary-edge),6px_0_6px_-6px_rgba(0,0,0,0.35)]"
                   >
                     Fijadas
                   </th>
                 )}
                 {groups.map(({ group, columns: cols }) => (
-                  <th key={group} colSpan={cols.length} scope="colgroup" className={`px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-foreground ${GROUP_STYLE[group].head}`}>
+                  <th key={group} colSpan={cols.length} scope="colgroup" className={`px-2 py-1.5 text-left text-[0.6875rem] font-semibold uppercase tracking-wider text-foreground ${GROUP_STYLE[group].head}`}>
                     <Tip align="start" content={<p className="text-muted-foreground">{GROUP_TIP[group]}</p>}>
                       <span tabIndex={0} className="cursor-help focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">{GROUP_LABEL[group]}</span>
                     </Tip>
@@ -624,7 +624,7 @@ export function CrmLevelBody({
         </div>
       )}
 
-      <p className="text-[11px] leading-relaxed text-muted-foreground">
+      <p className="text-[0.6875rem] leading-relaxed text-muted-foreground">
         {totalFootnote(leadsTotalIsSum)}
         {view.colors && " Verde y rojo: 20 % o más mejor o peor que el valor del medio de lo que ves, solo en costos, CTR, ROAS y Lead → Agenda."}
       </p>

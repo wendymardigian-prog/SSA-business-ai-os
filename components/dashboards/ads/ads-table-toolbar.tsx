@@ -50,7 +50,7 @@ export function StatusMenu({ value, counts, onChange }: { value: StatusFilter; c
       active={value !== "all"}
       icon={<CircleDot className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />}
       align="left"
-      menuClassName="topbar:w-[220px]"
+      menuClassName="topbar:w-[13.75rem]"
     >
       {STATUS_FILTERS.map((option) => (
         <MenuOption key={option.value} checked={value === option.value} onSelect={() => onChange(option.value)} title={option.label} trailing={counts[option.value]} />
@@ -72,7 +72,7 @@ function ToggleOption({ checked, onToggle, title, description }: { checked: bool
       <span
         aria-hidden
         className={cn(
-          "mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border text-[10px] leading-none",
+          "mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border text-[0.625rem] leading-none",
           checked ? "border-primary bg-primary text-primary-foreground" : "border-input",
         )}
       >
@@ -137,7 +137,7 @@ export function AdsFiltersMenu({
       badge={count}
       active={count > 0}
       icon={<SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />}
-      menuClassName="topbar:w-[320px]"
+      menuClassName="topbar:w-[20rem]"
     >
       <div className="space-y-1 pb-1.5">
         <MenuGroupLabel>Mostrar solo</MenuGroupLabel>

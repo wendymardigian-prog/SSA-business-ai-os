@@ -240,7 +240,7 @@ export function AdsDetailView({
         left={
           <>
             {status && (
-              <span className={`hidden rounded-full border px-2 py-0.5 text-[10px] font-medium sm:inline-flex ${statusClass}`}>
+              <span className={`hidden rounded-full border px-2 py-0.5 text-[0.625rem] font-medium sm:inline-flex ${statusClass}`}>
                 {STATUS_LABEL[status] ?? status}
               </span>
             )}
@@ -290,12 +290,12 @@ export function AdsDetailView({
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-xl font-bold leading-tight text-foreground">{detail.objectName || detail.objectId}</h2>
           {level !== "ad" && meta.objective && (
-            <span className="rounded-full border border-primary-edge/30 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary-ink">
+            <span className="rounded-full border border-primary-edge/30 bg-primary/10 px-2 py-0.5 text-[0.625rem] font-medium text-primary-ink">
               {objectiveLabel(meta.objective)}
             </span>
           )}
           {level === "ad" && creativeType && (
-            <span className="rounded-full border border-primary-edge/30 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary-ink">
+            <span className="rounded-full border border-primary-edge/30 bg-primary/10 px-2 py-0.5 text-[0.625rem] font-medium text-primary-ink">
               {creativeType}
             </span>
           )}
@@ -354,7 +354,7 @@ export function AdsDetailView({
 
         {budget && (
           <section className="flex items-center gap-3 rounded-xl border border-border bg-card p-2" aria-label="Presupuesto">
-            <p className="shrink-0 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+            <p className="shrink-0 text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground">
               {budget.kind === "daily" ? "Presup. diario" : "Presup. total"}
             </p>
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
@@ -370,7 +370,7 @@ export function AdsDetailView({
         )}
 
         <section className="space-y-2" aria-label="Resumen">
-          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Resumen</p>
+          <p className="text-[0.6875rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">Resumen</p>
           <KpiRow items={kpis} />
           <ReachAheadNote totals={detail.totals} />
         </section>

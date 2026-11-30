@@ -75,7 +75,7 @@ export interface AdsDashboardProps {
   canSync?: boolean;
 }
 
-const SECTION_LABEL = "text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground";
+const SECTION_LABEL = "text-[0.6875rem] font-medium uppercase tracking-[0.14em] text-muted-foreground";
 
 export function AdsDashboard(props: AdsDashboardProps) {
   const { pending, navigate, applyPeriod, refresh } = useAdsNavigation();

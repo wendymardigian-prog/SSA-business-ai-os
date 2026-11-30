@@ -95,7 +95,7 @@ export function UnifiedDashboard({
                   <td className="p-2">
                     {row.label}
                     {row.note && (
-                      <span className="block text-[11px] text-muted-foreground">{row.note}</span>
+                      <span className="block text-[0.6875rem] text-muted-foreground">{row.note}</span>
                     )}
                   </td>
                   <td className="p-2 text-right tabular-nums">

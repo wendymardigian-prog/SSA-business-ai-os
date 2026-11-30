@@ -87,7 +87,7 @@ function AdsTableLoading({ data, nav }: { data: AdsTablePageData; nav: ReturnTyp
         right={<RefreshButton refreshing={nav.pending} onRefresh={nav.refresh} />}
       />
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-6" role="status" aria-label="Cargando la tabla">
-        <BlockSkeleton kind="table" className="min-h-[320px]" />
+        <BlockSkeleton kind="table" className="min-h-[20rem]" />
       </div>
     </div>
   );

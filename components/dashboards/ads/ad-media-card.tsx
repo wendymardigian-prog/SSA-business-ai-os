@@ -118,7 +118,7 @@ export function AdMediaCard({ adId, media, piece }: { adId: string; media: AdMed
 
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Transcripción</p>
+          <p className="text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground">Transcripción</p>
           {!editing && (
             <div className="flex items-center gap-1">
               {transcript && (

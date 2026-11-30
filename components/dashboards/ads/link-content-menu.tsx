@@ -159,12 +159,12 @@ function PiecePicker({ adId, adName, onLinked }: { adId: string; adName: string;
               )}
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{option.title}</span>
-                <span className="block text-[11px] text-muted-foreground">
+                <span className="block text-[0.6875rem] text-muted-foreground">
                   {new Date(option.date).toLocaleDateString("es-AR", { timeZone, day: "numeric", month: "short", year: "numeric" })}
                   {option.platforms.length > 0 ? ` · ${option.platforms.join(", ")}` : ""}
                   {option.paid ? " · ya pautada" : ""}
                 </span>
-                {saving === option.id && <span className="block text-[11px] text-muted-foreground">Vinculando…</span>}
+                {saving === option.id && <span className="block text-[0.6875rem] text-muted-foreground">Vinculando…</span>}
               </span>
             </button>
           </li>

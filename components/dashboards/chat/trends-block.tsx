@@ -43,7 +43,7 @@ export function TrendsBlock({ data, filteredByAuthor }: { data: TrendsData; filt
   if (buckets.length === 0) {
     return (
       <Panel title="Tendencias">
-        <p className="px-[18px] pb-4 text-sm text-muted-foreground">No hubo actividad en este período.</p>
+        <p className="px-[1.125rem] pb-4 text-sm text-muted-foreground">No hubo actividad en este período.</p>
       </Panel>
     );
   }
@@ -104,7 +104,7 @@ export function TrendsBlock({ data, filteredByAuthor }: { data: TrendsData; filt
     <Panel
       title="Tendencias"
       actions={
-        <div role="tablist" aria-label="Qué mostrar" className="inline-flex flex-wrap gap-0.5 rounded-[9px] border border-border bg-muted/60 p-[3px]">
+        <div role="tablist" aria-label="Qué mostrar" className="inline-flex flex-wrap gap-0.5 rounded-[0.5625rem] border border-border bg-muted/60 p-[0.1875rem]">
           {TREND_TABS.map((t) => (
             <button
               key={t}
@@ -113,7 +113,7 @@ export function TrendsBlock({ data, filteredByAuthor }: { data: TrendsData; filt
               aria-selected={tab === t}
               onClick={() => setTab(t)}
               className={cn(
-                "rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors",
+                "rounded-md px-2.5 py-1 text-[0.8125rem] font-medium transition-colors",
                 tab === t ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -123,7 +123,7 @@ export function TrendsBlock({ data, filteredByAuthor }: { data: TrendsData; filt
         </div>
       }
     >
-      <div className="flex flex-wrap gap-x-[18px] gap-y-1 px-[18px] text-xs text-muted-foreground tabular-nums">
+      <div className="flex flex-wrap gap-x-[1.125rem] gap-y-1 px-[1.125rem] text-xs text-muted-foreground tabular-nums">
         {totalsLine.map((t) => (
           <span key={t}>{t}</span>
         ))}

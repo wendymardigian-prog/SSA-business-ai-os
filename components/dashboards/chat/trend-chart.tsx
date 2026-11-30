@@ -118,7 +118,7 @@ export function TrendChart({
         {ticks.map((v) => (
           <g key={v}>
             <line x1={L} x2={W} y1={y(v)} y2={y(v)} stroke="var(--grid)" strokeWidth={1} />
-            <text x={L - 8} y={y(v) + 4} textAnchor="end" className="fill-disabled-foreground text-[11px]">
+            <text x={L - 8} y={y(v) + 4} textAnchor="end" className="fill-disabled-foreground text-[0.6875rem]">
               {axisFmt(v)}
             </text>
           </g>
@@ -127,7 +127,7 @@ export function TrendChart({
         {/* Fechas */}
         {points.map((p, i) =>
           i % every === 0 ? (
-            <text key={p.bucket} x={L + cw * i + cw / 2} y={H - 6} textAnchor="middle" className="fill-disabled-foreground text-[11px]">
+            <text key={p.bucket} x={L + cw * i + cw / 2} y={H - 6} textAnchor="middle" className="fill-disabled-foreground text-[0.6875rem]">
               {p.bucket}
             </text>
           ) : null,
@@ -242,7 +242,7 @@ export function TrendChart({
       {hover !== null && (
         <div
           role="status"
-          className="pointer-events-none absolute top-2 z-10 min-w-[170px] rounded-[10px] border border-border bg-popover p-2.5 text-xs shadow-lg"
+          className="pointer-events-none absolute top-2 z-10 min-w-[10.625rem] rounded-[0.625rem] border border-border bg-popover p-2.5 text-xs shadow-lg"
           // Sigue a la columna: a la derecha, salvo en la ultima mitad, donde se
           // da vuelta para no salirse de la tarjeta.
           style={hover < points.length / 2 ? { left: `${((L + cw * hover + cw) / W) * 100}%` } : { right: `${(1 - (L + cw * hover) / W) * 100}%` }}
@@ -267,7 +267,7 @@ export function TrendChart({
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-2">
           <ChartLegend series={series} />
           {reference && (
-            <span className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <span className="mt-2 flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
               <span className="inline-block w-3.5 border-t border-dashed" style={{ borderColor: reference.color ?? "var(--warn)" }} aria-hidden />
               {reference.label}
             </span>

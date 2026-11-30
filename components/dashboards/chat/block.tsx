@@ -204,7 +204,7 @@ export function BlockError({
   return (
     <div
       role="alert"
-      className="flex flex-col items-start gap-2 rounded-[14px] border border-dashed border-bad/50 bg-card p-4 text-sm"
+      className="flex flex-col items-start gap-2 rounded-[0.875rem] border border-dashed border-bad/50 bg-card p-4 text-sm"
     >
       <p className="flex items-center gap-2 font-medium">
         <AlertTriangle className="h-4 w-4 shrink-0 text-bad" aria-hidden />
@@ -237,7 +237,7 @@ export function BlockSkeleton({
     return (
       <div className={cn("grid grid-cols-2 gap-3 md:grid-cols-5", className)} aria-hidden>
         {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="rounded-[14px] border border-border bg-card p-4">
+          <div key={i} className="rounded-[0.875rem] border border-border bg-card p-4">
             <div className={cn(bar, "h-3 w-3/5")} />
             <div className={cn(bar, "mt-2 h-6 w-2/5")} />
             <div className={cn(bar, "mt-2 h-2.5 w-4/5")} />
@@ -250,7 +250,7 @@ export function BlockSkeleton({
     return (
       <div className={cn("grid grid-cols-1 gap-3 sm:grid-cols-3", className)} aria-hidden>
         {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className="rounded-[14px] border border-border bg-card p-4">
+          <div key={i} className="rounded-[0.875rem] border border-border bg-card p-4">
             <div className={cn(bar, "h-3 w-1/2")} />
             <div className={cn(bar, "mt-3 h-8 w-2/5")} />
             <div className={cn(bar, "mt-2 h-2.5 w-3/4")} />
@@ -259,9 +259,9 @@ export function BlockSkeleton({
       </div>
     );
   }
-  const bodyHeight = kind === "chart" ? "h-[240px]" : kind === "table" ? "h-[180px]" : "h-[120px]";
+  const bodyHeight = kind === "chart" ? "h-[15rem]" : kind === "table" ? "h-[11.25rem]" : "h-[7.5rem]";
   return (
-    <div className={cn("rounded-[14px] border border-border bg-card p-4", className)} aria-hidden>
+    <div className={cn("rounded-[0.875rem] border border-border bg-card p-4", className)} aria-hidden>
       <div className={cn(bar, "h-4 w-48 max-w-full")} />
       <div className={cn(bar, "mt-4", bodyHeight)} />
     </div>
@@ -289,17 +289,17 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={cn("min-w-0 rounded-[14px] border border-border bg-card", className)}>
+    <section className={cn("min-w-0 rounded-[0.875rem] border border-border bg-card", className)}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-[18px] pb-1.5 pt-4">
-          {title && <h3 className="text-[15px] font-semibold">{title}</h3>}
+        <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-[1.125rem] pb-1.5 pt-4">
+          {title && <h3 className="text-[0.9375rem] font-semibold">{title}</h3>}
           {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
           {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
         </header>
       )}
       {children}
       {footer && (
-        <footer className="flex flex-wrap justify-between gap-2 border-t border-border px-[18px] py-2.5 text-xs text-muted-foreground">
+        <footer className="flex flex-wrap justify-between gap-2 border-t border-border px-[1.125rem] py-2.5 text-xs text-muted-foreground">
           {footer}
         </footer>
       )}
@@ -319,7 +319,7 @@ export function SectionHeading({
 }) {
   return (
     <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-      <h2 className="text-[13px] font-semibold uppercase tracking-[0.07em] text-muted-foreground">{title}</h2>
+      <h2 className="text-[0.8125rem] font-semibold uppercase tracking-[0.07em] text-muted-foreground">{title}</h2>
       {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
       {action && <div className="ml-auto">{action}</div>}
     </div>
@@ -339,8 +339,8 @@ export function EmptyBlock({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-2.5 rounded-[14px] border border-border bg-card px-5 py-14 text-center">
-      {icon && <div className="grid h-13 w-13 place-items-center rounded-[14px] bg-muted p-3 text-muted-foreground">{icon}</div>}
+    <div className="flex flex-col items-center gap-2.5 rounded-[0.875rem] border border-border bg-card px-5 py-14 text-center">
+      {icon && <div className="grid h-13 w-13 place-items-center rounded-[0.875rem] bg-muted p-3 text-muted-foreground">{icon}</div>}
       <h3 className="text-base font-medium">{title}</h3>
       {text && <p className="max-w-[52ch] text-sm text-muted-foreground">{text}</p>}
       {action}

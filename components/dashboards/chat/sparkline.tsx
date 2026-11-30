@@ -27,7 +27,7 @@ export function Sparkline({
 }) {
   const real = values.filter((v): v is number => v !== null && Number.isFinite(v));
   if (real.length < 2) {
-    return <svg className="h-9 w-[110px] shrink-0" viewBox={`0 0 ${W} ${H}`} aria-hidden />;
+    return <svg className="h-9 w-[6.875rem] shrink-0" viewBox={`0 0 ${W} ${H}`} aria-hidden />;
   }
 
   const candidates = goal != null ? [...real, goal] : real;
@@ -58,7 +58,7 @@ export function Sparkline({
 
   return (
     <svg
-      className="h-9 w-[110px] shrink-0"
+      className="h-9 w-[6.875rem] shrink-0"
       viewBox={`0 0 ${W} ${H}`}
       role={label ? "img" : undefined}
       aria-label={label}
