@@ -475,6 +475,7 @@ export async function publishForm(formId: string): Promise<FormActionResult<{ ve
     slug: form.slug,
     definition: form.draft_definition,
     extraChecks: typeChecks(form.type as FormType, { surveyConfig: form.survey_config, contractConfig: form.contract_config, contactMode: parseStoredContactConfig(form.contact_config).mode, eodConfig: form.eod_config }),
+    success: form.success,
   });
   if (!check.ok) return { ok: false, error: check.reasons[0], reasons: check.reasons };
 
@@ -482,6 +483,11 @@ export async function publishForm(formId: string): Promise<FormActionResult<{ ve
   if (error || !data) {
     console.error("[forms] publishForm fallo, code=", error?.code);
     return { ok: false, error: "No pudimos publicar el formulario. Probá de nuevo." };
+  }
+  // Un final nuevo: los avisos de «Destino roto» vuelven a empezar (si sigue roto, el próximo envío avisa).
+  if (data.changed) {
+    const { error: alertsError } = await service.from("forms").update({ success_alerts: {} } as never).eq("id", formId).eq("workspace_id", ctx.workspace.id);
+    if (alertsError) console.error("[forms] no pude limpiar los avisos de destino roto, code=", alertsError.code);
   }
 
   invalidateSiteForm(form.slug);

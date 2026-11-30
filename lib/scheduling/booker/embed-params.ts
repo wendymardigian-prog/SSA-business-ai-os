@@ -56,6 +56,9 @@ export const RESERVED_PARAMS = new Set<string>([
   // La atribucion que manda el script del embed (`attr`) y todas las claves de
   // `lib/attribution/keys.ts`: tampoco se leen como respuestas de la reserva.
   "attr",
+  // El número de respuesta de un formulario que trajo a la persona (00540): une la reunión con esa
+  // respuesta. No es una pregunta de la reserva.
+  "rid",
   ...UTM_KEYS,
   ...CLICK_ID_KEYS,
   ...EXTRA_ATTRIBUTION_KEYS,
@@ -87,6 +90,11 @@ export interface EmbedParams {
    * paso (si es del mismo contacto). `create_booking` no cambia.
    */
   svcItem: string | null;
+  /**
+   * El número de respuesta del formulario que trajo a la persona (`?rid=`, 00540). Solo dígitos; el servidor une la
+   * reunión con esa respuesta solo si es del mismo contacto (`lib/forms/booking-link.ts`).
+   */
+  rid: string | null;
   /**
    * Lo que mando el script del embed con la atribucion y las cookies de la web que lo contiene
    * (`lib/attribution/embed-attr.ts`), todavia codificado. Se decodifica y re-sanea en `bookingAttribution`.
@@ -143,6 +151,11 @@ export function isTruthyParam(value: string | null): boolean {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** `rid` solo si son dígitos (hasta 18): cualquier otra cosa se descarta. */
+export function ridParam(value: string | null | undefined): string | null {
+  return value && /^[1-9][0-9]{0,17}$/.test(value.trim()) ? value.trim() : null;
+}
+
 /** `svc_item` solo si es un uuid (en minusculas); cualquier otra cosa se descarta. */
 export function svcItemParam(value: string | null | undefined): string | null {
   return value && UUID_RE.test(value) ? value.toLowerCase() : null;
@@ -204,6 +217,7 @@ export function parseEmbedParams(source: ParamsSource): EmbedParams {
     clickIds,
     attribution,
     svcItem: svcItemParam(first(source, "svc_item")),
+    rid: ridParam(first(source, "rid")),
     attr: first(source, "attr"),
     landingPage: safeUrl(first(source, "referrer")),
   };

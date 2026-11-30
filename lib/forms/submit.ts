@@ -28,7 +28,9 @@
  *      (el navegador no manda el texto: nada de lo suyo entra en la huella).
  *  11. Con el commit hecho: el toque de atribución y el aviso. Si fallan, la
  *      respuesta ya está guardada y el envío sigue siendo un éxito.
- *  12. Responder con la pantalla de éxito ya armada.
+ *  12. Responder con la pantalla de éxito ya armada: el final que le toca (un mensaje, otra página o el camino que
+ *      se cumple), con el número de respuesta y el link ya codificado. Se guarda qué camino tomó y el link
+ *      (`form_submissions.outcome`) y, si un evento está apagado, se avisa («Destino roto»).
  *
  * Todo lo que tiene que ver con la base y el almacenamiento entra
  * por `SubmitPorts`: así el orden se prueba entero sin tocar nada real, y
@@ -45,7 +47,8 @@ import { sniffUploadMime } from "@/lib/content/media";
 import type { LimitResult, LimitSpec } from "@/lib/antispam/rate-limit";
 import { FORM_LIMITS, HOUR_MS } from "./limits";
 import type { FormField, FormType, PublicFormType } from "./fields";
-import { renderSuccess, type SuccessConfig } from "./success";
+import { DEFAULT_SUCCESS, eventIdsOf, type RenderedSuccess, type SuccessConfig } from "./success";
+import { endResolver, knownPaths, resolveEnd, type EndOutcome, type EventInfo } from "./success-paths";
 import { toLabeledAnswers, validateSubmission, type NormalizedValue } from "./submission-schema";
 import { answerToText } from "./responses";
 import { normalizeSitePath } from "./site-submit";
@@ -74,7 +77,12 @@ export interface LoadedForm {
   versionNumber: number;
   /** Los campos de la versión vigente, con los ocultos `fixed` y su valor. */
   fields: FormField[];
+  /** El final publicado con la versión (00540) o, en una versión anterior, el del formulario. */
   success: SuccessConfig;
+  /** Los caminos con «Destino roto» que ya avisaron (`forms.success_alerts`). */
+  successAlerts?: Record<string, string>;
+  /** Quien editó el formulario por última vez (recibe el aviso de «Destino roto»). */
+  updatedBy?: string | null;
   workspaceTimezone: string;
   /** El nombre del negocio para el contrato (00266). Sin dato, el de la instalación. */
   businessName?: string;
@@ -190,6 +198,21 @@ export interface SubmitPorts {
    * `{{venta.*}}`). `null` si no hay. Opcional para los puertos de prueba.
    */
   contractLinkContext?(form: LoadedForm, link: VerifiedLink): Promise<ContractLinkContext | null>;
+  /**
+   * Lo que el final necesita de la respuesta ya guardada: su número (00540), la puntuación y el contacto vinculado.
+   * Opcional para los puertos de prueba.
+   */
+  loadEndContext?(form: LoadedForm, submissionId: string): Promise<EndContextData>;
+  /** Los eventos de la agenda que usa el final, con su link (`url: null` = «Destino roto»). Puede lanzar. */
+  loadEndEvents?(form: LoadedForm, ids: string[]): Promise<Map<string, EventInfo>>;
+  /** Guarda qué camino tomó la respuesta y el link final, y avisa de un destino roto. No lanza. */
+  recordOutcome?(form: LoadedForm, submissionId: string, outcome: EndOutcome): Promise<void>;
+}
+
+export interface EndContextData {
+  number: number | null;
+  score: number | null;
+  contact: { name: string | null; email: string | null; phone: string | null } | null;
 }
 
 // ── Entrada y salida ─────────────────────────────────────────────────────────
@@ -263,29 +286,90 @@ export function safeFileName(name: string): string {
   return cleaned || "archivo";
 }
 
-async function successBody(ports: SubmitPorts, form: LoadedForm, submissionId: string, values: Record<string, unknown>, attribution: Record<string, unknown>) {
+/** ¿El final necesita leer la respuesta guardada? Un mensaje, solo si usa el contacto, el número o la puntuación. */
+export function needsEndContext(success: SuccessConfig): boolean {
+  if (success.mode !== "message") return true;
+  return /\{\{\s*(contact|response)\./.test(`${success.title ?? ""} ${success.body ?? ""} ${success.button?.url ?? ""}`);
+}
+
+interface EndInput {
+  submissionId: string;
+  values: Record<string, unknown>;
+  /** Las respuestas como las guarda la base (`{ <clave>: { label, type, value } }`), para las condiciones. */
+  labeled: Record<string, { value?: unknown } | undefined>;
+  attribution: Record<string, unknown>;
+  /** `true` si esta respuesta creó el contacto; `null` si no se sabe (un duplicado) o no hay. */
+  contactIsNew: boolean | null;
+  /** Guardar qué camino tomó y avisar de un destino roto: solo una respuesta nueva. */
+  persist: boolean;
+  /** Honeypot: un bot nunca recibe un link ni un camino, solo el mensaje. */
+  honeypot?: boolean;
+}
+
+async function successBody(ports: SubmitPorts, form: LoadedForm, input: EndInput): Promise<RenderedSuccess> {
   const texts: Record<string, string> = {};
-  for (const [key, value] of Object.entries(values)) texts[key] = answerToText(value);
+  for (const [key, value] of Object.entries(input.values)) texts[key] = answerToText(value);
   // Un contrato dice a dónde va la copia firmada (si la persona no escribió su propio mensaje).
   const emailField = form.type === "contract" ? signerEmailField(form.fields) : undefined;
-  const success = form.type === "contract" ? contractSuccess(form.success, emailField ? texts[emailField.key] ?? "" : "") : form.success;
-  const rendered = renderSuccess(
+  let success: SuccessConfig = form.type === "contract" ? contractSuccess(form.success, emailField ? texts[emailField.key] ?? "" : "") : form.success;
+  if (input.honeypot && success.mode !== "message") success = DEFAULT_SUCCESS;
+
+  // El número de respuesta, la puntuación y el contacto (para las variables, las condiciones y `rid`).
+  let end: EndContextData = { number: null, score: null, contact: null };
+  if (input.submissionId && ports.loadEndContext && needsEndContext(success)) {
+    try {
+      end = await ports.loadEndContext(form, input.submissionId);
+    } catch {
+      console.error(`[forms] no pude leer el número de la respuesta (form=${form.id})`);
+    }
+  }
+
+  // Los eventos de la agenda: si no se pueden leer, el final por defecto, SIN avisar de un destino roto (no lo es).
+  let events = new Map<string, EventInfo>();
+  let eventsFailed = false;
+  const ids = eventIdsOf(success);
+  if (ids.length > 0 && ports.loadEndEvents) {
+    try {
+      events = await ports.loadEndEvents(form, ids);
+    } catch {
+      eventsFailed = true;
+      console.error(`[forms] no pude leer los eventos del final (form=${form.id})`);
+    }
+  }
+
+  const resolved = resolveEnd({
     success,
-    {
+    resolve: endResolver({ fields: form.fields, answers: input.labeled, score: end.score, attribution: input.attribution, contactIsNew: input.contactIsNew }),
+    ctx: {
       formName: form.name,
       answers: texts,
-      submissionId,
-      attribution: attribution as Record<string, string | undefined>,
+      submissionId: input.submissionId || undefined,
+      number: end.number,
+      score: end.score,
+      attribution: input.attribution,
+      contact: end.contact,
     },
-    { escape: false },
-  );
+    events,
+    known: knownPaths(form.fields, { hasScore: form.type === "survey" }),
+  });
+  const rendered = resolved.rendered;
+
   // "Descargar contrato": solo un contrato, solo con mensaje, solo si está prendido y solo para una respuesta real.
-  if (form.type === "contract" && success.mode === "message" && success.downloadContract && submissionId && ports.contractCopyToken) {
+  if (form.type === "contract" && success.mode === "message" && success.downloadContract && input.submissionId && ports.contractCopyToken) {
     try {
-      const token = await ports.contractCopyToken(form, submissionId);
+      const token = await ports.contractCopyToken(form, input.submissionId);
       if (token) rendered.download = { url: copyDownloadPath(form.slug, token) };
     } catch {
       console.error(`[forms] no pude armar el link de la copia (form=${form.id})`);
+    }
+  }
+
+  if (input.persist && input.submissionId && ports.recordOutcome) {
+    const outcome = eventsFailed ? { ...resolved.outcome, broken: undefined } : resolved.outcome;
+    try {
+      await ports.recordOutcome(form, input.submissionId, outcome);
+    } catch {
+      console.error(`[forms] no pude guardar el camino de la respuesta (form=${form.id}, submission=${input.submissionId})`);
     }
   }
   return rendered;
@@ -300,7 +384,14 @@ async function duplicateOutcome(ports: SubmitPorts, form: LoadedForm, existing: 
       ok: true,
       duplicate: true,
       submission_id: existing.id,
-      success: await successBody(ports, form, existing.id, values, existing.attribution ?? {}),
+      success: await successBody(ports, form, {
+        submissionId: existing.id,
+        values,
+        labeled: existing.answers ?? {},
+        attribution: existing.attribution ?? {},
+        contactIsNew: null,
+        persist: false,
+      }),
     },
   };
 }
@@ -353,7 +444,11 @@ export async function submitForm(ports: SubmitPorts, input: SubmitInput): Promis
     logResult(form.id, "rejected_honeypot");
     return {
       status: 200,
-      body: { ok: true, submission_id: ports.newId(), success: await successBody(ports, form, "", {}, {}) },
+      body: {
+        ok: true,
+        submission_id: ports.newId(),
+        success: await successBody(ports, form, { submissionId: "", values: {}, labeled: {}, attribution: {}, contactIsNew: null, persist: false, honeypot: true }),
+      },
     };
   }
 
@@ -513,10 +608,11 @@ export async function submitForm(ports: SubmitPorts, input: SubmitInput): Promis
   if (linksContacts && link?.itemId) meta.service_item_id = link.itemId;
   if (rendersContract) meta.contract_render = await buildContractRender(ports, form, values, link);
 
+  const labeledAnswers = toLabeledAnswers(form.fields, values);
   const saved = await ports.save({
     form,
     idempotencyKey: payload.idempotency_key,
-    answers: toLabeledAnswers(form.fields, values),
+    answers: labeledAnswers,
     attribution,
     meta,
     uploadPrefix: pendingUploads.length > 0 ? uploadPrefix : null,
@@ -542,7 +638,14 @@ export async function submitForm(ports: SubmitPorts, input: SubmitInput): Promis
       ok: true,
       duplicate: saved.duplicate,
       submission_id: saved.submissionId,
-      success: await successBody(ports, form, saved.submissionId, values, attribution),
+      success: await successBody(ports, form, {
+        submissionId: saved.submissionId,
+        values,
+        labeled: labeledAnswers,
+        attribution,
+        contactIsNew: saved.contactId ? saved.contactCreated : null,
+        persist: !saved.duplicate,
+      }),
     },
   };
 }

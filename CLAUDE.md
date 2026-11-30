@@ -1301,6 +1301,26 @@ Un link de agenda (`/calendario/<usuario>/<evento>`) o de formulario (`/f/<slug>
 - **`robots.txt` tiene un grupo para los lectores de vista previa** (`lib/og/robots.ts`): pueden leer `/calendario/`, `/f/` y `/l/`, nunca `/calendario/agenda/` (ahi la URL es una credencial). Las paginas siguen con `noindex` y el resto de los robots sigue bloqueado.
 - **Una tarjeta nunca cambia por `?c=` ni `?preview=1`**: un link firmado no personaliza nada y un borrador no tiene tarjeta.
 
+# «Después de enviar» según las respuestas (00540, 30/11/2026)
+
+El final de un formulario puede depender de las respuestas. «Qué pasa al enviar» tiene tres modos (`message`, `page`, `branches`); «Llevar a otra página» va a una dirección o a un evento de la agenda con parámetros `clave = valor`; la reunión que sale de ese link queda unida a la respuesta. Traído tal cual de otra instalación. Detalle en [docs/formularios.md](docs/formularios.md) («Después de enviar según las respuestas»).
+
+## Lo que no se puede romper
+
+- **Un solo evaluador**: los caminos usan `evaluateGroupDetailed` (`lib/flow-engine/condition-eval.ts`). Gana el PRIMERO que se cumple (`resolveEnd`, `lib/forms/success-paths.ts`). Un camino incompleto (`branchIssues`) se SALTA, nunca se cumple, se puede publicar igual y se avisa. «Si no se cumple ninguno» (`fallback`) siempre existe.
+- **Todo se decide y se arma en el SERVIDOR al enviar** (`successBody` en `submit.ts`): ni los caminos ni los links llegan antes al navegador (`get_public_form` sigue sin `success`). El navegador recibe solo el final ya armado (`RenderedSuccess`). Un honeypot nunca recibe un link ni un camino.
+- **El link sale de `buildPageUrl`** (`lib/forms/success-link.ts`, puro, lo usan el envío y el editor): `encodeURIComponent` por valor, un parámetro vacío no se pone, nunca quedan llaves, y con un evento `rid` = número de respuesta va siempre al final. Lo que no queda http(s) cae al final por defecto.
+- **El final se congela al publicar**: `form_versions.success` lo copia `publish_form_version`, que también cuenta un cambio del final como cambio; `form_versions_protect_published` lo protege. Una versión anterior (NULL) usa `forms.success`. El modo viejo `{ mode: "redirect" }` se sigue LEYENDO (`validateSuccess` lo pasa a `page`).
+- **Número de respuesta**: `form_submissions.number`, correlativo POR NEGOCIO, lo pone el trigger `form_submissions_number` (contador `form_submission_counters`, solo el servidor) y no cambia. `submit_form_response` NO se tocó.
+- **`rid` en la agenda**: `parseEmbedParams` lo lee aparte (nunca se precarga como respuesta) y la ruta de reservas llama a `linkBookingToSubmission` en `after()`, DESPUÉS de `create_booking` (que no cambió). **Solo se une si la respuesta es del MISMO contacto** (`bookingLinkDecision`): el número se puede adivinar.
+- **«Destino roto»**: un evento apagado, borrado, interno o con su dueño inactivo lleva al final por defecto, se anota en `outcome.broken` y avisa (`lib/forms/broken-destination.ts`): Owner y Admin con `notifySystemFailure` (`form_destination_broken`) y quien editó el formulario por última vez (`form_destination_broken_editor`). Una vez hasta que se arregle (`forms.success_alerts`, se limpia al publicar). También avisa al apagar o borrar un evento.
+- **Insertado en otra web**: le pide al `embed.js` que cambie la página entera (`form:navigate`, solo desde el origen de la app y solo http(s)). Si se toca `lib/embed/*`, regenerar `public/embed/embed.js`.
+- Contratos y EOD no tienen caminos. Lo que la agenda y los eventos llaman de Formularios lleva `@plantilla-quitar(formularios)`; la poda de estudiantes saca `form_submission_counters`, su función y `bookings.form_submission_id`.
+
+## Migración
+
+`00540_formularios_caminos` (aditiva: número y `outcome` de cada respuesta, `form_versions.success` con `publish_form_version` y `form_versions_protect_published` redefinidas —las definiciones vivas en su cabecera—, `bookings.form_submission_id` y `forms.success_alerts`) va **ANTES** de desplegar el código. **La próxima libre es la `00541`** (confirmar con el registro de la base y las ramas locales).
+
 # Respuestas de formularios: país, buscar, filtrar y agrupar (7/11/2026, sin migración)
 
 Barra en una fila (buscar, fecha, Filtros, Agrupar por, Columnas, Exportar), columna «País» del teléfono y resumen por país, fuente, medio, campaña o contenido. Detalle en [docs/formularios.md](docs/formularios.md) («Respuestas: país, buscar, filtrar y agrupar»).

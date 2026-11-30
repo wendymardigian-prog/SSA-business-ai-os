@@ -62,19 +62,31 @@ describe("previewEnding (F8)", () => {
     expect(previewEnding({ mode: "message", title: "Hola {{answer.otro}}" }, context).title).toBe("Hola ");
   });
 
-  it("una redireccion dice a donde llevaria y no se ejecuta", () => {
-    expect(previewEnding({ mode: "redirect", url: "https://ejemplo.test/gracias", passParams: false }, context)).toEqual({
-      mode: "message",
-      title: "",
-      body: "Acá la persona va a https://ejemplo.test/gracias.",
+  it("llevar a otra página devuelve el link armado (no se abre: la vista previa lo muestra)", () => {
+    // La redirección de antes se sigue leyendo (pasa a «Llevar a otra página»).
+    expect(previewEnding({ mode: "redirect", url: "https://ejemplo.test/gracias", passParams: false } as never, context)).toEqual({
+      mode: "redirect",
+      url: "https://ejemplo.test/gracias",
+      target: "url",
     });
-    expect(previewEnding({ mode: "redirect", url: "https://ejemplo.test/gracias", passParams: true }, context).body).toContain("Se le suman el id de la respuesta y los UTM");
+    const out = previewEnding({ mode: "page", page: { kind: "page", dest: "url", url: "https://ejemplo.test/g", params: [{ key: "n", value: { kind: "var", path: "answer.nombre" } }] } }, context);
+    expect(out.url).toBe("https://ejemplo.test/g?n=Ana");
   });
 
-  it("una direccion a medias no rompe: lo dice", () => {
-    const out = previewEnding({ mode: "redirect", url: "ejemplo", passParams: false }, context);
+  it("una dirección a medias no rompe: cae al mensaje de siempre", () => {
+    const out = previewEnding({ mode: "page", page: { kind: "page", dest: "url", url: "ejemplo", params: [] } }, context);
     expect(out.mode).toBe("message");
-    expect(out.body).toContain("todavía no es válida");
+  });
+
+  it("con caminos muestra el que se cumple con la respuesta de ejemplo", () => {
+    const fields = [{ key: "nombre", type: "short_text", label: "Nombre" }] as never;
+    const success = {
+      mode: "branches" as const,
+      branches: [{ id: "c_ana00001", name: "Ana", conditions: { logic: "and" as const, conditions: [{ field: "answer.nombre", operator: "is", value: "ana", valueType: "text" as const }] }, result: { kind: "message" as const, title: "Hola Ana" } }],
+      fallback: { kind: "message" as const, title: "Otro" },
+    };
+    expect(previewEnding(success, { ...context, fields }).title).toBe("Hola Ana");
+    expect(previewEnding(success, { ...context, answers: { nombre: "Luis" }, fields }).title).toBe("Otro");
   });
 
   it("sin configuracion usa un mensaje vacio valido", () => {

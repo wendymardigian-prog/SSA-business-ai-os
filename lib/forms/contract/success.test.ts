@@ -1,3 +1,4 @@
+import type { SuccessConfig } from "@/lib/forms/success";
 import { describe, it, expect } from "vitest";
 import { contractSuccess, isDefaultSuccess } from "./success";
 import { DEFAULT_SUCCESS } from "@/lib/forms/success";
@@ -22,7 +23,7 @@ describe("contractSuccess", () => {
   it("un mensaje propio o una redirección mandan", () => {
     const own = { mode: "message", title: "Gracias por firmar", body: "Nos vemos" } as const;
     expect(contractSuccess(own, "ana@x.com")).toBe(own);
-    const redirect = { mode: "redirect", url: "https://x.com", passParams: false } as const;
+    const redirect: SuccessConfig = { mode: "page", page: { kind: "page", dest: "url", url: "https://x.com", params: [] } };
     expect(contractSuccess(redirect, "ana@x.com")).toBe(redirect);
     expect(isDefaultSuccess(own)).toBe(false);
   });

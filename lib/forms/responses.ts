@@ -34,6 +34,9 @@ export interface ResponseRow {
   answers: Record<string, StoredAnswer>;
   score?: number | null;
   nps_category?: string | null;
+  /** 00540: número de respuesta y qué camino tomó (`outcome` tal como se guardó). */
+  number?: number | null;
+  outcome?: unknown;
   attribution?: Record<string, unknown> | null;
   /** Nombres del catálogo de Meta, solo para quien puede verlos. */
   meta_names?: { campaign: string | null; adset: string | null; ad: string | null } | null;

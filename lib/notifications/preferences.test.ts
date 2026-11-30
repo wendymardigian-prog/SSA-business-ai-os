@@ -48,6 +48,7 @@ describe("el catalogo de preferencias", () => {
       "channel_status",
       "chat_needs_person",
       "content_problems",
+      "form_destination_broken",
       "integration_attention",
       "system_failures",
     ]);

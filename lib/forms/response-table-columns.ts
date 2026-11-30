@@ -17,10 +17,12 @@ const BASE = "Respuesta";
 
 export function responseBaseColumns(showScore: boolean): ColumnMeta[] {
   return [
+    { key: "number", label: "N.º", group: BASE, defaultWidth: 80 },
     { key: "date", label: "Fecha", group: BASE, defaultWidth: 170 },
     { key: "contact", label: "Contacto", group: BASE, defaultWidth: 200, hideable: false, defaultPinned: true },
     { key: "status", label: "Estado", group: BASE, defaultWidth: 150 },
     ...(showScore ? [{ key: "score", label: "Puntaje", group: BASE, defaultWidth: 100 }] : []),
+    { key: "path", label: "Camino", group: BASE, defaultWidth: 180 },
   ];
 }
 

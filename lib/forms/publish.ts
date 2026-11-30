@@ -9,6 +9,8 @@ import { validateDefinition } from "./definition-schema";
 import type { FormDefinition, FormType } from "./fields";
 import { SLUG_PATTERN } from "./list";
 import { canIdentifyContact, linksContacts, type ContactConfig } from "./contact-config";
+import { validateSuccess } from "./success";
+import { successProblems } from "./success-checks";
 
 export interface PublishInput {
   type: FormType;
@@ -16,6 +18,16 @@ export interface PublishInput {
   definition: unknown;
   /** Reglas propias de cada tipo (encuesta, contrato): devuelven los motivos que falten. */
   extraChecks?: Array<(definition: FormDefinition) => string[]>;
+  /** «Después de enviar» (00540: se publica con la versión). Lo que haría que no funcione nunca, frena. */
+  success?: unknown;
+}
+
+/** Lo de «Después de enviar» que frena Publicar (los avisos que no frenan los muestra el editor). */
+export function successBlocking(type: FormType, success: unknown, fields: FormDefinition["fields"]): string[] {
+  if (success === undefined || success === null) return [];
+  const parsed = validateSuccess(success);
+  if (!parsed.ok) return [`«Después de enviar»: ${parsed.error}`];
+  return successProblems(parsed.success, { fields, hasScore: type === "survey" }).blocking;
 }
 
 export type PublishCheck = { ok: true; definition: FormDefinition } | { ok: false; reasons: string[] };
@@ -34,6 +46,7 @@ export function checkPublishable(input: PublishInput): PublishCheck {
   }
 
   for (const check of input.extraChecks ?? []) reasons.push(...check(result.definition));
+  reasons.push(...successBlocking(input.type, input.success, result.definition.fields));
 
   if (reasons.length > 0) return { ok: false, reasons };
   return { ok: true, definition: result.definition };

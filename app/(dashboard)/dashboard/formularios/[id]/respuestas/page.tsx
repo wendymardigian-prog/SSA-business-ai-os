@@ -1,3 +1,4 @@
+import { outcomePathLabel } from "@/lib/forms/success-paths";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth/guards";
 import { resolveViewerTimezone } from "@/lib/user-timezone";
@@ -95,6 +96,8 @@ export default async function RespuestasPage({
     answers: (s.answers ?? {}) as unknown as ResponseRow["answers"],
     score: s.score,
     nps_category: s.nps_category,
+    number: s.number,
+    outcome: s.outcome,
   }));
   // Las columnas salen de todas las respuestas del período, no solo de la página: una pregunta que ya no está
   // aparece igual aunque esta página no la tenga, y filtrar no hace aparecer ni desaparecer columnas.
@@ -109,6 +112,8 @@ export default async function RespuestasPage({
     answers: r.answers,
     score: r.score ?? null,
     npsCategory: r.nps_category ?? null,
+    number: r.number ?? null,
+    pathLabel: outcomePathLabel(r.outcome),
     attribution: attributions.get(r.id) ?? {},
     metaNames: metaLinkOf(r.id).names,
     metaStatus: metaLinkOf(r.id).statusLabel,

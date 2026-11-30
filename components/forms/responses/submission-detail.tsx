@@ -43,6 +43,11 @@ export interface SubmissionView {
   conflicts: ConflictView[];
   /** Datos de la respuesta que no se pudieron guardar en el contacto (país no reconocido…). */
   contactNotes: string[];
+  /** 00540: número de respuesta, qué camino tomó, el link final y la reunión que vino de ese link. */
+  number?: number | null;
+  outcome?: { pathName: string | null; kind: "message" | "page" | null; url: string | null; broken: boolean };
+  hasOutcome?: boolean;
+  bookingStartAt?: string | null;
 }
 
 const ORIGIN_LABELS: Record<string, string> = { public_page: "Página del formulario", embed: "Embebido en otra web", site: "Página del sitio" };
@@ -162,6 +167,29 @@ export function SubmissionDetail({
                   {submission.contactCreated && <span className="ml-2 text-xs text-muted-foreground">(se creó con esta respuesta)</span>}
                 </dd>
               </div>
+              {submission.number ? (
+                <div>
+                  <dt className="text-xs text-muted-foreground">Número de respuesta</dt>
+                  <dd>n.º {submission.number}</dd>
+                </div>
+              ) : null}
+              {submission.hasOutcome && submission.outcome && (
+                <div className="sm:col-span-2">
+                  <dt className="text-xs text-muted-foreground">Después de enviar</dt>
+                  <dd>
+                    {submission.outcome.pathName ?? "Final por defecto"}
+                    {submission.outcome.kind === "message" ? " · mostró un mensaje" : submission.outcome.kind === "page" ? " · llevó a otra página" : ""}
+                    {submission.outcome.broken && <span className="ml-2 text-xs text-red-700 dark:text-red-300">(había un destino roto)</span>}
+                    {submission.outcome.url && <span className="mt-1 block break-all font-mono text-xs text-muted-foreground">{submission.outcome.url}</span>}
+                  </dd>
+                </div>
+              )}
+              {submission.bookingStartAt && (
+                <div>
+                  <dt className="text-xs text-muted-foreground">Reunión agendada desde el link</dt>
+                  <dd>{formatInZone(submission.bookingStartAt, timeZone)}</dd>
+                </div>
+              )}
               <div>
                 <dt className="text-xs text-muted-foreground">Versión del formulario</dt>
                 <dd>{submission.versionNumber ? `Versión ${submission.versionNumber}` : "—"}</dd>

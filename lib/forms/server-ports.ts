@@ -15,6 +15,7 @@ import { createCopyToken } from "./contract/copy-link";
 import { loadContractLinkContext } from "./contract/link-context";
 import { getOrCreateLinkSecret, verifyFormLink } from "./signed-link";
 import { notifyRecipients, contactOutcome, notificationContent } from "./notify";
+import { handleOutcomeAlerts, loadEndEvents, parseSuccessAlerts } from "./broken-destination";
 import { parseStoredContractConfig } from "./contract/config";
 import { CONTRACTS_BUCKET } from "./contract/storage";
 import { recordFormTouch } from "@/lib/contacts/touch-entry";
@@ -42,7 +43,7 @@ export async function loadPublishedForm(service: Db, slug: string): Promise<Load
 
   const { data: form } = await service
     .from("forms")
-    .select("id, workspace_id, name, type, slug, status, success, current_version_id, contact_config, notify_enabled, notify_user_ids, contract_config")
+    .select("id, workspace_id, name, type, slug, status, success, success_alerts, updated_by, current_version_id, contact_config, notify_enabled, notify_user_ids, contract_config")
     .ilike("slug", slug)
     .eq("status", "published")
     .not("current_version_id", "is", null)
@@ -52,12 +53,13 @@ export async function loadPublishedForm(service: Db, slug: string): Promise<Load
   if (!isPublicFormType(form.type)) return null;
 
   const [{ data: version }, { data: workspace }] = await Promise.all([
-    service.from("form_versions").select("id, version_number, definition, contract_text").eq("id", form.current_version_id).maybeSingle(),
+    service.from("form_versions").select("id, version_number, definition, contract_text, success").eq("id", form.current_version_id).maybeSingle(),
     service.from("workspaces").select("timezone, brand_name").eq("id", form.workspace_id).maybeSingle(),
   ]);
   if (!version) return null;
 
-  const success = validateSuccess(form.success);
+  // 00540: el final se congela al publicar; una versión anterior (sin copia) usa el del formulario.
+  const success = validateSuccess(version.success ?? form.success);
   const contactConfig = parseStoredContactConfig(form.contact_config);
   return {
     id: form.id,
@@ -69,6 +71,8 @@ export async function loadPublishedForm(service: Db, slug: string): Promise<Load
     versionNumber: version.version_number,
     fields: fieldsOf(version.definition),
     success: success.ok ? success.success : DEFAULT_SUCCESS,
+    successAlerts: parseSuccessAlerts((form as { success_alerts?: unknown }).success_alerts),
+    updatedBy: form.updated_by ?? null,
     workspaceTimezone: workspace?.timezone ?? "UTC",
     // El nombre que va en el contrato: el de la marca de ESTE negocio, o el de la instalación (00266).
     businessName: resolveBrand(workspace).name,
@@ -265,6 +269,34 @@ export function createSubmitPorts(service: Db): SubmitPorts {
     async contractCopyToken(form, submissionId) {
       const secret = await getOrCreateLinkSecret(service, form.workspaceId);
       return createCopyToken({ submissionId, formId: form.id }, secret);
+    },
+
+    async loadEndContext(form, submissionId) {
+      const { data, error } = await service.from("form_submissions").select("number, score, contact_id").eq("id", submissionId).eq("form_id", form.id).maybeSingle();
+      if (error || !data) throw new Error(`no pude leer la respuesta (code=${error?.code ?? "sin fila"})`);
+      let contact: { name: string | null; email: string | null; phone: string | null } | null = null;
+      if (data.contact_id) {
+        const { data: c } = await service.from("contacts").select("display_name, email, phone").eq("id", data.contact_id).eq("workspace_id", form.workspaceId).maybeSingle();
+        if (c) contact = { name: c.display_name ?? null, email: c.email ?? null, phone: c.phone ?? null };
+      }
+      return { number: typeof data.number === "number" ? data.number : null, score: data.score ?? null, contact };
+    },
+
+    loadEndEvents: (form, ids) => loadEndEvents(service, form.workspaceId, ids),
+
+    async recordOutcome(form, submissionId, outcome) {
+      const { error } = await service.from("form_submissions").update({ outcome: outcome as unknown as Json }).eq("id", submissionId).eq("form_id", form.id);
+      if (error) console.error(`[forms] no pude guardar el camino (form=${form.id}, code=${error.code ?? "?"})`);
+      await handleOutcomeAlerts(service, {
+        workspaceId: form.workspaceId,
+        formId: form.id,
+        formName: form.name,
+        updatedBy: form.updatedBy ?? null,
+        success: form.success,
+        alerts: form.successAlerts ?? {},
+        outcome,
+        fromSubmit: true,
+      });
     },
   };
 }

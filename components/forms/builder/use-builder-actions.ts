@@ -21,6 +21,7 @@ export function useBuilderActions({
   onFields,
   onSelect,
   adder = addField,
+  confirmRemove,
 }: {
   fields: FormField[];
   selection: BuilderSelection;
@@ -29,10 +30,15 @@ export function useBuilderActions({
   onSelect: (selection: BuilderSelection) => void;
   /** Un reporte de fin de dia agrega con sus propios valores (`addEodField`). */
   adder?: (fields: FormField[], type: FormFieldType) => FormField[];
+  /**
+   * Antes de quitar una pregunta (por ejemplo, una que decide caminos de «Después de enviar»): llama a `run` para
+   * quitarla de verdad, o no la llama si la persona se arrepiente. Sin esto, se quita directamente.
+   */
+  confirmRemove?: (field: FormField, run: () => void) => void;
 }) {
-  const latest = useRef({ fields, selection, neverPublished, onFields, onSelect, adder });
+  const latest = useRef({ fields, selection, neverPublished, onFields, onSelect, adder, confirmRemove });
   useEffect(() => {
-    latest.current = { fields, selection, neverPublished, onFields, onSelect, adder };
+    latest.current = { fields, selection, neverPublished, onFields, onSelect, adder, confirmRemove };
   });
 
   const dragging = useRef<string | null>(null);
@@ -69,12 +75,18 @@ export function useBuilderActions({
         choose({ kind: "field", id: result.fields[result.index].id });
       },
       remove: (id) => {
-        const { fields: list, selection: current, onFields: write, onSelect: choose } = latest.current;
-        const i = indexOf(id);
-        if (i < 0) return;
-        const next = removeField(list, i);
-        write(next);
-        if (current.kind === "field" && current.id === id) choose(selectionAfterRemove(next, i));
+        const run = () => {
+          // Se vuelve a leer lo último: entre el aviso y la confirmación el formulario pudo cambiar.
+          const { fields: list, selection: current, onFields: write, onSelect: choose } = latest.current;
+          const i = indexOf(id);
+          if (i < 0) return;
+          const next = removeField(list, i);
+          write(next);
+          if (current.kind === "field" && current.id === id) choose(selectionAfterRemove(next, i));
+        };
+        const field = latest.current.fields[indexOf(id)];
+        if (field && latest.current.confirmRemove) latest.current.confirmRemove(field, run);
+        else run();
       },
       dragStart: (id, event) => {
         dragging.current = id;

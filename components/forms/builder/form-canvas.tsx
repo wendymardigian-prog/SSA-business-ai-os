@@ -1,8 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Check, Download } from "lucide-react";
-import { previewEnding } from "@/lib/forms/preview-view";
+import { Check, Download, Loader2, Minus } from "lucide-react";
+import { previewEnding, previewPathEnding } from "@/lib/forms/preview-view";
+import { branchesUsingField, type EventInfo } from "@/lib/forms/success-paths";
+import { endPreviewTabs, sampleAnswers } from "@/lib/forms/end-editor";
+import { leavingTexts } from "@/lib/forms/leave-page";
 import { conditionChip, emptyShortcuts, mappingChip } from "@/lib/forms/canvas-view";
 import type { ContactConfig, CustomFieldDef } from "@/lib/forms/contact-config";
 import type { FormDesign } from "@/lib/forms/defaults";
@@ -36,6 +39,9 @@ export function FormCanvas({
   onDesign,
   success,
   formName,
+  endEvents,
+  activePath,
+  onActivePath,
   contactConfig,
   customFields,
   issues,
@@ -57,6 +63,11 @@ export function FormCanvas({
   onDesign?: (next: FormDesign) => void;
   success?: SuccessConfig;
   formName?: string;
+  /** Los eventos de la agenda con su link (para la vista del final); sin cargar, se usa una dirección de ejemplo. */
+  endEvents?: ReadonlyMap<string, EventInfo>;
+  /** La pestaña del camino que se ve debajo del formulario. */
+  activePath?: string | null;
+  onActivePath?: (id: string) => void;
   contactConfig?: ContactConfig;
   customFields?: CustomFieldDef[];
   issues?: PublishIssues;
@@ -69,7 +80,19 @@ export function FormCanvas({
 }) {
   const isForm = mode === "form";
   const atLimit = fields.length >= MAX_FIELDS;
-  const ending = isForm && success ? previewEnding(success, { formName: formName ?? "", answers: {} }) : null;
+  // La respuesta de ejemplo de la vista del final: lo que dice cada tipo de pregunta (nunca datos reales).
+  const sample = isForm ? sampleAnswers(fields) : {};
+  const tabs = isForm && success ? endPreviewTabs(success) : [];
+  const tab = tabs.find((t) => t.id === activePath)?.id ?? tabs[0]?.id ?? null;
+  const previewContext = { formName: formName ?? "", answers: sample, fields, events: endEvents };
+  const ending =
+    isForm && success ? (tab && success.mode === "branches" ? previewPathEnding(success, tab, previewContext) : previewEnding(success, previewContext)) : null;
+  const pathsChipOf = (field: FormField): string | null => {
+    if (!success) return null;
+    const used = branchesUsingField(success, field.key);
+    if (used.length === 0) return null;
+    return `Decide ${used.length > 1 ? "los caminos" : "el camino"} ${used.length > 1 ? `${used.slice(0, -1).join(", ")} y ${used[used.length - 1]}` : used[0]}`;
+  };
   const submitText = design?.submitLabel || (formType === "contract" ? "Firmar y enviar" : "Enviar");
 
   return (
@@ -133,6 +156,7 @@ export function FormCanvas({
                 conditionChip={isForm ? conditionChip(field, fields) : null}
                 mappingChip={isForm && contactConfig ? mappingChip(field, contactConfig, customFields ?? []) : null}
                 extraChip={!isForm && field.metricKey ? `Mide: ${metricLabel(field.metricKey)}` : null}
+                pathsChip={isForm ? pathsChipOf(field) : null}
                 problems={issues?.byField[field.key]?.join("\n") ?? ""}
                 dropIndicator={dropAt?.id === field.id ? dropAt.position : null}
                 actions={actions}
@@ -167,27 +191,66 @@ export function FormCanvas({
 
       {isForm && ending && (
         <>
-          <p className="px-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Después de enviar · lo que ve la persona cuando termina</p>
+          <p className="px-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            {tabs.length > 0 ? "Después de enviar · lo que ve cada persona según sus respuestas" : "Después de enviar · lo que ve la persona cuando termina"}
+          </p>
+          {tabs.length > 0 && (
+            <div role="tablist" aria-label="Ver el final de cada camino" className="flex flex-wrap gap-1.5 px-1">
+              {tabs.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={t.id === tab}
+                  onClick={() => onActivePath?.(t.id)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                    t.id === tab ? "border-primary-edge bg-primary/10 text-primary-ink" : "border-border text-muted-foreground hover:bg-accent",
+                  )}
+                >
+                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-muted px-1 text-[10px] font-bold text-foreground">
+                    {t.number ?? <Minus className="h-2.5 w-2.5" aria-hidden />}
+                  </span>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
           <button
             type="button"
             onClick={() => onSelect({ kind: "end" })}
             className={cn("w-full rounded-2xl border bg-background p-5 text-left shadow-sm transition-colors", selection.kind === "end" ? "border-primary-edge ring-1 ring-primary-edge" : "border-border hover:border-primary-edge/40")}
           >
-            <span className="flex items-start gap-3">
-              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                <Check className="h-4 w-4" aria-hidden />
+            {ending.mode === "redirect" ? (
+              <span className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary-ink">
+                  <Loader2 className="h-4 w-4" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base font-semibold">{leavingTexts({ target: ending.target, eventName: ending.eventName }).title}</span>
+                  <span className="block text-sm text-muted-foreground">{leavingTexts({ target: ending.target, eventName: ending.eventName }).body}</span>
+                  <span className="mt-2 block break-all rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-xs">{ending.url}</span>
+                  <span className="mt-2 block text-xs text-muted-foreground">Si en 3 segundos no ha cambiado la página, aparece «Ir ahora».</span>
+                </span>
               </span>
-              <span className="min-w-0">
-                {ending.title && <span className="block text-base font-semibold">{ending.title}</span>}
-                <span className="block whitespace-pre-line text-sm text-muted-foreground">{ending.body}</span>
-                {formType === "contract" && success?.mode === "message" && success.downloadContract && (
-                  <span className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium">
-                    <Download className="h-3.5 w-3.5" aria-hidden /> Descargar contrato
-                  </span>
-                )}
+            ) : (
+              <span className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                  <Check className="h-4 w-4" aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  {ending.title && <span className="block text-base font-semibold">{ending.title}</span>}
+                  <span className="block whitespace-pre-line text-sm text-muted-foreground">{ending.body}</span>
+                  {formType === "contract" && success?.mode === "message" && success.downloadContract && (
+                    <span className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium">
+                      <Download className="h-3.5 w-3.5" aria-hidden /> Descargar contrato
+                    </span>
+                  )}
+                </span>
               </span>
-            </span>
+            )}
           </button>
+          {success?.mode !== "message" && <p className="px-1 text-xs text-muted-foreground">Con una respuesta de ejemplo (datos inventados) y el número de respuesta 1043.</p>}
         </>
       )}
     </div>

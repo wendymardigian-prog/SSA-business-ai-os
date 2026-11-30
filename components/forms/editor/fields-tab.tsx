@@ -16,6 +16,9 @@ import { FORM_SELECTION, normalizeSelection, selectedIndex, type BuilderSelectio
 import type { PublishIssues } from "@/lib/forms/publish-issues";
 import type { ContactConfig, CustomFieldDef } from "@/lib/forms/contact-config";
 import type { Draft } from "./types";
+import { useEndEvents } from "@/components/forms/builder/end/use-end-events";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { branchesUsingField } from "@/lib/forms/success-paths";
 
 /**
  * La pestaña Diseño (plano formularios-ui, F9-F11; antes "Campos"): el formulario como lo ve quien responde, con las preguntas
@@ -25,6 +28,7 @@ import type { Draft } from "./types";
  * Solo compone: las reglas viven en `lib/forms/builder*.ts`, `contact-map.ts` y `publish-issues.ts`.
  */
 export function FieldsTab({
+  formId,
   draft,
   onChange,
   disabled,
@@ -39,6 +43,7 @@ export function FieldsTab({
   businessLogoUrl,
   contract,
 }: {
+  formId: string;
   draft: Draft;
   onChange: (next: Draft) => void;
   disabled: boolean;
@@ -70,6 +75,11 @@ export function FieldsTab({
   const [rawSelection, setSelection] = useState<BuilderSelection>(FORM_SELECTION);
   const selection = normalizeSelection(rawSelection, fields);
   const [notice, setNotice] = useState<string | null>(null);
+  // «Después de enviar»: el camino abierto en el panel es la pestaña que se ve debajo del formulario.
+  const [activePath, setActivePath] = useState<string | null>(null);
+  const events = useEndEvents(draft.success.mode !== "message");
+  // Borrar una pregunta que usa un camino: se avisa antes y el camino queda «Incompleto».
+  const [pendingRemove, setPendingRemove] = useState<{ field: FormField; paths: number[]; run: () => void } | null>(null);
 
   const builder = useBuilderActions({
     fields,
@@ -77,6 +87,11 @@ export function FieldsTab({
     neverPublished,
     onFields: (next: FormField[]) => onChange({ ...draft, definition: { ...draft.definition, fields: next } }),
     onSelect: setSelection,
+    confirmRemove: (field, run) => {
+      const paths = branchesUsingField(draft.success, field.key);
+      if (paths.length === 0) return run();
+      setPendingRemove({ field, paths, run });
+    },
   });
 
   // Un aviso (por ejemplo "se lo sacamos a otra pregunta") se va solo.
@@ -156,7 +171,19 @@ export function FieldsTab({
       actions={builder.actions}
     />
   ) : selection.kind === "end" ? (
-    <InspectorEnd success={draft.success} onChange={(success) => onChange({ ...draft, success })} fields={fields} disabled={disabled} isContract={type === "contract"} />
+    <InspectorEnd
+      formId={formId}
+      success={draft.success}
+      onChange={(success) => onChange({ ...draft, success })}
+      fields={fields}
+      disabled={disabled}
+      isContract={type === "contract"}
+      hasScore={type === "survey"}
+      contactConfig={contactConfig}
+      events={events}
+      activePath={activePath}
+      onActivePath={setActivePath}
+    />
   ) : (
     <InspectorForm
       name={draft.name}
@@ -226,6 +253,12 @@ export function FieldsTab({
             onDesign={(design) => onChange({ ...draft, design })}
             success={draft.success}
             formName={draft.name}
+            endEvents={events.infos}
+            activePath={activePath}
+            onActivePath={(id) => {
+              setActivePath(id);
+              setSelection({ kind: "end" });
+            }}
             contactConfig={contactConfig}
             customFields={customFields}
             issues={issues}
@@ -259,6 +292,23 @@ export function FieldsTab({
           />
         }
         panel={panel}
+      />
+      <ConfirmDialog
+        open={pendingRemove !== null}
+        title="Esta pregunta decide caminos"
+        message={
+          pendingRemove
+            ? `«${pendingRemove.field.label || pendingRemove.field.key}» la usa${pendingRemove.paths.length > 1 ? "n" : ""} ${pendingRemove.paths.length > 1 ? "los caminos" : "el camino"} ${pendingRemove.paths.join(", ")}. Si la quitas, ${pendingRemove.paths.length > 1 ? "quedarán incompletos" : "quedará incompleto"} y no se cumplirá${pendingRemove.paths.length > 1 ? "n" : ""} hasta que lo${pendingRemove.paths.length > 1 ? "s" : ""} arregles.`
+            : ""
+        }
+        confirmLabel="Quitar la pregunta"
+        cancelLabel="Cancelar"
+        destructive
+        onCancel={() => setPendingRemove(null)}
+        onConfirm={() => {
+          pendingRemove?.run();
+          setPendingRemove(null);
+        }}
       />
     </div>
   );

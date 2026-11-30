@@ -40,7 +40,7 @@ export default async function FormularioEditorPage({ params }: { params: Promise
   if (isPortalFormType(form.type)) notFound(); // Servicios A1 (F52): se editan desde la clase del programa. @plantilla-quitar(servicios)
 
   const [{ data: versionRows }, members, timeZone] = await Promise.all([
-    supabase.from("form_versions").select("id, version_number, definition, contract_text, contract_text_sha256, published_by, published_at").eq("form_id", id).order("version_number", { ascending: false }),
+    supabase.from("form_versions").select("id, version_number, definition, contract_text, contract_text_sha256, published_by, published_at, success").eq("form_id", id).order("version_number", { ascending: false }),
     getWorkspaceMembers(workspace.id),
     resolveViewerTimezone(workspace.timezone),
   ]);
@@ -77,6 +77,8 @@ export default async function FormularioEditorPage({ params }: { params: Promise
     : null;
 
   const success = validateSuccess(form.success);
+  // 00540: el final publicado con la versión (una versión anterior sin copia usa el del formulario).
+  const publishedSuccessParsed = current ? validateSuccess(current.success ?? form.success) : null;
   const design = { ...defaultDesign(form.name), ...((form.design ?? {}) as Partial<FormDesign>) };
 
   const editorForm: EditorForm = {
@@ -90,6 +92,7 @@ export default async function FormularioEditorPage({ params }: { params: Promise
     design,
     success: success.ok ? success.success : DEFAULT_SUCCESS,
     publishedSnapshot: published,
+    publishedSuccess: publishedSuccessParsed?.ok ? publishedSuccessParsed.success : null,
     contactConfig: parseStoredContactConfig(form.contact_config),
     tagsOnSubmit: form.tags_on_submit ?? [],
     notifyEnabled: form.notify_enabled,

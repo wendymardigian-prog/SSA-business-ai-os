@@ -20,6 +20,8 @@ export interface EditorForm {
   success: SuccessConfig;
   /** Lo último que se publicó (con el texto del contrato), o null si nunca se publicó. */
   publishedSnapshot: FormDefinition | null;
+  /** El «Después de enviar» publicado (00540), o null si nunca se publicó. */
+  publishedSuccess: SuccessConfig | null;
   /** Cómo la respuesta se vuelve un contacto (no se versiona: vale desde que se guarda). */
   contactConfig: ContactConfig;
   tagsOnSubmit: string[];

@@ -28,6 +28,8 @@ import { useEmbedBridge } from "@/components/scheduling/booker/use-embed-bridge"
 import { FIELD_RENDERERS } from "./fields/registry";
 import { ContractReader, ContractSigning } from "./contract-block";
 import { ContractCopyButton } from "./contract-copy-button";
+import { LeavingScreen } from "./leaving-screen";
+import { isLeaveUrl, leaveTo } from "@/lib/forms/leave-page";
 import { canSign } from "@/lib/forms/contract/signature-input";
 import { contractDate, contractValues, renderContractTemplate, type ContractLinkContext } from "@/lib/forms/contract/variables";
 import { brandName } from "@/lib/brand";
@@ -47,6 +49,9 @@ export interface RenderedSuccess {
   body?: string;
   button?: { label: string; url: string };
   url?: string;
+  /** Con `redirect`: si lleva a un evento de la agenda (cambia el texto de «Te estamos llevando…»). */
+  target?: "event" | "url";
+  eventName?: string;
   /** Solo un contrato con "Descargar contrato": la copia firmada (link de 24 h). */
   download?: { url: string };
 }
@@ -143,8 +148,11 @@ export function PublicForm({ form, params, mode, explicitPrefill, preview = fals
   const started = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
 
-  // En un iframe avisa el alto (mismo protocolo que la Agenda).
-  useEmbedBridge(mode === "embed");
+  // En un iframe avisa el alto (mismo protocolo que la Agenda) y, al llevar a otra página, le pide a la web que lo
+  // contiene que cambie entera.
+  const bridge = useEmbedBridge(mode === "embed");
+  const [leaving, setLeaving] = useState<RenderedSuccess | null>(null);
+  const inIframe = typeof window !== "undefined" && window.self !== window.top;
 
   // Vista, y el borrador que quedó si el formulario cambió mientras se completaba.
   useEffect(() => {
@@ -272,7 +280,9 @@ export function PublicForm({ form, params, mode, explicitPrefill, preview = fals
       // Vista previa: no se manda nada. Se muestra la pantalla final con lo que se respondio en la prueba.
       const texts: Record<string, string> = {};
       for (const [key, value] of Object.entries(answersForSubmit(fields, answers))) texts[key] = answerToText(value);
-      setDone(onPreviewSubmit(texts));
+      const result = onPreviewSubmit(texts);
+      if (result.mode === "redirect" && result.url) setLeaving(result);
+      else setDone(result);
       return;
     }
     setSubmitting(true);
@@ -299,8 +309,17 @@ export function PublicForm({ form, params, mode, explicitPrefill, preview = fals
 
       if (response.ok && body && typeof body === "object" && (body as { ok?: boolean }).ok) {
         const success = (body as { success?: RenderedSuccess }).success;
-        if (success?.mode === "redirect" && success.url) {
-          window.location.assign(success.url);
+        if (success?.mode === "redirect" && isLeaveUrl(success.url)) {
+          // «Te estamos llevando…» y el salto en la misma pestaña (o la página entera, dentro de un iframe).
+          setLeaving(success);
+          leaveTo(success.url, {
+            inIframe,
+            emitNavigate: (url) => bridge.emit("form:navigate", { url }),
+            assignTop: (url) => {
+              window.top!.location.href = url;
+            },
+            assignSelf: (url) => window.location.assign(url),
+          });
           return;
         }
         setDone(success ?? { mode: "message", title: "¡Gracias!", body: "Recibimos tu respuesta." });
@@ -351,6 +370,14 @@ export function PublicForm({ form, params, mode, explicitPrefill, preview = fals
         <button type="button" onClick={() => window.location.reload()} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
           Recargar
         </button>
+      </div>
+    );
+  }
+
+  if (leaving?.url) {
+    return (
+      <div className={wrapper}>
+        <LeavingScreen url={leaving.url} target={leaving.target} eventName={leaving.eventName} inIframe={inIframe} preview={preview} onBack={() => setLeaving(null)} />
       </div>
     );
   }

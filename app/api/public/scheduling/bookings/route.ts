@@ -9,6 +9,7 @@ import { bookingUtmPayload, fillFromRequestCookies } from "@/lib/scheduling/book
 import { rememberCapiRequestContext } from "@/lib/meta/capi/run";
 import { capiEventId } from "@/lib/meta/capi/build-event";
 import { readTextCapped } from "@/lib/http/read-capped";
+import { linkBookingToSubmission } from "@/lib/forms/booking-link"; // @plantilla-quitar(formularios)
 
 /**
  * POST /api/public/scheduling/bookings (F26): crea la agenda.
@@ -66,7 +67,10 @@ export async function POST(request: NextRequest) {
   const bookingId = result.bookingId;
   const ip = clientIp(request.headers);
   const userAgent = request.headers.get("user-agent");
+  const rid = typeof body.rid === "string" ? body.rid : null;
   after(async () => {
+    // La reunión que viene del link de un formulario queda unida a esa respuesta (solo si es del mismo contacto).
+    if (rid) await linkBookingToSubmission(service, { bookingId, rid }); // @plantilla-quitar(formularios)
     await notifyBooking(service, bookingId, "booking_created");
     // La IP y el navegador de quien agendo, para la API de Conversiones de Meta (00328). Solo si el negocio la
     // configuro; nunca lanza.
