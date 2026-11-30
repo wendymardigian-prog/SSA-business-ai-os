@@ -186,7 +186,7 @@ export function AgentDetailView({
       </div>
 
       <div className="flex-1 overflow-auto px-8 py-6">
-        <div className={cn("mx-auto space-y-6", tab === "runs" || tab === "actions" || tab === "costs" ? "max-w-5xl" : "max-w-3xl")}>
+        <div className={cn("mx-auto space-y-6", tab === "runs" || tab === "actions" || tab === "costs" ? "" : "max-w-3xl 3xl:max-w-4xl")}>
           {children}
         </div>
       </div>

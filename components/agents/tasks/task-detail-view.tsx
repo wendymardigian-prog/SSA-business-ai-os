@@ -100,7 +100,7 @@ export function TaskDetailView({
       </div>
 
       <div className="flex-1 overflow-auto px-4 py-6 md:px-8">
-        <div className={cn("mx-auto space-y-6", activeTab === "runs" ? "max-w-5xl" : "max-w-3xl")}>{children}</div>
+        <div className={cn("mx-auto space-y-6", activeTab === "runs" ? "" : "max-w-3xl 3xl:max-w-4xl")}>{children}</div>
       </div>
     </div>
   );

@@ -153,8 +153,8 @@ export function SequenceEditor({ sequence, canEdit, aiProviders }: SequenceEdito
 
   return (
     <div className="flex-1 overflow-auto">
-      <div className="border-b border-border px-8 py-5">
-        <div className="mx-auto flex max-w-2xl items-center gap-3">
+      <div className="border-b border-border px-4 py-5 md:px-8">
+        <div className="mx-auto flex max-w-2xl items-center gap-3 3xl:max-w-3xl">
           <button
             onClick={() => unsaved.guard(() => router.push("/dashboard/sequences"))}
             className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"
@@ -219,7 +219,7 @@ export function SequenceEditor({ sequence, canEdit, aiProviders }: SequenceEdito
         </div>
       </div>
 
-      <div className="mx-auto max-w-2xl px-8 py-6">
+      <div className="mx-auto max-w-2xl px-4 py-6 md:px-8 3xl:max-w-3xl">
         {error && (
           <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-400">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />

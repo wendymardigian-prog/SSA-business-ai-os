@@ -23,7 +23,7 @@ export interface SettingsScreenProps {
 export function SettingsScreen({ styles, google, uploaded, designs, googleHref, previewFaces, curatedCount }: SettingsScreenProps) {
   useRegisteredFonts(googleHref, previewFaces);
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-10 p-4 sm:p-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-10 p-4 sm:p-6 3xl:max-w-7xl">
       <StylesSection styles={styles} designs={designs} google={google} uploaded={uploaded} />
       <FontsSection google={google} uploaded={uploaded} curatedCount={curatedCount} />
     </div>

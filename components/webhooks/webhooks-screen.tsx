@@ -41,7 +41,7 @@ export function WebhooksScreen({ endpoints, canEdit, timeZone }: { endpoints: En
       />
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
-        <div className="mx-auto max-w-6xl">
+        <div>
           {endpoints.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border p-10 text-center">
               <Webhook className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden />

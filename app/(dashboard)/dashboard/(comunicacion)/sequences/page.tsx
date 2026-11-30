@@ -67,7 +67,7 @@ export default async function SequencesPage({ searchParams }: { searchParams: Pr
         right={canEdit ? <CreateSequenceButton /> : null}
       />
 
-      <div className="flex-1 overflow-auto px-8 py-6">
+      <div className="flex-1 overflow-auto px-4 py-6 md:px-8">
         {!sequences || sequences.length === 0 ? (
           <div className="mt-12 rounded-xl border border-dashed border-border p-12 text-center">
             <ListOrdered className="mx-auto h-10 w-10 text-muted-foreground" />
@@ -86,7 +86,7 @@ export default async function SequencesPage({ searchParams }: { searchParams: Pr
         ) : !sequences.some((s) => matchesSearch(query, s.name)) ? (
           <NoSearchResults query={query} none="Ninguna secuencia" />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 3xl:grid-cols-5">
             {sequences.filter((s) => matchesSearch(query, s.name)).map((sequence) => {
               const status = sequenceStatusStyle(sequence.status);
               const stepCount = Array.isArray(sequence.steps) ? sequence.steps.length : 0;

@@ -31,7 +31,7 @@ export function ProductCardsView({ products, canConfigure = false }: { products:
       <PageHeader title="Productos" tooltip="Lo que vende el negocio. Cada variante decide si crea un servicio, su camino y su portal." tabs={<SettingsTabs />} more={canConfigure ? <CapacityButton /> : undefined} />
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 3xl:grid-cols-5">
             {cards.map((c) => (
               <li key={c.id}>
                 <Link

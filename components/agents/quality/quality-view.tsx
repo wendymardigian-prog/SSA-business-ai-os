@@ -61,7 +61,7 @@ export function QualityView({
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="space-y-6">
       <nav aria-label="Filtros" className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-xs text-muted-foreground">Agente:</span>
         <FilterLink href={href({ agente: null })} active={!agentId}>Todos</FilterLink>

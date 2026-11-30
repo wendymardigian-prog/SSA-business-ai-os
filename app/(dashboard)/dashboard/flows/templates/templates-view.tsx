@@ -366,8 +366,8 @@ export function TemplatesView({ workspaceId }: { workspaceId: string }) {
       />
 
       {/* Template gallery */}
-      <div className="flex-1 overflow-auto p-8">
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="flex-1 overflow-auto p-4 md:p-8">
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 3xl:grid-cols-5">
           {templates.map((template) => {
             const isCreating = creating === template.id;
             const Icon = template.icon;

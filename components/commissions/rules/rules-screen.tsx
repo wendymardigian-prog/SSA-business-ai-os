@@ -122,7 +122,7 @@ export function RulesScreen({ data, initialRole }: { data: RulesViewData; initia
       />
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
-        <div className="mx-auto max-w-4xl space-y-4">
+        <div className="mx-auto max-w-4xl space-y-4 3xl:max-w-5xl">
           {!canManage && <ReadOnlyNote />}
 
           {data.loadError && (

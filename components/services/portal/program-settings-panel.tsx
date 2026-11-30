@@ -61,7 +61,7 @@ export function ProgramSettingsPanel({
 
   if (mode === "sections") {
     return (
-      <div className="max-w-2xl space-y-3">
+      <div className="mx-auto max-w-2xl space-y-3 3xl:max-w-3xl">
         <ul className="divide-y divide-border rounded-xl border border-border bg-card">
           {offered.map((s) => (
             <li key={s} className="flex items-center justify-between gap-2 px-4 py-2.5">
@@ -89,7 +89,7 @@ export function ProgramSettingsPanel({
   }
 
   return (
-    <div className="max-w-2xl space-y-3">
+    <div className="mx-auto max-w-2xl space-y-3 3xl:max-w-3xl">
       {links.length === 0 ? (
         <p className="text-sm text-muted-foreground">El producto no tiene links. Se cargan en Ajustes › Productos › el producto › Links.</p>
       ) : (

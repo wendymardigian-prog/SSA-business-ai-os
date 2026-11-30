@@ -276,7 +276,9 @@ export function StepTreeEditor({
         }
       />
 
-      <div className="mx-auto w-full max-w-3xl flex-1 space-y-4 overflow-y-auto p-4 md:p-6">
+      {/* El scroll ocupa todo el ancho (la barra queda en el borde, no a mitad de pantalla); el contenido sigue en una columna cómoda. */}
+      <div className="w-full flex-1 overflow-y-auto p-4 md:p-6">
+        <div className="mx-auto max-w-3xl space-y-4 3xl:max-w-4xl">
         {notice && <Notice tone={notice.kind === "ok" ? "success" : notice.kind === "error" ? "error" : "info"}>{notice.text}</Notice>}
 
         {readOnly && (
@@ -398,6 +400,7 @@ export function StepTreeEditor({
           La prueba va solo a tu email, con datos de ejemplo. No le llega a ningún contacto ni cuenta en su historial.
           {emailCount > 1 && " «Enviarme una prueba» manda el primer email; cada email tiene su propio «Enviarme este email» en su menú."}
         </p>
+        </div>
       </div>
 
       <ConfirmDialog

@@ -46,7 +46,7 @@ export function ImportServicesView() {
         }
       />
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto w-full max-w-5xl space-y-4 px-4 py-6 md:px-8">
+        <div className="mx-auto w-full max-w-5xl space-y-4 px-4 py-6 md:px-8 3xl:max-w-7xl">
           <p className="text-sm text-muted-foreground">Columnas: {IMPORT_COLUMNS.join(", ")}. Una fila por servicio. Los servicios nacen con origen «Manual» y el motivo «Carga inicial».</p>
           <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 text-sm hover:bg-accent">
             <Upload className="h-4 w-4" aria-hidden />

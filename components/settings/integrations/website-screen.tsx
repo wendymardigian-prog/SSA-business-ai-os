@@ -132,7 +132,7 @@ export function WebsiteScreen({
       />
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
-        <div className="mx-auto flex max-w-3xl flex-col gap-6">
+        <div className="mx-auto flex max-w-3xl flex-col gap-6 3xl:max-w-4xl">
           <section aria-labelledby="origins-title" className="rounded-xl border border-border bg-card p-4">
             <h2 id="origins-title" className="text-sm font-semibold">Direcciones permitidas</h2>
             <p className="mt-1 text-sm text-muted-foreground">

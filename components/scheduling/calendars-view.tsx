@@ -79,6 +79,7 @@ export function CalendarsView({
   return (
     <ConfigShell
       route="/dashboard/agenda/configuracion/calendarios"
+      narrow
       right={
         canUse ? (
           <Tip content={hasProfile ? null : "Primero completá tu perfil en Ajustes"}>

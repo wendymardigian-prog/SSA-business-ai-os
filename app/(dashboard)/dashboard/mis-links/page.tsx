@@ -59,7 +59,7 @@ export default async function MisLinksPage() {
     <div className="flex h-full flex-col">
       <PageHeader route="/dashboard/mis-links" />
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6 md:px-8">
+        <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6 md:px-8 3xl:max-w-5xl">
           <p className="text-sm text-muted-foreground">
             Compartí estos links: quien entre por ellos queda como tu referido.
             {code ? (

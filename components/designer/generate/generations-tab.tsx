@@ -242,7 +242,7 @@ export function GenerationsTab({ templateId, can }: GenerationsTabProps) {
   const noun = template.verify ? template.issueLabel.replace(/^Emitir /, "") : "pieza";
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4">
+    <div className="w-full space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap gap-1.5">
           {GENERATION_FILTERS.map((f) => (

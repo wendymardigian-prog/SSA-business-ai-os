@@ -162,7 +162,7 @@ export function DesignsList({
       />
 
       <div className="min-h-0 flex-1 overflow-auto p-4 sm:p-6">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-4">
+        <div className="flex flex-col gap-4">
           <p className="max-w-3xl border-l-2 border-primary-edge pl-3 text-xs leading-relaxed text-muted-foreground">{TAB_NOTES[filters.tab]}</p>
 
           {loadError && (

@@ -226,7 +226,7 @@ export function FormsList({
       />
 
       <div className="min-h-0 flex-1 overflow-auto p-4 sm:p-6">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-3.5">
+        <div className="flex flex-col gap-3.5">
           {message && (
             <div role="status">
               <Notice tone={message.tone}>{message.text}</Notice>

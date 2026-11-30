@@ -143,7 +143,7 @@ export function EditorShell({
               ))}
             </ul>
           </nav>
-          <div className="min-w-0 flex-1 space-y-6">{children}</div>
+          <div className="min-w-0 max-w-4xl flex-1 space-y-6 3xl:max-w-5xl">{children}</div>
         </div>
       </div>
     </div>

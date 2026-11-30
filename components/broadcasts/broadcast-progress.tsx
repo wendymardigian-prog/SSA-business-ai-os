@@ -189,7 +189,7 @@ export function BroadcastProgress({
   };
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6 md:px-8">
+    <div className="w-full space-y-5 px-4 py-6 md:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{broadcast.name}</h1>
         <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", TONE_CLASS[status.tone])}>{status.label}</span>

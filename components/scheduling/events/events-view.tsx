@@ -180,7 +180,7 @@ export function EventsView({
                     {types.length > 0 ? ` · ${types.map((t) => t.name).join(", ")}` : ""}
                   </span>
                 </div>
-                <div className="mt-2 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <div className="mt-2 grid gap-3 md:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4">
                   {inArea.map((e) => (
                     <article key={e.id} className="flex flex-col rounded-xl border border-border bg-card p-4">
                       <div className="flex items-start gap-2">

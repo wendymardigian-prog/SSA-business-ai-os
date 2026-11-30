@@ -143,7 +143,7 @@ function TouchesShell({ contactId, name, total, children }: { contactId: string;
             </span>
           )}
         </p>
-        <div className="mx-auto max-w-3xl">{children}</div>
+        <div className="mx-auto max-w-3xl 3xl:max-w-4xl">{children}</div>
       </div>
     </div>
   );

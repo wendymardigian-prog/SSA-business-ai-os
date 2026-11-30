@@ -109,6 +109,7 @@ export function ProfileSettingsView({
   return (
     <ConfigShell
       route="/dashboard/agenda/configuracion/ajustes"
+      narrow
       right={
         <button
           type="button"

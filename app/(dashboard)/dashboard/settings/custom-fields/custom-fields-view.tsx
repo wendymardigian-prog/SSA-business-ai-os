@@ -94,7 +94,9 @@ export function CustomFieldsView({ fields }: { fields: FieldRow[] }) {
             }
           />
         ) : (
-          <table className="w-full">
+          // En el celular la tabla no entra: se corre de costado dentro de su caja, no toda la página.
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[40rem]">
             <thead>
               <tr className="border-b border-border bg-muted/50 text-left">
                 <th className="px-8 py-3 text-xs font-medium uppercase text-muted-foreground">Nombre</th>
@@ -143,6 +145,7 @@ export function CustomFieldsView({ fields }: { fields: FieldRow[] }) {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 

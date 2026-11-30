@@ -37,7 +37,7 @@ export function ProgramTermsPanel({
     });
 
   return (
-    <div className="max-w-2xl space-y-3">
+    <div className="mx-auto max-w-2xl space-y-3 3xl:max-w-3xl">
       <div className="flex flex-wrap gap-4">
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={!!terms.enabled} disabled={!canEdit || pending || !terms.form_id} onChange={(e) => save({ enabled: e.target.checked })} /> Pedir los términos al entrar por primera vez
