@@ -56,6 +56,12 @@
    * franja, igual que abajo de 860 en el resto. Variante `topbar-wide:`.
    */
   --breakpoint-topbar-wide: 1080px;
+  /*
+   * Monitores grandes (30/11/2026, docs/pantallas-grandes.md): desde 1920 px de pantalla (120rem) las grillas suman
+   * columnas y los paneles laterales se ensanchan. Variante `3xl:`. Se mide contra la pantalla real (los media queries
+   * no cambian con la escala de `html`, de abajo).
+   */
+  --breakpoint-3xl: 120rem;
 
   /*
    * Colores de serie del dashboard de Chat. Son estables por autor: el agente
@@ -455,6 +461,29 @@ select:not([multiple]):not([size]):not(.select-bare) {
 select.select-bare {
   appearance: none;
   -webkit-appearance: none;
+}
+
+/*
+ * La escala de los monitores grandes (30/11/2026, docs/pantallas-grandes.md).
+ *
+ * Desde 1800 px de pantalla todo lo que está en rem (las letras de Tailwind, los rellenos, los anchos como `w-80` o
+ * `max-w-3xl`, el menú lateral) crece un 10 %, y desde 2400 px (un 27" de 2560) un 20 %. Por debajo, nada cambia:
+ * una notebook de 13" se ve igual que siempre. Lo escrito en px (`text-[11px]`) NO crece: en pantallas nuevas,
+ * tamaños en rem (`text-xs`, `text-[0.6875rem]`).
+ *
+ * Por qué no `zoom`: con `zoom` en `html` Chrome devuelve las posiciones ya escaladas y los menús, tooltips y
+ * arrastres que se ubican midiendo un botón quedaban corridos (y `100dvh` medía un 20 % de más). Cambiar el tamaño de
+ * la letra base no mueve ninguna coordenada. Los media queries (`md:`, `3xl:`) siguen midiendo en px reales.
+ */
+@media (min-width: 1800px) {
+  html {
+    font-size: 17.6px;
+  }
+}
+@media (min-width: 2400px) {
+  html {
+    font-size: 19.2px;
+  }
 }
 
 /*
