@@ -1,0 +1,42 @@
+{
+  "_comentario": "Tests básicos de las funciones principales: `npm test` los corre SIEMPRE, se haya tocado lo que se haya tocado. Si se renombra o borra uno, scripts/lib/test-scope.test.ts falla. Sumar acá solo lo que, si se rompe, rompe el sistema entero.",
+  "permisos": [
+    "lib/auth/permissions.test.ts",
+    "lib/auth/guards.test.ts",
+    "lib/auth/channel-permissions.test.ts",
+    "lib/auth/member-sql-parity.test.ts",
+    "lib/auth/member-baseline.test.ts",
+    "lib/auth/access-matrix.characterization.test.ts",
+    "lib/team/grant.test.ts",
+    "lib/team/grant.cases.test.ts",
+    "lib/team/invite-state.test.ts"
+  ],
+  "contactos_y_bandeja": [
+    "lib/contacts/identity.test.ts",
+    "lib/contacts/find-or-create.test.ts",
+    "lib/contacts/merge.test.ts",
+    "lib/contacts/single-entry.test.ts",
+    "lib/contacts/search.test.ts",
+    "lib/inbound.test.ts",
+    "lib/inbox/awaiting.test.ts",
+    "lib/inbox/assignee.test.ts",
+    "lib/channels/media.test.ts"
+  ],
+  "automatizaciones": [
+    "lib/flow-engine/engine-characterization.test.ts",
+    "lib/flow-engine/engine-contact-characterization.test.ts",
+    "lib/flow-engine/condition-eval.test.ts",
+    "lib/flow-engine/interpolate-parity.test.ts",
+    "lib/flow-engine/registry/consistency.test.ts",
+    "lib/flow-engine/registry/registry.test.ts",
+    "lib/automations/step-tree.test.ts",
+    "lib/automations/product-scope.test.ts"
+  ],
+  "ventas_pagos_y_servicios": [
+    "lib/sales/sale-status.test.ts",
+    "lib/shared/money.test.ts",
+    "lib/commissions/rules.test.ts",
+    "lib/services/single-entry.test.ts",
+    "lib/services/repetition.test.ts"
+  ]
+}

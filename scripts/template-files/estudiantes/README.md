@@ -162,8 +162,10 @@ Si el negocio es de **otro dueño**, no va en la misma instalación: es una copi
 ## Testing
 
 ```bash
-npx vitest run
+npm test
 ```
+
+`npm test` corre los tests de lo que cambió más los básicos; `npm run test:completa`, todos. Para compilar, `npm run typecheck`.
 
 Los scripts `scripts/verify-*.mjs` corren contra la base del `.env`, con usuarios de prueba que crean y limpian solos (prefijo `zz-test-`). Se corren de a uno: comparten el prefijo y se pisan la limpieza. Para correrlos contra la base local: `DB_TARGET=local node scripts/verify-rls.mjs` (con el `.env` apuntando también a la local).
 

@@ -120,8 +120,10 @@ supabase/
 ## Testing
 
 ```bash
-npx vitest run
+npm test
 ```
+
+`npm test` corre los tests de lo que cambió más las guardias y los básicos; `npm run test:completa`, todos (uno a la vez en la máquina). Para compilar, `npm run typecheck`. Ver «Cómo se compila y se corren los tests» en CLAUDE.md.
 
 Los scripts `scripts/verify-*.mjs` corren contra una base real, con usuarios de prueba que crean y limpian solos (prefijo `zz-test-`). No correr dos en simultáneo: comparten el prefijo y se pisan la limpieza.
 

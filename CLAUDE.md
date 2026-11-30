@@ -97,8 +97,22 @@ El sistema se duplica por cliente: cada clon es su propia copia, con su propia b
 - Instalar dependencias: npm install
 - Correr en desarrollo: npm run dev
 - Build: npm run build
-- Tests: npx vitest run
+- Tests: npm test (lo cambiado + guardias + básicos; ver abajo)
+- Compilar: npm run typecheck
 - Lint: npm run lint
+
+## Cómo se compila y se corren los tests (varias sesiones a la vez)
+
+En SSA suele haber varias sesiones de Claude trabajando en paralelo, y la batería completa de tests (~1.700 archivos) o un `tsc` a secas en cada una ahogaban la Mac. Por eso:
+
+- **`npm test`** (`scripts/test.mjs`): lo de cada cierre. Corre los tests relacionados con lo que cambió en la rama (contra `origin/main`, más lo sin commitear; los elige `vitest related` siguiendo los imports), las **guardias** (tests que leen archivos del repo con `fs`: fronteras de Vault, migraciones, catálogos; se detectan solas, `isGuardTest` en `scripts/lib/test-scope.mjs`) y los **básicos** (`scripts/test-basicos.json`: las funciones que, si se rompen, rompen todo). Si cambió `package.json`, `vitest.config.ts`, `vitest.setup.ts` o `tsconfig.json`, avisa que conviene la completa.
+- **`npm run test:base`**: solo guardias + básicos. **`node scripts/test.mjs <archivos o carpetas>`** (o `npx vitest run <archivos>`): tests puntuales.
+- **`npm run test:completa`**: la batería entera, **solo si la persona la pide**, con candado (`/private/tmp/ssa-vitest-completa.lock`): una a la vez en la máquina.
+- **`npm run typecheck`** (`scripts/typecheck.mjs`): la compilación de cada cierre (lo mismo que `tsc --noEmit -p .`), con candado (`/private/tmp/ssa-tsc.lock`), 6 GB para node y, en las copias de `.claude/worktrees/<x>` con `node_modules` enlazado, la memoria de la última compilación de cualquier copia (`/private/tmp/ssa-tsc-cache`): solo revisa lo que cambió.
+- **Cada corrida de vitest usa como mucho 3 procesos** (`maxWorkers` en `vitest.config.ts`; `VITEST_MAX_WORKERS` lo cambia) y un test tiene 20 s.
+- **El gancho `.claude/hooks/heavy-guard.mjs` frena** un `vitest run` sin archivos (la completa) y un `tsc` directo, y dice qué usar. Sus reglas están en `heavy-guard-rule.mjs`, probadas en `scripts/lib/heavy-guard-rule.test.ts`; nunca traba nada más.
+- **Los candados** (`scripts/lib/heavy-lock.mjs`) se toman con `mkdir`, como el de los verify-*, con una marca propia (nadie suelta el ajeno); uno de más de 45 minutos se da por abandonado y se espera hasta 30. **Son distintos del candado de los verify-* (`/private/tmp/ssa-verify.lock`)**: un verify-* casi no usa la máquina (habla con la base), así que puede correr junto a una compilación o la completa; lo que no puede es correr junto a otro verify-*. `SSA_LOCK_DIR` cambia la carpeta.
+- En la plantilla de estudiantes, el export saca de `test-basicos.json` los tests de los módulos que no viajan (`pruneBasicTests`).
 
 ## Git y GitHub
 - Ver estado: git status
