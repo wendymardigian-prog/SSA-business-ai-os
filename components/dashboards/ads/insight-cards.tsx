@@ -22,7 +22,7 @@ import { Tip } from "@/components/ui/tooltip";
 export type Live<T> = LiveResult<T> | null;
 
 const CARD = "space-y-3 rounded-xl border border-border bg-card p-3";
-const EMPTY = "flex h-[140px] items-center justify-center text-xs text-muted-foreground";
+const EMPTY = "flex h-[8.75rem] items-center justify-center text-xs text-muted-foreground";
 
 function Title({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
@@ -127,7 +127,7 @@ export function PlacementCard({ result, currency }: { result: Live<BreakdownRow[
             ))}
           </div>
           {best && (
-            <div className="space-y-0.5 border-t border-border pt-2 text-[10px]">
+            <div className="space-y-0.5 border-t border-border pt-2 text-[0.625rem]">
               <p className="truncate capitalize text-green-600">▲ {best.name} {percent(best.ctr)}</p>
               {worst && <p className="truncate capitalize text-destructive">▼ {worst.name} {percent(worst.ctr)}</p>}
             </div>
@@ -159,14 +159,14 @@ export function DeviceCard({ result, currency }: { result: Live<BreakdownRow[]>;
                 <div className="min-w-0 flex-1 truncate text-muted-foreground">{d.name}</div>
                 <Bar percent={d.share ?? 0} />
                 <div className="w-14 text-right font-medium text-foreground">{money(d.spend, currency, { narrow: true })}</div>
-                <div className="w-9 text-right text-[10px] tabular-nums text-muted-foreground">
+                <div className="w-9 text-right text-[0.625rem] tabular-nums text-muted-foreground">
                   {d.share === null ? "—" : `${d.share.toFixed(0)}%`}
                 </div>
               </div>
             ))}
           </div>
           <div className="space-y-1 border-t border-border pt-2">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">CTR</p>
+            <p className="text-[0.625rem] uppercase tracking-wider text-muted-foreground">CTR</p>
             {items.map((d) => (
               <div key={d.name} className="flex items-center justify-between text-xs">
                 <span className="truncate text-foreground">{d.name}</span>
@@ -195,10 +195,10 @@ export function VideoCard({ rows }: { rows: AdsRow[] }) {
         </div>
       ) : (
         <>
-          <div className="flex h-[95px] items-end justify-between gap-1 pt-5">
+          <div className="flex h-[5.9375rem] items-end justify-between gap-1 pt-5">
             {stages.map((s) => (
               <div key={s.label} className="flex flex-1 flex-col items-center gap-1">
-                <span className="text-[9px] font-bold text-foreground">{s.percent === null ? "—" : `${s.percent.toFixed(0)}%`}</span>
+                <span className="text-[0.5625rem] font-bold text-foreground">{s.percent === null ? "—" : `${s.percent.toFixed(0)}%`}</span>
                 <div
                   className="w-full rounded-t bg-primary"
                   style={{ height: `${s.percent === null ? 2 : Math.max((Math.min(s.percent, 100) / 100) * 75, 2)}px` }}
@@ -208,12 +208,12 @@ export function VideoCard({ rows }: { rows: AdsRow[] }) {
           </div>
           <div className="flex justify-between gap-1">
             {stages.map((s) => (
-              <span key={s.label} className="flex-1 text-center text-[9px] text-muted-foreground">
+              <span key={s.label} className="flex-1 text-center text-[0.5625rem] text-muted-foreground">
                 {s.label}
               </span>
             ))}
           </div>
-          <div className="flex justify-between border-t border-border pt-2 text-[11px]">
+          <div className="flex justify-between border-t border-border pt-2 text-[0.6875rem]">
             <span className="text-muted-foreground">
               T. prom <span className="font-semibold text-foreground">{totals.avgTimeSeconds === null ? "—" : `${totals.avgTimeSeconds.toFixed(1)}s`}</span>
             </span>

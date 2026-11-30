@@ -66,13 +66,13 @@ export function TeamBlock({
       }
     >
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[900px] text-[13px]">
-          <caption className="px-[18px] pb-2 pt-3 text-left text-xs text-muted-foreground">
+        <table className="w-full min-w-[56.25rem] text-[0.8125rem]">
+          <caption className="px-[1.125rem] pb-2 pt-3 text-left text-xs text-muted-foreground">
             Tocá una fila para filtrar todo el dashboard por esa persona.
           </caption>
           <thead>
-            <tr className="border-b border-border text-[11.5px] font-semibold text-muted-foreground">
-              <th scope="col" className="px-[18px] py-2.5 text-left">Quién</th>
+            <tr className="border-b border-border text-[0.7188rem] font-semibold text-muted-foreground">
+              <th scope="col" className="px-[1.125rem] py-2.5 text-left">Quién</th>
               <th scope="col" className="px-3.5 py-2.5 text-right">Conversaciones</th>
               <th scope="col" className="px-3.5 py-2.5 text-right">Mensajes enviados</th>
               <th scope="col" className="px-3.5 py-2.5 text-right">
@@ -104,12 +104,12 @@ export function TeamBlock({
                     selected && "bg-primary/10",
                   )}
                 >
-                  <th scope="row" className="px-[18px] py-2.5 text-left font-normal">
+                  <th scope="row" className="px-[1.125rem] py-2.5 text-left font-normal">
                     <span className="flex items-center gap-2.5">
                       <Avatar initials={row.initials} color={row.color} userId={row.isPerson ? row.author : null} />
                       <span className="min-w-0">
                         <span className="block font-medium">{row.label}</span>
-                        <span className="block text-[11.5px] text-muted-foreground">{row.sublabel}</span>
+                        <span className="block text-[0.7188rem] text-muted-foreground">{row.sublabel}</span>
                       </span>
                     </span>
                   </th>
@@ -127,7 +127,7 @@ export function TeamBlock({
                     ) : (
                       <span className="inline-flex items-center gap-2">
                         {row.repliesUnder1hPct} %
-                        <span className="inline-block h-1.5 w-[54px] overflow-hidden rounded-[3px] bg-muted align-middle">
+                        <span className="inline-block h-1.5 w-[3.375rem] overflow-hidden rounded-[0.1875rem] bg-muted align-middle">
                           <span
                             className="block h-full"
                             style={{

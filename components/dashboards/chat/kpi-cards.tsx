@@ -82,13 +82,13 @@ export function KpiCards({
         comparison={cmp((n) => n.responseAvgSeconds, "less-is-better")}
       />
 
-      <div className="flex min-w-0 flex-col gap-0.5 rounded-[14px] border border-warn/40 bg-card p-4">
+      <div className="flex min-w-0 flex-col gap-0.5 rounded-[0.875rem] border border-warn/40 bg-card p-4">
         <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-warn" aria-hidden />
           Esperando respuesta ahora
           <InfoTooltip text={TOOLTIPS.waiting} label="Qué significa esperando respuesta ahora" />
         </p>
-        <p className="text-[26px] font-semibold leading-tight tracking-tight text-warn tabular-nums">{formatCount(waitingNow.canReply)}</p>
+        <p className="text-[1.625rem] font-semibold leading-tight tracking-tight text-warn tabular-nums">{formatCount(waitingNow.canReply)}</p>
         <Link
           href={`/dashboard/inbox?${AWAITING_PARAM}=responder`}
           className="text-xs font-medium text-primary-ink underline-offset-2 hover:underline"
@@ -131,12 +131,12 @@ function Kpi({
   comparison: Comparison;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 rounded-[14px] border border-border bg-card p-4">
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-[0.875rem] border border-border bg-card p-4">
       <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <span className="truncate">{title}</span>
         <InfoTooltip text={tooltip} label={`Qué significa ${title}`} />
       </p>
-      <p className="text-[26px] font-semibold leading-tight tracking-tight tabular-nums">{value}</p>
+      <p className="text-[1.625rem] font-semibold leading-tight tracking-tight tabular-nums">{value}</p>
       <p className="text-xs text-muted-foreground">
         {comparison.percent === null ? (
           comparison.label

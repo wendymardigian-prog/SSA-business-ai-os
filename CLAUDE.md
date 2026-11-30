@@ -1285,6 +1285,14 @@ Toda tabla con columnas se arma con `DataTable` (`components/ui/data-table/`): c
 
 `00360_table_views` (aditiva: tres tablas y tres funciones) va **ANTES** de desplegar el código (las pantallas leen las tablas; sin ellas la tabla anda con las columnas del sistema y guardar una vista falla): **aplicada y registrada** el 11/11/2026 (versión `20261111185016`), después de ensayarla en una transacción que se deshizo sola, con `verify-table-views` en verde. **La próxima libre es la `00361`** (desde A2 de Servicios, la `00364`; confirmar con `list_migrations` y las ramas locales).
 
+# Pantallas grandes (30/11/2026, sin migración)
+
+Con un monitor de 1920 px la app crece un 10 % y con uno de 2560 px un 20 %, usando todo el ancho; en una notebook no cambia nada. Traído de RER. Detalle en [docs/pantallas-grandes.md](docs/pantallas-grandes.md).
+
+- **La escala es la letra base de `html`** (`app/globals.css`, «La escala de los monitores grandes»): 16 px hasta 1800, 17,6 desde 1800 y 19,2 desde 2400. **Nunca `zoom`**: corre los menús, tooltips y arrastres que se ubican midiendo un botón.
+- **Medidas en rem, no en px**: `text-xs` o `text-[0.6875rem]`, no `text-[11px]`; en un estilo en línea, `rem(107)` (`lib/ui/rem.ts`). Los media queries siguen en px de pantalla.
+- **Pantallas de datos sin `max-w` de página**; las grillas suman columnas con `xl:`/`2xl:`/`3xl:` (`--breakpoint-3xl`, 1920 px). **Formularios** con ancho cómodo y **centrados** (`mx-auto max-w-3xl 3xl:max-w-4xl`). **Tableros**: columnas `min-w-72 flex-1 basis-0`. **Paneles laterales**: más anchos en `3xl:`.
+
 # Sitio publico
 
 Las paginas publicas del propio proyecto viven en `app/(sitio)/` y se arman **a pedido con

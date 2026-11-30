@@ -70,7 +70,7 @@ export function StatusesView({
           </Link>
         }
       />
-      <div className="space-y-8 px-4 py-6 md:px-8">
+      <div className="mx-auto w-full max-w-4xl space-y-8 px-4 py-6 md:px-8 3xl:max-w-5xl">
         <p className="max-w-2xl text-sm text-muted-foreground">
           Cada contacto tiene un estado de setter y uno de vendedor. En la ficha y en la lista se ve siempre el{" "}
           <strong className="text-foreground">último que se cambió</strong> de los dos, y cada cambio queda en el historial
@@ -122,7 +122,7 @@ function StatusList({ role, list, usage }: { role: StatusRole; list: ContactStat
   const label = STATUS_ROLE_LABELS[role];
 
   return (
-    <section aria-labelledby={`status-${role}`} className="max-w-3xl">
+    <section aria-labelledby={`status-${role}`}>
       <div className="flex items-center gap-2">
         <h2 id={`status-${role}`} className="text-sm font-semibold">
           Estados de {label.toLowerCase()}

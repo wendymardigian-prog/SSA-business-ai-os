@@ -110,7 +110,7 @@ export function ProductosView({ products }: { products: ProductRow[] }) {
       />
 
       <div className="min-h-0 flex-1 overflow-auto">
-      <section aria-labelledby="productos-title" className="mx-auto w-full max-w-3xl px-4 py-6 md:px-8">
+      <section aria-labelledby="productos-title" className="mx-auto w-full max-w-3xl px-4 py-6 md:px-8 3xl:max-w-4xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 id="productos-title" className="text-base font-semibold">

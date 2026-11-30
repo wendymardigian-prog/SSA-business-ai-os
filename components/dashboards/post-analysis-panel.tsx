@@ -226,12 +226,12 @@ export function PostAnalysisPanel({
             <div className="grid grid-cols-3 gap-2">
               {data.cards.map((card) => (
                 <div key={card.key} className="rounded-lg border border-border p-2">
-                  <p className="text-[11px] text-muted-foreground">{card.label}</p>
+                  <p className="text-[0.6875rem] text-muted-foreground">{card.label}</p>
                   <p className="text-base font-semibold tabular-nums">
                     {card.value === null ? (card.note ?? "—") : card.value.toLocaleString("es-AR")}
                   </p>
                   {card.value !== null && card.note && (
-                    <p className="text-[10px] text-muted-foreground">{card.note}</p>
+                    <p className="text-[0.625rem] text-muted-foreground">{card.note}</p>
                   )}
                 </div>
               ))}
@@ -263,7 +263,7 @@ export function PostAnalysisPanel({
               emptyMessage="Todavia no hay fotos diarias de esta publicacion."
             />
             {data.evolution.some((p) => p.estimated) && (
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-[0.6875rem] text-muted-foreground">
                 Algunos dias no tienen foto: lo que sumaron se repartio entre ellos.
               </p>
             )}
@@ -274,7 +274,7 @@ export function PostAnalysisPanel({
               Seguidores alrededor de la publicacion
             </h3>
             <p className="mb-2 text-sm">{data.bump.label}</p>
-            <p className="mb-2 text-[11px] text-muted-foreground">
+            <p className="mb-2 text-[0.6875rem] text-muted-foreground">
               Es una señal, no una atribucion: ninguna red dice cuantos seguidores trajo un post.
             </p>
             <DualAxisChart
@@ -283,7 +283,7 @@ export function PostAnalysisPanel({
               emptyMessage="Todavia no hay seguidores registrados alrededor de esa fecha."
             />
             {data.neighbors.length > 0 && (
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-[0.6875rem] text-muted-foreground">
                 Ese dia y el siguiente salieron {data.neighbors.length}{" "}
                 {data.neighbors.length === 1 ? "pieza mas" : "piezas mas"} en la misma red: el
                 salto es de todas juntas.

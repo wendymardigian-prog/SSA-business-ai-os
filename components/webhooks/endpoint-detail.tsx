@@ -106,7 +106,7 @@ export function EndpointDetailScreen({ endpoint, history, filters, timeZone, ini
       />
 
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4 md:p-6">
-        <div className="mx-auto max-w-5xl space-y-6">
+        <div className="space-y-6">
           {message && <p role={message.tone === "error" ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.tone === "error" ? "bg-red-500/10 text-red-700 dark:text-red-300" : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"}`}>{message.text}</p>}
 
           {/* URL */}

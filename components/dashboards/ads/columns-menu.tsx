@@ -48,14 +48,14 @@ export function ColumnsMenu({
       panelClassName="w-80 max-h-[70vh] overflow-y-auto space-y-3"
       align="end"
     >
-      <p className="text-[11px] text-muted-foreground">Elegí qué columnas ver y su orden. Se recuerda para vos, en cada pestaña.</p>
+      <p className="text-[0.6875rem] text-muted-foreground">Elegí qué columnas ver y su orden. Se recuerda para vos, en cada pestaña.</p>
 
       {view && (
         <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-border p-2 text-xs">
           <input type="checkbox" checked={view.colors} onChange={(e) => view.setColors(e.target.checked)} className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[var(--color-primary)]" />
           <span>
             <span className="block font-medium">Colores de mejor y peor</span>
-            <span className="block text-[11px] text-muted-foreground">Verde o rojo en costos, CTR, ROAS y Lead → Agenda, contra el valor del medio de lo que ves.</span>
+            <span className="block text-[0.6875rem] text-muted-foreground">Verde o rojo en costos, CTR, ROAS y Lead → Agenda, contra el valor del medio de lo que ves.</span>
           </span>
         </label>
       )}
@@ -76,10 +76,10 @@ export function ColumnsMenu({
 
       {groups.map(({ group, label, sections }) => (
         <fieldset key={group} className="space-y-1.5">
-          <legend className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</legend>
+          <legend className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">{label}</legend>
           {sections.map((section) => (
             <div key={section.subgroup ?? "main"} className="space-y-0.5">
-              {section.label && <p className="pl-1 pt-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{section.label}</p>}
+              {section.label && <p className="pl-1 pt-1 text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground">{section.label}</p>}
               <ul className="space-y-0.5">
                 {section.columns.map((column, index) => (
                   <li
@@ -152,7 +152,7 @@ export function ColumnsMenu({
           ))}
         </fieldset>
       ))}
-      {query && groups.length > 0 && <p className="text-[11px] text-muted-foreground">Para reordenar, borrá la búsqueda.</p>}
+      {query && groups.length > 0 && <p className="text-[0.6875rem] text-muted-foreground">Para reordenar, borrá la búsqueda.</p>}
 
       <button type="button" onClick={() => onChange(resetPrefs())} className="h-8 w-full rounded-lg border border-border text-xs font-medium hover:bg-accent">
         Restablecer columnas

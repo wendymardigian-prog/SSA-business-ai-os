@@ -28,7 +28,7 @@ export function EventMeta({
     .join("");
 
   return (
-    <div className="flex flex-col gap-2.5 border-b border-border p-5 md:border-b-0 md:border-r">
+    <div className="flex flex-col gap-2.5 border-b border-border p-5 lg:border-b-0 lg:border-r">
       <div className="flex items-center gap-2">
         {event.hostAvatarUrl ? (
           // eslint-disable-next-line @next/next/no-img-element

@@ -120,7 +120,7 @@ export function Drawer({
         data-drawer={size}
         className={cn(
           "absolute inset-y-0 right-0 flex w-full max-w-full flex-col border-l border-border bg-background shadow-xl outline-none",
-          size === "idea" ? "sm:w-[560px]" : "sm:w-[900px]",
+          size === "idea" ? "sm:w-[560px] 3xl:w-[42rem]" : "sm:w-[900px] 3xl:w-[68rem]",
         )}
       >
         <header className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-3">{header}</header>

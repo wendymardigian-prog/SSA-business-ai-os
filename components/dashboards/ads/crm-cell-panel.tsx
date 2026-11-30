@@ -115,7 +115,7 @@ export function CrmCellPanel({ target, level, since, until, adAccountId, currenc
               const body = (
                 <>
                   <p className="truncate text-sm font-medium">{itemTitle(target.metric, item)}</p>
-                  {lines.length > 0 && <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{lines.join(" · ")}</p>}
+                  {lines.length > 0 && <p className="mt-0.5 text-[0.6875rem] leading-relaxed text-muted-foreground">{lines.join(" · ")}</p>}
                 </>
               );
               return (

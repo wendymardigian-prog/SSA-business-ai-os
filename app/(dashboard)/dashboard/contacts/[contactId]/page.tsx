@@ -578,7 +578,7 @@ export default async function ContactDetailPage({
         </div>
       </header>
 
-      <div className="flex-1 overflow-auto px-8 py-6">
+      <div className="flex-1 overflow-auto px-4 py-6 md:px-8">
         {fusion !== undefined && <MergeNotice moved={decodeMergeParam(fusion)} />}
 
         {suggestions.length > 0 && (

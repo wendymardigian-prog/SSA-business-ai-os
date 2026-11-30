@@ -168,7 +168,7 @@ export function IntegrationsGrid({
       />
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
-        <div className="mx-auto max-w-6xl space-y-10">
+        <div className="space-y-10">
           {!hasShared && (
             <p className="text-sm text-muted-foreground">
               Las integraciones del negocio las maneja un admin. Tu propio Google Calendar y tu Fathom se conectan en{" "}
@@ -196,7 +196,7 @@ export function IntegrationsGrid({
                   {nothingConnectedYet && !onlyAttention && chip === null && (
                     <p className="mt-1 text-xs text-muted-foreground">Todavía no conectaste nada.</p>
                   )}
-                  <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                     {businessCards.map((card) => card.node)}
                     {showTail && tail}
                   </div>
@@ -212,7 +212,7 @@ export function IntegrationsGrid({
                 <h2 id="ia" className="text-sm font-semibold">Inteligencia artificial</h2>
                 {access.business === "view" && <ReadOnlyBadge />}
               </div>
-              <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                 {aiProviders.map(({ provider }) => (
                   <IntegrationCard key={provider.id} provider={provider} data={integrations[provider.id]} detailHref={detailHrefFor(provider.id)} />
                 ))}

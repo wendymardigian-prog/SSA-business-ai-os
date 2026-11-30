@@ -115,7 +115,7 @@ export function PeriodPopover<P extends string>({
         aria-expanded={open}
         onClick={toggle}
         className={cn(
-          "flex h-8 max-topbar:h-10 items-center gap-2 whitespace-nowrap rounded-lg border px-3 text-[13px] font-medium transition-colors",
+          "flex h-8 max-topbar:h-10 items-center gap-2 whitespace-nowrap rounded-lg border px-3 text-[0.8125rem] font-medium transition-colors",
           urlCivil ? "border-primary-edge bg-primary/10" : "border-input bg-background hover:border-disabled-foreground/60",
         )}
       >
@@ -207,7 +207,7 @@ function PeriodPanel<P extends string>({
       // En la computadora: `fixed` en la posicion calculada al abrir (`pos`), de ancho
       // fijo. En el telefono: una hoja de lado a lado, que ignora `pos`.
       style={pos ? ({ "--panel-left": `${pos.left}px`, "--panel-top": `${pos.top}px` } as React.CSSProperties) : undefined}
-      className="fixed inset-x-4 top-28 z-50 max-h-[75vh] overflow-auto rounded-xl border border-border bg-popover shadow-lg topbar:inset-x-auto topbar:left-[var(--panel-left,1rem)] topbar:top-[var(--panel-top,7rem)] topbar:grid topbar:w-[790px] topbar:grid-cols-[170px_1fr]"
+      className="fixed inset-x-4 top-28 z-50 max-h-[75vh] overflow-auto rounded-xl border border-border bg-popover shadow-lg topbar:inset-x-auto topbar:left-[var(--panel-left,1rem)] topbar:top-[var(--panel-top,7rem)] topbar:grid topbar:w-[49.375rem] topbar:grid-cols-[10.625rem_1fr]"
     >
       {/* Los atajos */}
       <div className="flex flex-wrap gap-1 border-b border-border p-2.5 topbar:flex-col topbar:flex-nowrap topbar:gap-px topbar:border-b-0 topbar:border-r">
@@ -221,7 +221,7 @@ function PeriodPanel<P extends string>({
               setDraftRange(null);
             }}
             className={cn(
-              "rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors hover:bg-accent",
+              "rounded-lg px-2.5 py-1.5 text-left text-[0.8125rem] font-medium transition-colors hover:bg-accent",
               draftPreset === p && "bg-accent",
             )}
           >
@@ -233,7 +233,7 @@ function PeriodPanel<P extends string>({
       <div className="flex min-w-0 flex-col gap-3 p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-4">
           <span className="font-medium text-muted-foreground">Rango personalizado</span>
-          <span className="text-[13px] tabular-nums text-muted-foreground">{formatRange(draftRange)}</span>
+          <span className="text-[0.8125rem] tabular-nums text-muted-foreground">{formatRange(draftRange)}</span>
         </div>
 
         <div className="relative grid gap-6 rounded-xl border border-border p-3 topbar:grid-cols-2">
@@ -241,7 +241,7 @@ function PeriodPanel<P extends string>({
             type="button"
             aria-label="Mes anterior"
             onClick={() => setBase(previousMonth(base.year, base.month))}
-            className="absolute left-3 top-3 grid h-[30px] w-[30px] place-items-center rounded-lg border border-input text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="absolute left-3 top-3 grid h-[1.875rem] w-[1.875rem] place-items-center rounded-lg border border-input text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden />
           </button>
@@ -249,7 +249,7 @@ function PeriodPanel<P extends string>({
             type="button"
             aria-label="Mes siguiente"
             onClick={() => setBase(nextMonth(base.year, base.month))}
-            className="absolute right-3 top-3 grid h-[30px] w-[30px] place-items-center rounded-lg border border-input text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="absolute right-3 top-3 grid h-[1.875rem] w-[1.875rem] place-items-center rounded-lg border border-input text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <ChevronRight className="h-4 w-4" aria-hidden />
           </button>
@@ -285,7 +285,7 @@ function PeriodPanel<P extends string>({
           type="button"
           onClick={apply}
           disabled={!draftPreset && !draftRange?.to}
-          className="h-10 rounded-[10px] bg-primary font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+          className="h-10 rounded-[0.625rem] bg-primary font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
         >
           Aplicar
         </button>
@@ -315,18 +315,18 @@ function MonthCalendar({
   return (
     // Ancho fijo en la computadora (7 columnas de 38 px): sin esto cada columna
     // medía lo que su numero y el calendario quedaba apretado.
-    <div className="w-full topbar:w-[266px]">
-      <p className="mb-1.5 flex h-[30px] items-center justify-center font-semibold">{formatMonth(year, month)}</p>
+    <div className="w-full topbar:w-[16.625rem]">
+      <p className="mb-1.5 flex h-[1.875rem] items-center justify-center font-semibold">{formatMonth(year, month)}</p>
       <div className="grid grid-cols-7 gap-y-1">
         {WEEKDAYS_SHORT.map((d) => (
-          <span key={d} className="h-[26px] text-center text-xs leading-[26px] text-muted-foreground">
+          <span key={d} className="h-[1.625rem] text-center text-xs leading-[1.625rem] text-muted-foreground">
             {d}
           </span>
         ))}
         {cells.map((cell) => {
           if (!cell.inMonth) {
             return (
-              <span key={cell.key} className="grid h-[34px] place-items-center text-[13px] tabular-nums text-muted-foreground">
+              <span key={cell.key} className="grid h-[2.125rem] place-items-center text-[0.8125rem] tabular-nums text-muted-foreground">
                 {cell.date.day}
               </span>
             );
@@ -336,7 +336,7 @@ function MonthCalendar({
               <Tip key={cell.key} asChild content="Todavía no pasó">
                 <span
                   aria-disabled
-                  className="grid h-[34px] cursor-not-allowed place-items-center text-[13px] tabular-nums text-muted-foreground"
+                  className="grid h-[2.125rem] cursor-not-allowed place-items-center text-[0.8125rem] tabular-nums text-muted-foreground"
                 >
                   {cell.date.day}
                 </span>
@@ -358,7 +358,7 @@ function MonthCalendar({
               onClick={() => onPick(cell.date)}
               aria-pressed={isStart || isEnd}
               className={cn(
-                "grid h-[34px] place-items-center text-[13px] tabular-nums transition-colors",
+                "grid h-[2.125rem] place-items-center text-[0.8125rem] tabular-nums transition-colors",
                 inside && !isStart && !isEnd && "bg-primary/15 text-primary-ink",
                 isStart && !isEnd && "rounded-l-lg bg-primary text-primary-foreground",
                 isEnd && !isStart && "rounded-r-lg bg-primary text-primary-foreground",

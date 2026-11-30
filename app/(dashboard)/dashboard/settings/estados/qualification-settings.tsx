@@ -54,7 +54,7 @@ export function QualificationSettingsSection({
   }
 
   return (
-    <section aria-labelledby="qualification-levels" className="max-w-3xl">
+    <section aria-labelledby="qualification-levels">
       <div className="flex items-center gap-2">
         <h2 id="qualification-levels" className="text-sm font-semibold">
           Calificación del lead

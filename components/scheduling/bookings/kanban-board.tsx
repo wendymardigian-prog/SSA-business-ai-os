@@ -112,7 +112,7 @@ export function BookingsKanban({
                 if (dragging) e.preventDefault();
               }}
               onDrop={() => drop(status)}
-              className="flex w-64 shrink-0 flex-col gap-2 rounded-xl border border-border bg-muted/40 p-2.5"
+              className="flex min-w-64 flex-1 basis-0 flex-col gap-2 rounded-xl border border-border bg-muted/40 p-2.5"
             >
               <h3 className="flex items-center justify-between px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 <span className="flex items-center gap-1.5">

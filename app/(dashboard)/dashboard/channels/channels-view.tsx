@@ -13,7 +13,7 @@ export function ChannelsView({ channels }: { channels: Channel[]; workspaceId: s
   return (
     <div className="flex h-full flex-col">
       <PageHeader route="/dashboard/channels" />
-      <div className="flex-1 overflow-auto p-8">
+      <div className="flex-1 overflow-auto p-4 md:p-8">
         <ChannelsPanel channels={channels} />
       </div>
     </div>

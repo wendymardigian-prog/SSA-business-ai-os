@@ -49,7 +49,7 @@ export function MetricsView({
     <div className="flex h-full min-h-0 flex-col">
       {header}
       <div className="min-h-0 flex-1 overflow-auto p-4 sm:p-6">
-        <div className="mx-auto max-w-4xl space-y-5">
+        <div className="space-y-5">
           <div className="flex flex-wrap items-center gap-2">
             <FilterSelect
               label="Período"

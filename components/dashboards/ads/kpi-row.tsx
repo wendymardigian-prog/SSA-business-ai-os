@@ -51,7 +51,7 @@ export function KpiRow({ items }: { items: KpiItem[] }) {
               >
                 <span
                   tabIndex={item.tip ? 0 : undefined}
-                  className={`truncate text-[9px] font-medium uppercase leading-none tracking-normal text-muted-foreground sm:text-[10px] sm:tracking-wider ${item.tip ? "cursor-help underline decoration-dotted decoration-disabled-foreground/40 underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring" : ""}`}
+                  className={`truncate text-[0.5625rem] font-medium uppercase leading-none tracking-normal text-muted-foreground sm:text-[0.625rem] sm:tracking-wider ${item.tip ? "cursor-help underline decoration-dotted decoration-disabled-foreground/40 underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring" : ""}`}
                 >
                   {item.label}
                 </span>
@@ -64,12 +64,12 @@ export function KpiRow({ items }: { items: KpiItem[] }) {
             </Tip>
             <div className="mt-1.5 flex flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-1">
               <Tip asChild content={item.sub}>
-                <p className="max-w-full truncate text-[10px] text-muted-foreground">
+                <p className="max-w-full truncate text-[0.625rem] text-muted-foreground">
                   {item.sub}
                 </p>
               </Tip>
               {item.delta && (
-                <span className={`shrink-0 text-[10px] font-medium ${DELTA_TONE[item.delta.tone]}`}>
+                <span className={`shrink-0 text-[0.625rem] font-medium ${DELTA_TONE[item.delta.tone]}`}>
                   {item.delta.percent >= 0 ? "▲" : "▼"}
                   {Math.abs(item.delta.percent).toFixed(1)}%
                 </span>

@@ -27,14 +27,14 @@ export function AvailableTimeSlots({
 }) {
   if (!date) {
     return (
-      <div className="flex flex-col gap-2 border-t border-border p-5 md:border-l md:border-t-0">
+      <div className="flex flex-col gap-2 border-t border-border p-5 lg:border-l lg:border-t-0">
         <p className="text-sm text-muted-foreground">Elegí un día para ver los horarios.</p>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-2 border-t border-border p-5 md:border-l md:border-t-0">
+    <div className="flex flex-col gap-2 border-t border-border p-5 lg:border-l lg:border-t-0">
       <p className="font-semibold">{capitalize(formatDateLong(`${date}T12:00:00.000Z`, "UTC"))}</p>
       <p className="text-xs text-muted-foreground">Horarios en tu zona</p>
 

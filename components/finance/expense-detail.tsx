@@ -122,7 +122,7 @@ export function ExpenseDetail({ data, commissions }: { data: ExpenseDetailData; 
       />
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-4xl space-y-5 p-4 md:p-6">
+        <div className="space-y-5 p-4 md:p-6">
           {!canManage && <ReadOnlyNote />}
 
           <header className="space-y-3">

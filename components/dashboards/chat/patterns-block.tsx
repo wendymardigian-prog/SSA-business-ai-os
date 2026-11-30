@@ -56,7 +56,7 @@ export function PatternsSection({
 
       {outbound.length === 0 ? (
         <Panel>
-          <p className="px-[18px] py-4 text-sm text-muted-foreground">
+          <p className="px-[1.125rem] py-4 text-sm text-muted-foreground">
             {authorLabel
               ? `No hay mensajes repetidos de ${authorLabel} en este período.`
               : "Todavía no hay patrones. La clasificación agrupa los mensajes por lo que significan y corre de noche."}
@@ -99,37 +99,37 @@ export function PatternsSection({
             }
           >
             {selected && (
-              <p className="mx-[18px] mb-2 mt-1 rounded-[10px] bg-muted px-3 py-2.5 text-[13px] text-muted-foreground">
+              <p className="mx-[1.125rem] mb-2 mt-1 rounded-[0.625rem] bg-muted px-3 py-2.5 text-[0.8125rem] text-muted-foreground">
                 A <q className="text-foreground">{selected.name}</q>
               </p>
             )}
 
             {selected ? (
               repliesLoading ? (
-                <p className="flex items-center gap-2 px-[18px] pb-4 text-sm text-muted-foreground">
+                <p className="flex items-center gap-2 px-[1.125rem] pb-4 text-sm text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                   Buscando qué le responden…
                 </p>
               ) : repliesError ? (
-                <p role="alert" className="px-[18px] pb-4 text-sm text-muted-foreground">
+                <p role="alert" className="px-[1.125rem] pb-4 text-sm text-muted-foreground">
                   {repliesError}
                 </p>
               ) : replies && replies.rows.length > 0 ? (
-                <ul className="flex flex-col gap-2 px-[18px] pb-4 text-[13px]">
+                <ul className="flex flex-col gap-2 px-[1.125rem] pb-4 text-[0.8125rem]">
                   {replies.rows.map((r) => (
                     <li key={r.categoryId ?? "sin-clasificar"}>
                       <div className="flex justify-between gap-3">
                         <span className="min-w-0 truncate">{r.name}</span>
                         <b className="shrink-0 font-semibold tabular-nums">{r.pct === null ? formatCount(r.replies) : `${r.pct} %`}</b>
                       </div>
-                      <div className="mt-1 h-2 overflow-hidden rounded-[4px] bg-muted">
-                        <div className="h-full rounded-[4px] bg-recv" style={{ width: `${r.pct ?? 0}%` }} />
+                      <div className="mt-1 h-2 overflow-hidden rounded-[0.25rem] bg-muted">
+                        <div className="h-full rounded-[0.25rem] bg-recv" style={{ width: `${r.pct ?? 0}%` }} />
                       </div>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="px-[18px] pb-4 text-sm text-muted-foreground">Nadie respondió a estos mensajes en el período.</p>
+                <p className="px-[1.125rem] pb-4 text-sm text-muted-foreground">Nadie respondió a estos mensajes en el período.</p>
               )
             ) : inbound.length > 0 ? (
               <ul className="flex flex-col gap-0.5 px-2.5 pb-3 pt-1.5">
@@ -145,7 +145,7 @@ export function PatternsSection({
                 ))}
               </ul>
             ) : (
-              <p className="px-[18px] pb-4 text-sm text-muted-foreground">Todavía no hay mensajes recibidos clasificados.</p>
+              <p className="px-[1.125rem] pb-4 text-sm text-muted-foreground">Todavía no hay mensajes recibidos clasificados.</p>
             )}
           </Panel>
         </div>
@@ -183,14 +183,14 @@ function CategoryRow({
   const max = Math.max(1, ...categories.map((c) => c.messageCount));
 
   return (
-    <li className={cn("rounded-[10px]", selected && "bg-primary/10")}>
+    <li className={cn("rounded-[0.625rem]", selected && "bg-primary/10")}>
       <div className="flex items-center gap-1">
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
           aria-label={open ? `Ocultar las variantes de ${category.name}` : `Ver las variantes de ${category.name}`}
-          className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="grid h-[1.625rem] w-[1.625rem] shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           {open ? <ChevronDown className="h-3.5 w-3.5" aria-hidden /> : <ChevronRight className="h-3.5 w-3.5" aria-hidden />}
         </button>
@@ -231,7 +231,7 @@ function CategoryBody({
         <span className="block truncate font-medium">{category.name}</span>
         <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           {chip && (
-            <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-border bg-muted px-[7px] py-px">
+            <span className="inline-flex items-center gap-1.5 rounded-[0.3125rem] border border-border bg-muted px-[0.4375rem] py-px">
               <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: chip.color }} aria-hidden />
               {chip.label}
             </span>
@@ -239,13 +239,13 @@ function CategoryBody({
           <span>{category.textCount === 1 ? "1 variante" : `${category.textCount} variantes`}</span>
           {category.replyRate !== null && <span className="tabular-nums">{category.replyRate} % obtuvo respuesta</span>}
         </span>
-        <span className="mt-1.5 block h-2 overflow-hidden rounded-[4px] bg-muted">
-          <span className="block h-full rounded-[4px] bg-c-agent" style={{ width: `${(category.messageCount / max) * 100}%` }} />
+        <span className="mt-1.5 block h-2 overflow-hidden rounded-[0.25rem] bg-muted">
+          <span className="block h-full rounded-[0.25rem] bg-c-agent" style={{ width: `${(category.messageCount / max) * 100}%` }} />
         </span>
       </span>
       <span className="shrink-0 text-right font-semibold tabular-nums">
         {formatCount(category.messageCount)}
-        <small className="block text-[11.5px] font-normal text-muted-foreground">envíos</small>
+        <small className="block text-[0.7188rem] font-normal text-muted-foreground">envíos</small>
       </span>
     </>
   );
@@ -264,7 +264,7 @@ function VariantRows({
   isAdmin: boolean;
 }) {
   return (
-    <ul className="mb-2.5 ml-[34px] mr-2 flex flex-col gap-0.5 border-l-2 border-border pl-2.5">
+    <ul className="mb-2.5 ml-[2.125rem] mr-2 flex flex-col gap-0.5 border-l-2 border-border pl-2.5">
       {category.variants.map((v) => (
         <VariantRow key={v.textId} variant={v} direction={direction} categories={categories} currentId={category.categoryId} isAdmin={isAdmin} />
       ))}
@@ -305,20 +305,20 @@ function VariantRow({
   }
 
   return (
-    <li className="grid grid-cols-[1fr_auto_auto] items-center gap-2.5 rounded-md px-1 py-1.5 text-[13px] hover:bg-accent/40">
+    <li className="grid grid-cols-[1fr_auto_auto] items-center gap-2.5 rounded-md px-1 py-1.5 text-[0.8125rem] hover:bg-accent/40">
       <span className="min-w-0">
         <span className="block truncate">{variant.text || <em className="text-muted-foreground">sin texto</em>}</span>
-        {also && <small className="block truncate text-[11.5px] text-muted-foreground">{also}</small>}
-        {error && <small className="block text-[11.5px] text-bad">{error}</small>}
+        {also && <small className="block truncate text-[0.7188rem] text-muted-foreground">{also}</small>}
+        {error && <small className="block text-[0.7188rem] text-bad">{error}</small>}
       </span>
       <span className="font-medium text-muted-foreground tabular-nums">{formatCount(variant.count)}</span>
       <span className="flex items-center gap-2">
-        {variant.isButton && <span className="rounded-[5px] border border-border bg-muted px-1.5 text-[10px] text-muted-foreground">botón</span>}
+        {variant.isButton && <span className="rounded-[0.3125rem] border border-border bg-muted px-1.5 text-[0.625rem] text-muted-foreground">botón</span>}
         {variant.confidence !== null && (
           <Tip asChild content={variant.source === "human" ? "Lo corrigió una persona" : "Confianza del modelo (orientativa)"}>
             <span
               className={cn(
-                "rounded-[5px] bg-muted px-1.5 text-[11.5px] font-semibold tabular-nums text-muted-foreground",
+                "rounded-[0.3125rem] bg-muted px-1.5 text-[0.7188rem] font-semibold tabular-nums text-muted-foreground",
                 variant.lowConfidence && "bg-warn/15 text-warn",
               )}
             >
@@ -333,7 +333,7 @@ function VariantRow({
               value=""
               disabled={pending}
               onChange={(e) => move(e.target.value)}
-              className="max-w-[150px] rounded-[7px] border border-input bg-background px-1.5 py-1 text-xs disabled:opacity-50"
+              className="max-w-[9.375rem] rounded-[0.4375rem] border border-input bg-background px-1.5 py-1 text-xs disabled:opacity-50"
             >
               <option value="">Mover a…</option>
               {categories
@@ -383,13 +383,13 @@ function CategoryMenu({ category, categories }: { category: PatternCategory; cat
       >
         {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <MoreHorizontal className="h-4 w-4" aria-hidden />}
       </button>
-      {error && <span className="absolute right-0 top-8 z-30 w-48 rounded-md bg-bad px-2 py-1 text-[11px] text-white">{error}</span>}
+      {error && <span className="absolute right-0 top-8 z-30 w-48 rounded-md bg-bad px-2 py-1 text-[0.6875rem] text-white">{error}</span>}
       {open && (
-        <div role="menu" className="absolute right-0 top-8 z-30 flex min-w-[210px] flex-col rounded-[10px] border border-border bg-popover p-1.5 shadow-lg">
+        <div role="menu" className="absolute right-0 top-8 z-30 flex min-w-[13.125rem] flex-col rounded-[0.625rem] border border-border bg-popover p-1.5 shadow-lg">
           <button
             type="button"
             role="menuitem"
-            className="rounded-[7px] px-2.5 py-1.5 text-left text-[13px] hover:bg-accent"
+            className="rounded-[0.4375rem] px-2.5 py-1.5 text-left text-[0.8125rem] hover:bg-accent"
             onClick={() => {
               const name = window.prompt("Nombre de la categoría:", category.name)?.trim();
               if (name && name !== category.name) run(() => renameCategoryAction(category.categoryId, { name }));
@@ -401,7 +401,7 @@ function CategoryMenu({ category, categories }: { category: PatternCategory; cat
           <button
             type="button"
             role="menuitem"
-            className="rounded-[7px] px-2.5 py-1.5 text-left text-[13px] hover:bg-accent"
+            className="rounded-[0.4375rem] px-2.5 py-1.5 text-left text-[0.8125rem] hover:bg-accent"
             onClick={() => {
               const description = window.prompt("Qué entra en esta categoría (lo usa el clasificador):", category.description ?? "")?.trim();
               if (description !== undefined) run(() => renameCategoryAction(category.categoryId, { description }));
@@ -413,7 +413,7 @@ function CategoryMenu({ category, categories }: { category: PatternCategory; cat
           <button
             type="button"
             role="menuitem"
-            className="rounded-[7px] px-2.5 py-1.5 text-left text-[13px] hover:bg-accent"
+            className="rounded-[0.4375rem] px-2.5 py-1.5 text-left text-[0.8125rem] hover:bg-accent"
             onClick={() => {
               const options = categories.filter((c) => c.categoryId !== category.categoryId && !c.isFallback);
               const target = window.prompt(
@@ -485,5 +485,5 @@ export function QualityLineRow({
 }
 
 function Dot() {
-  return <span className="h-[3px] w-[3px] rounded-full bg-disabled-foreground/60" aria-hidden />;
+  return <span className="h-[0.1875rem] w-[0.1875rem] rounded-full bg-disabled-foreground/60" aria-hidden />;
 }

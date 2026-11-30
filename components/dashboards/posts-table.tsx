@@ -187,7 +187,7 @@ export function PostsTable({
                       <span className="block truncate text-xs">
                         {row.caption?.slice(0, 48) || "Sin caption"}
                       </span>
-                      <span className="block text-[11px] text-muted-foreground">
+                      <span className="block text-[0.6875rem] text-muted-foreground">
                         {platformLabel(row.platform)} · {row.mediaType ?? "—"}
                         {row.origin === "external" ? " · A mano" : ""}
                       </span>

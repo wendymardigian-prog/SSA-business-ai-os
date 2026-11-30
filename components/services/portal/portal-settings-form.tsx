@@ -164,7 +164,7 @@ export function PortalSettingsForm({
     : null;
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6 3xl:max-w-4xl">
       <Section title="Dirección del portal" description="Dónde entran tus clientes. Los links de invitación y de «Ver como estudiante» salen de esta dirección.">
         <label className="block text-xs text-muted-foreground">
           Dirección (sin https://)

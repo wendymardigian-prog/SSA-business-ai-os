@@ -108,7 +108,7 @@ export default async function KnowledgeDocumentPage({
         </div>
       </div>
 
-      <div className="flex-1 overflow-auto px-8 py-6">
+      <div className="flex-1 overflow-auto px-4 py-6 md:px-8">
         {document.status === "error" && (
           <div
             role="alert"

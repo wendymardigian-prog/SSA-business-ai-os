@@ -444,8 +444,8 @@ export function SocialView({
                 className={cn(
                   "grid gap-2",
                   isVertical
-                    ? "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6"
-                    : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4",
+                    ? "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-8 3xl:grid-cols-10"
+                    : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 3xl:grid-cols-6",
                 )}
               >
                 {visible.map((tile) => (
@@ -570,7 +570,7 @@ function UpcomingGrid({ items, platform, timeZone }: { items: UpcomingItem[]; pl
       <h2 id="proximas" className="mb-2 text-sm font-semibold">
         Próximas <span className="font-normal text-muted-foreground">· {items.length}</span>
       </h2>
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 3xl:grid-cols-6">
         {items.map((item) => (
           <li key={`${item.contentPostId}-${platform}`}>
             <Link

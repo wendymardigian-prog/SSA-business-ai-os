@@ -26,14 +26,14 @@ export function AgentRates({ data }: { data: AgentData }) {
         const previous = data.previousPercent[rate.key] ?? null;
         const cmp = comparePoints(rate.percent, previous, rate.lessIsBetter ? "less-is-better" : "more-is-better");
         return (
-          <div key={rate.key} className="flex min-w-0 flex-col gap-1.5 rounded-[14px] border border-border bg-card p-[18px]">
-            <p className="flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
+          <div key={rate.key} className="flex min-w-0 flex-col gap-1.5 rounded-[0.875rem] border border-border bg-card p-[1.125rem]">
+            <p className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-muted-foreground">
               <span className="truncate">{rate.title}</span>
               <InfoTooltip text={rate.tooltip} label={`Qué significa ${rate.title}`} />
             </p>
             <div className="flex items-end justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[32px] font-semibold leading-tight tracking-tight tabular-nums">
+                <p className="text-[2rem] font-semibold leading-tight tracking-tight tabular-nums">
                   {rate.percent === null ? "—" : `${rate.percent} %`}
                 </p>
                 <p className="text-xs text-muted-foreground tabular-nums">
@@ -68,9 +68,9 @@ export function AgentRates({ data }: { data: AgentData }) {
 /** El aviso que reemplaza la seccion cuando el filtro no es el agente. */
 export function AgentHidden({ notice, onClear }: { notice: string; onClear: () => void }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-[14px] border border-border bg-card p-[18px] text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-3 rounded-[0.875rem] border border-border bg-card p-[1.125rem] text-sm text-muted-foreground">
       <Bot className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-      <span className="min-w-[220px] flex-1">{notice}</span>
+      <span className="min-w-[13.75rem] flex-1">{notice}</span>
       <button
         type="button"
         onClick={onClear}
@@ -125,23 +125,23 @@ export function FirstResponderCard({ data }: { data: FirstResponderBlock }) {
         </span>
       }
     >
-      <div className="px-[18px] pb-[18px] pt-1">
-        <div className="flex h-3.5 gap-0.5 overflow-hidden rounded-[5px]" role="img" aria-label="Quién respondió primero">
+      <div className="px-[1.125rem] pb-[1.125rem] pt-1">
+        <div className="flex h-3.5 gap-0.5 overflow-hidden rounded-[0.3125rem]" role="img" aria-label="Quién respondió primero">
           {data.slices.map((s) =>
             s.episodes > 0 ? (
               <Tip key={s.key} asChild content={`${s.label}: ${s.percent ?? 0} %`}>
                 <span
                   style={{ width: `${s.percent ?? 0}%`, backgroundColor: s.color }}
-                  className="h-full first:rounded-l-[5px] last:rounded-r-[5px]"
+                  className="h-full first:rounded-l-[0.3125rem] last:rounded-r-[0.3125rem]"
                 />
               </Tip>
             ) : null,
           )}
         </div>
-        <ul className="mt-3.5 grid gap-x-[18px] gap-y-2 sm:grid-cols-2">
+        <ul className="mt-3.5 grid gap-x-[1.125rem] gap-y-2 sm:grid-cols-2">
           {data.slices.map((s) => (
-            <li key={s.key} className="flex items-center gap-2 text-[13px]">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: s.color }} aria-hidden />
+            <li key={s.key} className="flex items-center gap-2 text-[0.8125rem]">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-[0.1875rem]" style={{ backgroundColor: s.color }} aria-hidden />
               <span className="min-w-0 truncate">{s.label}</span>
               <b className="ml-auto font-semibold tabular-nums">{formatCount(s.episodes)}</b>
               <span className="w-10 text-right text-muted-foreground tabular-nums">{s.percent === null ? "—" : `${s.percent} %`}</span>
@@ -161,18 +161,18 @@ function BarRows({
 }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
-    <ul className="flex flex-col gap-3 px-[18px] pb-[18px] pt-1.5">
+    <ul className="flex flex-col gap-3 px-[1.125rem] pb-[1.125rem] pt-1.5">
       {rows.map((r) => (
         <li key={r.key}>
-          <div className="mb-1 flex justify-between gap-3 text-[13px]">
+          <div className="mb-1 flex justify-between gap-3 text-[0.8125rem]">
             <span className="min-w-0 truncate">{r.label}</span>
             <b className="shrink-0 font-semibold tabular-nums">
               {formatCount(r.value)}
               {r.hint ? <span className="ml-1.5 font-normal text-muted-foreground">{r.hint}</span> : null}
             </b>
           </div>
-          <div className="h-2 overflow-hidden rounded-[4px] bg-muted">
-            <div className="h-full rounded-[4px]" style={{ width: `${(r.value / max) * 100}%`, backgroundColor: r.color ?? "var(--c-agent)" }} />
+          <div className="h-2 overflow-hidden rounded-[0.25rem] bg-muted">
+            <div className="h-full rounded-[0.25rem]" style={{ width: `${(r.value / max) * 100}%`, backgroundColor: r.color ?? "var(--c-agent)" }} />
           </div>
         </li>
       ))}
@@ -185,7 +185,7 @@ export function EscalationReasonsCard({ reasons }: { reasons: EscalationReason[]
   if (reasons.length === 0) {
     return (
       <Panel title="Por qué derivó">
-        <p className="px-[18px] pb-[18px] pt-1 text-sm text-muted-foreground">
+        <p className="px-[1.125rem] pb-[1.125rem] pt-1 text-sm text-muted-foreground">
           El agente no derivó ninguna conversación en este período.
         </p>
       </Panel>
@@ -214,7 +214,7 @@ export function AgentActionsCard({ actions, actionsHref }: { actions: AgentActio
   if (actions.length === 0) {
     return (
       <Panel title="Acciones del agente">
-        <p className="px-[18px] pb-[18px] pt-1 text-sm text-muted-foreground">
+        <p className="px-[1.125rem] pb-[1.125rem] pt-1 text-sm text-muted-foreground">
           El agente todavía no tocó el CRM en este período.
         </p>
       </Panel>
@@ -249,7 +249,7 @@ export function RuleResultsCard({ rows }: { rows: RuleResultRow[] }) {
   if (rows.length === 0) {
     return (
       <Panel title="Resultados de las reglas" subtitle="Todavía no corrió ningún turno con reglas">
-        <p className="px-[18px] pb-[18px] pt-1 text-sm text-muted-foreground">
+        <p className="px-[1.125rem] pb-[1.125rem] pt-1 text-sm text-muted-foreground">
           Cuando un canal esté en “Según reglas”, acá vas a ver qué decidió cada regla.
         </p>
       </Panel>
@@ -257,7 +257,7 @@ export function RuleResultsCard({ rows }: { rows: RuleResultRow[] }) {
   }
   return (
     <Panel title="Resultados de las reglas" subtitle="Qué decidió cada regla en el período">
-      <ul className="flex flex-col gap-2 px-[18px] pb-[18px] pt-1.5 text-[13px]">
+      <ul className="flex flex-col gap-2 px-[1.125rem] pb-[1.125rem] pt-1.5 text-[0.8125rem]">
         {rows.map((r) => (
           <li key={r.key} className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-2 last:border-b-0 last:pb-0">
             <span className="min-w-0">
@@ -299,8 +299,8 @@ export function ApprovalCard({
   if (!hasDraftChannels) {
     return (
       <Panel title="Aprobación de respuestas">
-        <div className="flex flex-wrap items-center gap-3 px-[18px] pb-[18px] pt-1 text-sm text-muted-foreground">
-          <span className="min-w-[220px] flex-1">
+        <div className="flex flex-wrap items-center gap-3 px-[1.125rem] pb-[1.125rem] pt-1 text-sm text-muted-foreground">
+          <span className="min-w-[13.75rem] flex-1">
             Ningún canal está en modo borrador: el agente envía directo. Cuando actives el modo borrador en un canal, acá
             vas a ver cuántas respuestas se aprueban sin cambios.
           </span>
@@ -327,23 +327,23 @@ export function ApprovalCard({
         </>
       }
     >
-      <div className="px-[18px] pt-1">
-        <div className="flex h-3.5 gap-0.5 overflow-hidden rounded-[5px]" role="img" aria-label="Qué pasó con los borradores">
+      <div className="px-[1.125rem] pt-1">
+        <div className="flex h-3.5 gap-0.5 overflow-hidden rounded-[0.3125rem]" role="img" aria-label="Qué pasó con los borradores">
           {card.outcomes.map((o) =>
             o.count > 0 ? (
               <Tip key={o.key} asChild content={`${o.label}: ${o.percent ?? 0} %`}>
                 <span
                   style={{ width: `${o.percent ?? 0}%`, backgroundColor: o.color }}
-                  className="h-full first:rounded-l-[5px] last:rounded-r-[5px]"
+                  className="h-full first:rounded-l-[0.3125rem] last:rounded-r-[0.3125rem]"
                 />
               </Tip>
             ) : null,
           )}
         </div>
-        <ul className="mt-3.5 grid gap-x-[18px] gap-y-2 sm:grid-cols-2">
+        <ul className="mt-3.5 grid gap-x-[1.125rem] gap-y-2 sm:grid-cols-2">
           {card.outcomes.map((o) => (
-            <li key={o.key} className="flex items-center gap-2 text-[13px]">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: o.color }} aria-hidden />
+            <li key={o.key} className="flex items-center gap-2 text-[0.8125rem]">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-[0.1875rem]" style={{ backgroundColor: o.color }} aria-hidden />
               <span className="min-w-0 truncate">{o.label}</span>
               <b className="ml-auto font-semibold tabular-nums">{formatCount(o.count)}</b>
               <span className="w-10 text-right text-muted-foreground tabular-nums">{o.percent === null ? "—" : `${o.percent} %`}</span>
@@ -353,7 +353,7 @@ export function ApprovalCard({
 
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <Sparkline values={card.uneditedWeekly} goal={DIRECT_SEND_REFERENCE_PCT} label="Aprobadas sin cambios, últimas 8 semanas" />
-          <span className="min-w-[220px] flex-1">
+          <span className="min-w-[13.75rem] flex-1">
             Aprobadas sin cambios, últimas 8 semanas. <b className="text-foreground">Referencia: {DIRECT_SEND_REFERENCE_PCT} %.</b>{" "}
             {card.aboveReference
               ? "Se sostiene por encima: conviene evaluar pasar el canal a envío directo."
@@ -374,10 +374,10 @@ export function ApprovalCard({
 
 function Stat({ label, value, hint, tone }: { label: string; value: string; hint: string; tone?: "warn" | "bad" }) {
   return (
-    <div className="bg-card px-[18px] py-3">
+    <div className="bg-card px-[1.125rem] py-3">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className={cn("mt-0.5 text-xl font-semibold tabular-nums", tone === "warn" && "text-warn", tone === "bad" && "text-bad")}>{value}</p>
-      <p className="text-[11.5px] text-muted-foreground">{hint}</p>
+      <p className="text-[0.7188rem] text-muted-foreground">{hint}</p>
     </div>
   );
 }

@@ -441,7 +441,7 @@ export default async function PortalProgramPage({ params, searchParams }: { para
         primary={primary}
       />
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto w-full max-w-5xl space-y-4 px-4 py-6 md:px-8">
+        <div className="w-full space-y-4 px-4 py-6 md:px-8">
           {tab === "contenido" ? (
             await contentTab()
           ) : tab === "calendario" ? (

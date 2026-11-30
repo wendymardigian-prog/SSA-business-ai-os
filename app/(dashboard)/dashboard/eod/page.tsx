@@ -31,7 +31,7 @@ export default async function MiReporteDelDiaPage() {
             <p className="max-w-sm text-sm text-muted-foreground">Cuando se publique un reporte para tu rol o para vos, lo vas a ver acá.</p>
           </div>
         ) : (
-          <ul className="mx-auto flex max-w-2xl flex-col gap-2">
+          <ul className="mx-auto flex max-w-2xl flex-col gap-2 3xl:max-w-3xl">
             {items.map((item) => (
               <li key={item.formId}>
                 <Link href={`/dashboard/eod/${item.formId}`} className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-4 hover:shadow-md">

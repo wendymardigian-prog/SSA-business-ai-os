@@ -105,7 +105,7 @@ export function CallsDashboard({
                 <div key={c.label} className="rounded-xl border border-border p-3">
                   <p className="text-xs text-muted-foreground">{c.label}</p>
                   <p className={`mt-1 inline-flex text-2xl font-semibold tabular-nums ${c.tone === undefined ? "" : callBadgeClass(scoreBadgeTone(c.tone))}`}>{c.value}</p>
-                  {c.hint && <p className="mt-0.5 text-[11px] text-muted-foreground">{c.hint}</p>}
+                  {c.hint && <p className="mt-0.5 text-[0.6875rem] text-muted-foreground">{c.hint}</p>}
                 </div>
               ))}
             </section>

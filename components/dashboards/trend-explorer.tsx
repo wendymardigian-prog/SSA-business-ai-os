@@ -296,7 +296,7 @@ export function TrendExplorer({
       />
 
       {(!stackDecision.allowed || unavailable.length > 0) && (
-        <ul className="mt-1 space-y-0.5 text-[11px] text-muted-foreground">
+        <ul className="mt-1 space-y-0.5 text-[0.6875rem] text-muted-foreground">
           {!stackDecision.allowed && <li>{stackDecision.reason}</li>}
           {unavailable.map((s) => (
             <li key={`${s.platform}-${s.metric}`}>{s.unavailableReason}</li>

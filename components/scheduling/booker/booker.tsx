@@ -331,7 +331,7 @@ export function Booker({
       className={`min-h-dvh bg-background text-foreground ${shell}`}
       style={brandColor ? ({ "--primary": brandColor, "--color-primary": brandColor } as React.CSSProperties) : undefined}
     >
-      <div className="overflow-hidden rounded-2xl border border-border bg-card md:grid md:grid-cols-[280px_minmax(0,1fr)_240px]">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card lg:grid lg:grid-cols-[280px_minmax(0,1fr)_240px]">
         <EventMeta
           event={event}
           timezone={state.timezone}
@@ -340,7 +340,7 @@ export function Booker({
         />
 
         {state.unavailable ? (
-          <div className="md:col-span-2">
+          <div className="lg:col-span-2">
             <UnavailableState
               messages={event.unavailableMessages}
               which={state.unavailable}
@@ -350,7 +350,7 @@ export function Booker({
             />
           </div>
         ) : state.step === "form" && state.selectedSlot && rescheduleUid ? (
-          <div className="md:col-span-2">
+          <div className="lg:col-span-2">
             <RescheduleConfirm
               slot={state.selectedSlot}
               timezone={state.timezone}
@@ -370,7 +370,7 @@ export function Booker({
             />
           </div>
         ) : state.step === "form" && state.selectedSlot ? (
-          <div className="md:col-span-2">
+          <div className="lg:col-span-2">
             <BookForm
               fields={event.fields}
               slot={state.selectedSlot}
@@ -394,7 +394,7 @@ export function Booker({
             />
           </div>
         ) : !state.loading && decision.kind === "no_slots" ? (
-          <div className="md:col-span-2">
+          <div className="lg:col-span-2">
             <UnavailableState messages={event.unavailableMessages} which="no_slots" eventTitle={event.title} hostName={event.hostName} />
           </div>
         ) : (

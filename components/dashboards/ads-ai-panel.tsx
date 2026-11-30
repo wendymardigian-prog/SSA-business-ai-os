@@ -97,7 +97,7 @@ export function AdsAiPanel({
             <p className="whitespace-pre-wrap rounded-lg border border-border p-3 text-sm">
               {result.text}
             </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
+            <p className="mt-1 text-[0.6875rem] text-muted-foreground">
               Analizado con {result.model}
               {result.costUsd !== null && <> · costó USD {result.costUsd.toFixed(4)}</>}.
             </p>

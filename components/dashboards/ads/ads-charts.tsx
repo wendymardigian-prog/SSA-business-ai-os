@@ -36,6 +36,7 @@ import {
   YAxis,
 } from "recharts";
 import { GENDER_COLOR, GENDER_LABEL, type Gender, type HourPoint, type Series } from "@/lib/dashboards/ads-view";
+import { rem } from "@/lib/ui/rem";
 import { axisValue, compact, tooltipValue, METRIC_LABELS, type ChartMetric } from "./formatters";
 
 export const TICK = { fontSize: 11, fill: "var(--disabled-foreground)" } as const;
@@ -158,7 +159,7 @@ export function StackedCampaignChart({
   currency: string | null;
 }) {
   return (
-    <ResponsiveContainer width="100%" height={Math.max(200, data.length * 44 + 60)}>
+    <div style={{ height: rem(Math.max(200, data.length * 44 + 60)) }}><ResponsiveContainer width="100%" height="100%">
       <BarChart data={data} layout="vertical" margin={{ top: 4, right: 60, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
         <XAxis
@@ -188,7 +189,7 @@ export function StackedCampaignChart({
           />
         ))}
       </BarChart>
-    </ResponsiveContainer>
+    </ResponsiveContainer></div>
   );
 }
 
@@ -206,7 +207,7 @@ export function AdComparisonChart({
   currency: string | null;
 }) {
   return (
-    <ResponsiveContainer width="100%" height={Math.max(200, data.length * 36 + 40)}>
+    <div style={{ height: rem(Math.max(200, data.length * 36 + 40)) }}><ResponsiveContainer width="100%" height="100%">
       <BarChart data={data} layout="vertical" margin={{ top: 4, right: 60, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
         <XAxis
@@ -229,7 +230,7 @@ export function AdComparisonChart({
           ))}
         </Bar>
       </BarChart>
-    </ResponsiveContainer>
+    </ResponsiveContainer></div>
   );
 }
 
@@ -250,7 +251,7 @@ export function CostLinesChart({
   currency: string | null;
 }) {
   return (
-    <ResponsiveContainer width="100%" height={220}>
+    <div style={{ height: rem(220) }}><ResponsiveContainer width="100%" height="100%">
       <LineChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
         <XAxis dataKey="date" tick={{ ...TICK, fontSize: 10 }} axisLine={false} tickLine={false} />
@@ -281,7 +282,7 @@ export function CostLinesChart({
           />
         ))}
       </LineChart>
-    </ResponsiveContainer>
+    </ResponsiveContainer></div>
   );
 }
 
@@ -289,7 +290,7 @@ export function CostLinesChart({
 export function AudienceStackChart({ rows, genders, metric }: { rows: Row[]; genders: Gender[]; metric: "reach" | "leads" }) {
   const label = metric === "reach" ? "Alcance" : "Leads";
   return (
-    <ResponsiveContainer width="100%" height={200}>
+    <div style={{ height: rem(200) }}><ResponsiveContainer width="100%" height="100%">
       <BarChart data={rows} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
         <XAxis dataKey="age" tick={TICK} axisLine={false} tickLine={false} />
@@ -313,14 +314,14 @@ export function AudienceStackChart({ rows, genders, metric }: { rows: Row[]; gen
           />
         ))}
       </BarChart>
-    </ResponsiveContainer>
+    </ResponsiveContainer></div>
   );
 }
 
 /** El CTR de cada franja de edad, una linea por genero. */
 export function CtrByAgeChart({ rows, genders }: { rows: Row[]; genders: Gender[] }) {
   return (
-    <ResponsiveContainer width="100%" height={160}>
+    <div style={{ height: rem(160) }}><ResponsiveContainer width="100%" height="100%">
       <LineChart data={rows} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
         <XAxis dataKey="age" tick={{ ...TICK, fontSize: 10 }} axisLine={false} tickLine={false} />
@@ -343,14 +344,14 @@ export function CtrByAgeChart({ rows, genders }: { rows: Row[]; genders: Gender[
           />
         ))}
       </LineChart>
-    </ResponsiveContainer>
+    </ResponsiveContainer></div>
   );
 }
 
 /** La dona del alcance por genero. */
 export function GenderDonut({ totals }: { totals: Array<{ gender: Gender; name: string; value: number; color: string }> }) {
   return (
-    <ResponsiveContainer width="100%" height={180}>
+    <div style={{ height: rem(180) }}><ResponsiveContainer width="100%" height="100%">
       <PieChart>
         <Pie data={totals} cx="50%" cy="50%" innerRadius={50} outerRadius={80} dataKey="value" nameKey="name" strokeWidth={2} stroke="var(--background)">
           {totals.map((entry) => (
@@ -363,7 +364,7 @@ export function GenderDonut({ totals }: { totals: Array<{ gender: Gender; name: 
           formatter={(value, name) => [typeof value === "number" ? compact(Math.round(value)) : "—", String(name)]}
         />
       </PieChart>
-    </ResponsiveContainer>
+    </ResponsiveContainer></div>
   );
 }
 
@@ -374,7 +375,7 @@ export function GenderDonut({ totals }: { totals: Array<{ gender: Gender; name: 
 export function HourlyChart({ data, metric, currency }: { data: HourPoint[]; metric: "spend" | "ctr" | "clicks"; currency: string | null }) {
   const max = Math.max(...data.map((d) => d[metric] ?? 0), 0);
   return (
-    <ResponsiveContainer width="100%" height={180}>
+    <div style={{ height: rem(180) }}><ResponsiveContainer width="100%" height="100%">
       <BarChart data={data} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
         <XAxis dataKey="label" tick={{ ...TICK, fontSize: 10 }} interval={2} axisLine={false} tickLine={false} />
@@ -398,6 +399,6 @@ export function HourlyChart({ data, metric, currency }: { data: HourPoint[]; met
           ))}
         </Bar>
       </BarChart>
-    </ResponsiveContainer>
+    </ResponsiveContainer></div>
   );
 }
