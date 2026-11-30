@@ -4,6 +4,9 @@ import Link from "next/link";
 import { AlertTriangle, ChevronDown, ChevronRight, Trash2 } from "lucide-react";
 import { NetworkBadge } from "../network-badge";
 import { FormatFiles } from "./format-files";
+import { CoverPicker } from "./cover-picker";
+import { hasVideoCover } from "@/lib/content/reel-cover";
+import { liveMedia } from "@/lib/content/media";
 import {
   TIKTOK_MODES,
   TIKTOK_MODE_LABELS,
@@ -604,6 +607,22 @@ export function NetworkRow(props: NetworkRowProps) {
                   disabled={!editable}
                   onChange={setOption}
                 />
+                {hasVideoCover(network.platform, network.format) && (
+                  <div className="mt-3">
+                    <CoverPicker
+                      postId={props.postId}
+                      platform={network.platform}
+                      format={network.format ?? null}
+                      options={options}
+                      // Sin `files` (modelo anterior) la red publica toda la biblioteca: el video sale de ahi.
+                      networkMedia={Array.isArray(network.files) ? selectedEntries : liveMedia(props.library)}
+                      networkFileIds={network.files ?? []}
+                      library={props.library}
+                      disabled={!editable}
+                      onPatch={(patch) => props.onChange({ options: { ...options, ...patch } })}
+                    />
+                  </div>
+                )}
               </div>
             </details>
           )}

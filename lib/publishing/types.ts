@@ -40,6 +40,12 @@ export interface PublishInput {
    * saltear lo hecho y lo devuelve actualizado.
    */
   progress?: Record<string, unknown>;
+  /**
+   * La imagen de portada del Reel de Instagram (`options.coverImageId`, ver `lib/content/reel-cover.ts`), con su link
+   * firmado. No es parte de `media`: no se publica como archivo del Reel. Al programar en Zernio el link se reemplaza
+   * por el de Zernio (`provider-dispatch.ts`), porque el firmado vence en 24 horas.
+   */
+  coverImage?: { entry: MediaEntry; url: string } | null;
 }
 
 export interface PublishCredentials {

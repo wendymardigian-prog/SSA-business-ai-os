@@ -316,3 +316,69 @@ describe("C9 · publicar ahora manda el mismo cuerpo, con publishNow", () => {
     });
   }
 });
+
+// ── La portada del Reel con una imagen (29/11/2026) ────────────────────────
+// Casos NUEVOS: los de arriba no cambian. Sin imagen elegida, el cuerpo es exactamente el de siempre.
+
+describe("portada del Reel con una imagen de la biblioteca", () => {
+  const video = file("v1", "video");
+  const portada = file("p1", "image");
+  const webp = { ...file("w1", "image"), storage_path: `${WS}/${POST}/w1.webp`, mime_type: "image/webp" };
+
+  it("va como instagramThumbnail, sin thumbOffset, y la imagen no se publica como parte del Reel", async () => {
+    const { body } = await bodyFor("instagram", [video, portada], {
+      format: "reel",
+      files: ["v1"],
+      options: { coverImageId: "p1", coverOffsetMs: 1500, shareToFeed: true },
+    });
+    expect(body).toEqual({
+      content: "Caption base",
+      mediaItems: [{ type: "video", url: url("v1", "video") }],
+      platforms: [
+        {
+          platform: "instagram",
+          accountId: "instagram-acc",
+          platformSpecificData: { shareToFeed: true, instagramThumbnail: url("p1", "image") },
+        },
+      ],
+      ...scheduled,
+    });
+  });
+
+  it("publicar ahora manda la misma portada", async () => {
+    const { body } = await bodyFor(
+      "instagram",
+      [video, portada],
+      { format: "reel", files: ["v1"], options: { coverImageId: "p1" } },
+      "now",
+    );
+    expect((body.platforms as Array<{ platformSpecificData: unknown }>)[0].platformSpecificData).toEqual({
+      instagramThumbnail: url("p1", "image"),
+    });
+    expect(body.publishNow).toBe(true);
+  });
+
+  it("una imagen que ya no esta, o que no es JPG/PNG, deja el momento del video", async () => {
+    for (const coverImageId of ["no-existe", "w1"]) {
+      const { body } = await bodyFor("instagram", [video, webp], {
+        format: "reel",
+        files: ["v1"],
+        options: { coverImageId, coverOffsetMs: 1500 },
+      });
+      expect((body.platforms as Array<{ platformSpecificData: unknown }>)[0].platformSpecificData).toEqual({
+        thumbOffset: 1500,
+      });
+    }
+  });
+
+  it("fuera de un Reel la imagen no se manda", async () => {
+    const { body } = await bodyFor("instagram", [video, portada], {
+      format: "story",
+      files: ["v1"],
+      options: { coverImageId: "p1" },
+    });
+    expect((body.platforms as Array<{ platformSpecificData: unknown }>)[0].platformSpecificData).toEqual({
+      contentType: "story",
+    });
+  });
+});

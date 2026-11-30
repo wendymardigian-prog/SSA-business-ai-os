@@ -27,6 +27,7 @@ import { notifyPublishFailure } from "@/lib/notifications/content";
 import { liveMedia, type MediaEntry } from "@/lib/content/media";
 import { resolveNetworkContent, type NetworkEntry } from "@/lib/content/redistribution";
 import { resolveNetworkOptions } from "@/lib/content/network-format";
+import { allowsCoverImage, resolveCoverImage } from "@/lib/content/reel-cover";
 import { onPublicationSettled, refreshPostStatus } from "./settled";
 import { scheduleJob } from "@/lib/scheduler";
 import { getPublisher, UnknownPublisherError } from "./registry";
@@ -362,6 +363,13 @@ export async function buildInput(
   const live = liveMedia(resolved.media);
   const urls = live.length > 0 ? await deps.signMedia(live.map((m) => m.storage_path)) : [];
 
+  // La imagen de portada del Reel sale de la biblioteca, no de los archivos de la red: no se publica como parte del
+  // Reel. Una que ya no esta (o no es JPG/PNG) no frena nada: sale el momento del video.
+  const coverEntry = allowsCoverImage(row.platform, network.format)
+    ? resolveCoverImage(network.options as Record<string, unknown> | undefined, baseMedia)
+    : null;
+  const coverUrl = coverEntry ? (await deps.signMedia([coverEntry.storage_path]))[0] : undefined;
+
   return {
     platform: row.platform,
     text: resolved.caption,
@@ -384,6 +392,7 @@ export async function buildInput(
       ...(network.cta ? { cta: network.cta } : {}),
     },
     accountRef: row.accountRef,
+    ...(coverEntry && coverUrl ? { coverImage: { entry: coverEntry, url: coverUrl } } : {}),
   };
 }
 

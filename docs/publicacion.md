@@ -306,6 +306,25 @@ referencia (`lib/publishing/reschedule.ts`).
   Instagram fuera de 4:5 a 1.91:1. El aviso «no es vertical» del Short de
   YouTube salió de acá y ahora lo da la misma regla.
 
+### La portada del Reel y del video de TikTok (29/11/2026)
+
+- `coverOffsetMs` sale como `thumbOffset` (Instagram) y `videoCoverTimestampMs`
+  (TikTok), igual que antes; lo nuevo es que el editor lo deja elegir.
+- `coverImageId` (solo Instagram con formato Reel): `buildInput` busca la imagen
+  en la biblioteca (`resolveCoverImage`, JPG o PNG vivas), la firma y la pasa en
+  `PublishInput.coverImage`, **fuera de `media`**: no es un archivo del Reel.
+  `runProviderSchedule` la sube a Zernio con `ensureMediaInZernio` (misma copia
+  en `provider_media`, una imagen ya subida no se sube de nuevo) y reemplaza el
+  link firmado, que vencería antes de la fecha del post.
+- `instagramData(options, format, coverUrl)` con imagen manda
+  `instagramThumbnail` y **no** `thumbOffset` (Zernio lo ignoraría igual). Sin
+  imagen, el cuerpo es byte a byte el de antes: `zernio.test.ts` lo fija con
+  casos nuevos, y los viejos no se tocaron.
+- Una imagen que ya no está o no es JPG/PNG no frena nada: sale el momento del
+  video. No está comprobado contra Instagram real si, al **quitar** la imagen
+  de un post ya agendado, Zernio borra su `instagramThumbnail` al actualizar
+  (`updatePost` deja de mandarla): conviene mirarlo la primera vez.
+
 ## Varias cuentas de la misma red (16/10/2026, migración 00236)
 
 `social_accounts` pasó de una cuenta por red a **una fila por cuenta** (índices únicos parciales `(workspace, platform, external_id)` y `(workspace, platform)` sin id). Aplica a Instagram y TikTok por Zernio; YouTube, LinkedIn y Threads siguen con la conexión OAuth única del negocio.
