@@ -99,3 +99,39 @@ export function firstMonthWithSlots(slotsByDate: SlotsByDate): MonthString | nul
     .sort()[0];
   return first ? monthOf(first) : null;
 }
+
+/**
+ * Cuántos meses después del actual el booker sigue buscando solo antes de
+ * decir «no hay horarios». Cada mes es un pedido: con 3, a lo sumo 4.
+ */
+export const AUTO_LOOKAHEAD_MONTHS = 3;
+
+export type EmptyMonthDecision = { kind: "show" } | { kind: "jump"; month: MonthString } | { kind: "no_slots" };
+
+/**
+ * Qué hacer con el mes visible. Sin esto, el último día de un mes (o con
+ * mucha anticipación mínima) el booker abría en un mes ya sin horarios y
+ * mostraba «no hay horarios» aunque el siguiente estuviera lleno.
+ *
+ * - `auto`: el mes lo eligió el booker (al cargar, al cambiar de zona, al
+ *   reintentar). Si la persona navegó a mano, se le muestra el mes que eligió,
+ *   aunque esté vacío, con las flechas para moverse.
+ * - El cartel `no_slots` solo sale cuando la búsqueda automática terminó y no
+ *   hay horarios en ningún mes consultado.
+ */
+export function decideEmptyMonth(input: {
+  view: MonthView;
+  fetched: MonthString[];
+  thisMonth: MonthString;
+  auto: boolean;
+}): EmptyMonthDecision {
+  const { view, fetched, thisMonth, auto } = input;
+  if (view.hasAnySlots) return { kind: "show" };
+  // Todavía se está pidiendo: no hay nada que decidir.
+  if (!fetched.includes(view.month)) return { kind: "show" };
+  if (!auto) return { kind: "show" };
+  if (view.nextMonthWithSlots) return { kind: "jump", month: view.nextMonthWithSlots };
+  if (view.month < addMonths(thisMonth, AUTO_LOOKAHEAD_MONTHS)) return { kind: "jump", month: addMonths(view.month, 1) };
+  if (view.prevMonthWithSlots) return { kind: "jump", month: view.prevMonthWithSlots };
+  return { kind: "no_slots" };
+}

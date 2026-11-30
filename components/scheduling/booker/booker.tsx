@@ -20,7 +20,7 @@ import { cookieEnv } from "@/lib/attribution/browser";
 import { useRouter } from "next/navigation";
 import type { Slot, SlotsByDate, UnavailableKey } from "@/lib/scheduling/types";
 import type { EmbedParams } from "@/lib/scheduling/booker/embed-params";
-import { addMonths, buildMonthView, daysInMonth, monthOf } from "@/lib/scheduling/booker/month-view";
+import { addMonths, buildMonthView, daysInMonth, decideEmptyMonth, firstMonthWithSlots, monthOf } from "@/lib/scheduling/booker/month-view";
 import { dateInTz } from "@/lib/scheduling/time/tz";
 import { getViewerTimezone } from "@/lib/scheduling/viewer-timezone";
 import { capitalize, formatSlotSummary } from "@/lib/scheduling/booker/format";
@@ -43,6 +43,11 @@ interface State {
   slots: SlotsByDate;
   /** Los meses ya consultados: no se vuelven a pedir. */
   fetched: string[];
+  /**
+   * El mes lo eligió el booker (al cargar, al cambiar de zona o al reintentar),
+   * no la persona: si está vacío, sigue buscando (`decideEmptyMonth`).
+   */
+  auto: boolean;
   selectedDate: string | null;
   selectedSlot: Slot | null;
   step: Step;
@@ -57,7 +62,7 @@ interface State {
 
 type Action =
   | { type: "timezone"; timezone: string }
-  | { type: "month"; month: string }
+  | { type: "month"; month: string; auto?: boolean }
   | { type: "loading" }
   | { type: "slots"; month: string; slots: SlotsByDate }
   | { type: "unavailable"; which: UnavailableKey }
@@ -72,9 +77,9 @@ function reducer(state: State, action: Action): State {
   switch (action.type) {
     case "timezone":
       // Cambiar de zona no cambia los momentos, pero sí en qué día caen.
-      return { ...state, timezone: action.timezone, slots: {}, fetched: [], selectedDate: null, selectedSlot: null, step: "pick", loading: true };
+      return { ...state, timezone: action.timezone, slots: {}, fetched: [], auto: true, selectedDate: null, selectedSlot: null, step: "pick", loading: true };
     case "month":
-      return { ...state, month: action.month, selectedDate: null, selectedSlot: null, loading: !state.fetched.includes(action.month) };
+      return { ...state, month: action.month, auto: action.auto ?? false, selectedDate: null, selectedSlot: null, loading: !state.fetched.includes(action.month) };
     case "loading":
       return { ...state, loading: true, unavailable: null };
     case "slots":
@@ -98,7 +103,7 @@ function reducer(state: State, action: Action): State {
     case "failed":
       return { ...state, submitting: false, error: action.message, fieldErrors: action.fields ?? {}, alternatives: action.alternatives ?? [] };
     case "retry":
-      return { ...state, slots: {}, fetched: [], unavailable: null, loading: true };
+      return { ...state, slots: {}, fetched: [], auto: true, unavailable: null, loading: true };
     default:
       return state;
   }
@@ -140,16 +145,21 @@ export function Booker({
   // Solo hace algo dentro de un iframe: avisa que cargó, manda la altura y
   // emite los eventos que la página del cliente puede escuchar.
   const bridge = useEmbedBridge(embed.embed, setForcedUi);
+  // Arranca en el primer mes con horarios de lo que trajo el servidor: el
+  // último día de un mes, el actual puede no tener ninguno.
+  const startMonth = embed.month ?? (embed.date ? monthOf(embed.date) : (firstMonthWithSlots(initialSlots) ?? initialMonth));
+  const initialFetched = initialUnavailable ? [] : [initialMonth];
   const [state, dispatch] = useReducer(reducer, {
     timezone: initialTimezone,
-    month: embed.month ?? (embed.date ? monthOf(embed.date) : initialMonth),
+    month: startMonth,
     slots: initialSlots,
-    fetched: initialUnavailable ? [] : [initialMonth],
+    fetched: initialFetched,
+    auto: true,
     selectedDate: embed.date ?? null,
     selectedSlot: null,
     alternatives: [],
     step: "pick",
-    loading: false,
+    loading: !initialUnavailable && !initialFetched.includes(startMonth),
     submitting: false,
     unavailable: initialUnavailable,
     error: null,
@@ -202,6 +212,18 @@ export function Booker({
   }, [fetchMonth, state.fetched, state.month, state.timezone, state.unavailable]);
 
   const view = useMemo(() => buildMonthView(state.slots, state.month, state.timezone), [state.month, state.slots, state.timezone]);
+
+  // Si el mes visible quedó vacío y lo eligió el booker, salta al próximo con
+  // horarios (o sigue buscando unos meses) antes de decir «no hay horarios».
+  const decision = useMemo(
+    () => decideEmptyMonth({ view, fetched: state.fetched, thisMonth: monthOf(dateInTz(new Date(), state.timezone)), auto: state.auto }),
+    [view, state.fetched, state.timezone, state.auto],
+  );
+  useEffect(() => {
+    if (state.loading || state.unavailable || decision.kind !== "jump") return;
+    dispatch({ type: "month", month: decision.month, auto: true });
+  }, [decision, state.loading, state.unavailable]);
+  const calendarLoading = state.loading || decision.kind === "jump";
 
   const daySlots = state.selectedDate ? state.slots[state.selectedDate] ?? [] : [];
 
@@ -369,7 +391,7 @@ export function Booker({
               onPick={(slot) => dispatch({ type: "pickSlot", slot })}
             />
           </div>
-        ) : !state.loading && !view.hasAnySlots && state.fetched.length > 0 ? (
+        ) : !state.loading && decision.kind === "no_slots" ? (
           <div className="md:col-span-2">
             <UnavailableState messages={event.unavailableMessages} which="no_slots" eventTitle={event.title} hostName={event.hostName} />
           </div>
@@ -381,9 +403,9 @@ export function Booker({
                 selected={state.selectedDate}
                 onSelect={(date) => dispatch({ type: "pickDate", date })}
                 onMonthChange={(month) => dispatch({ type: "month", month })}
-                loading={state.loading}
+                loading={calendarLoading}
               />
-              <MonthNav month={state.month} timezone={state.timezone} onChange={(m) => dispatch({ type: "month", month: m })} loading={state.loading} />
+              <MonthNav month={state.month} timezone={state.timezone} onChange={(m) => dispatch({ type: "month", month: m })} loading={calendarLoading} />
             </div>
             <AvailableTimeSlots
               date={state.selectedDate}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildMonthView, addMonths, daysInMonth, firstMonthWithSlots } from "./month-view";
+import { buildMonthView, addMonths, daysInMonth, firstMonthWithSlots, decideEmptyMonth } from "./month-view";
 import type { SlotsByDate } from "../types";
 
 const CR = "America/Costa_Rica";
@@ -44,5 +44,46 @@ describe("buildMonthView (F25)", () => {
     expect(daysInMonth("2028-02")).toBe(29);
     expect(firstMonthWithSlots(slots)).toBe("2026-10");
     expect(firstMonthWithSlots({ "2026-10-12": [] })).toBeNull();
+  });
+});
+
+describe("decideEmptyMonth: el mes que se muestra", () => {
+  // El caso real: 30/11, ventana de 3 días y 4 h de anticipación. Noviembre ya
+  // no tiene nada; los 35 días que trae la página sí traen diciembre.
+  const finDeMes: SlotsByDate = {
+    "2026-12-01": [slot("2026-12-01T17:15:00.000Z")],
+    "2026-12-02": [slot("2026-12-02T18:45:00.000Z")],
+  };
+  const now = new Date("2026-11-30T19:47:00.000Z");
+  const decide = (s: SlotsByDate, month: string, fetched: string[], auto = true) =>
+    decideEmptyMonth({ view: buildMonthView(s, month, CR, now), fetched, thisMonth: "2026-11", auto });
+
+  it("el último día del mes salta al mes siguiente con horarios", () => {
+    expect(firstMonthWithSlots(finDeMes)).toBe("2026-12");
+    expect(decide(finDeMes, "2026-11", ["2026-11"])).toEqual({ kind: "jump", month: "2026-12" });
+  });
+
+  it("un mes con horarios se muestra", () => {
+    expect(decide(finDeMes, "2026-12", ["2026-11", "2026-12"])).toEqual({ kind: "show" });
+  });
+
+  it("mientras el mes se está pidiendo no decide nada", () => {
+    expect(decide({}, "2026-11", [])).toEqual({ kind: "show" });
+  });
+
+  it("sin nada conocido sigue buscando hacia adelante hasta el tope", () => {
+    expect(decide({}, "2026-11", ["2026-11"])).toEqual({ kind: "jump", month: "2026-12" });
+    expect(decide({}, "2027-01", ["2026-11", "2026-12", "2027-01"])).toEqual({ kind: "jump", month: "2027-02" });
+    expect(decide({}, "2027-02", ["2026-11", "2026-12", "2027-01", "2027-02"])).toEqual({ kind: "no_slots" });
+  });
+
+  it("agotado el tope, vuelve al último mes con horarios si lo hay", () => {
+    const viejo: SlotsByDate = { "2026-11-30": [slot("2026-11-30T22:00:00.000Z")] };
+    expect(decide(viejo, "2027-02", ["2026-11", "2027-02"])).toEqual({ kind: "jump", month: "2026-11" });
+  });
+
+  it("si la persona eligió el mes a mano, se le muestra aunque esté vacío", () => {
+    expect(decide(finDeMes, "2027-01", ["2026-11", "2027-01"], false)).toEqual({ kind: "show" });
+    expect(decide({}, "2027-02", ["2027-02"], false)).toEqual({ kind: "show" });
   });
 });
