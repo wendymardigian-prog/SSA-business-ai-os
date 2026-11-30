@@ -46,7 +46,7 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="absolute inset-y-0 right-0 flex w-full flex-col overflow-y-auto border-l border-border bg-background shadow-xl sm:max-w-md"
+        className="absolute inset-y-0 right-0 flex w-full flex-col overflow-y-auto border-l border-border bg-background shadow-xl sm:max-w-md 3xl:max-w-lg"
       >
         <header className="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background px-4 py-3">
           <h2 className="flex-1 text-sm font-semibold">{title}</h2>

@@ -1635,7 +1635,7 @@ export function MessageThread({
 
       {/* Messages */}
       <div ref={scrollContainerRef} className="flex-1 overflow-y-auto p-3 md:p-4">
-        <div ref={messagesListRef} className="mx-auto max-w-2xl space-y-4">
+        <div ref={messagesListRef} className="mx-auto max-w-4xl space-y-4 3xl:max-w-5xl">
           {messages.map((message, i) => (
             <div key={message.id}>
               {callTimeline.before.get(i)?.map((call) => (
@@ -1718,7 +1718,7 @@ export function MessageThread({
 
       {/* Composer */}
       <div className="border-t border-border p-3 md:p-4">
-        <div className="relative mx-auto max-w-2xl">
+        <div className="relative mx-auto max-w-4xl 3xl:max-w-5xl">
           <ActionError message={mediaError} />
           {/* El número ya gastó su cupo de la hora o del día (cola de WhatsApp, 00420). Solo avisa: lo manual sale igual. */}
           <ManualQuotaNotice conversationId={conversation.id} provider={channelProvider} refreshKey={messages.length} />

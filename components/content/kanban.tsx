@@ -142,7 +142,7 @@ export function ContentKanban({
             key={column.column}
             onDragOver={(e) => e.preventDefault()}
             onDrop={() => onDrop(column.column)}
-            className="flex w-72 flex-shrink-0 flex-col rounded-xl bg-muted/40"
+            className="flex min-w-72 flex-1 basis-0 flex-col rounded-xl bg-muted/40"
             aria-label={column.label}
           >
             <header className="flex items-center justify-between px-3 py-2">

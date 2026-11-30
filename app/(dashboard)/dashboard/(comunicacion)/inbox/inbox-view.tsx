@@ -328,7 +328,7 @@ export function InboxView({
     // de la pantalla (el menu lateral y el asistente le sacan lugar).
     <div className="@container/inbox relative flex h-full">
       {/* Left panel: Conversation list */}
-      <div className={cn("w-full flex-shrink-0 md:block md:w-80", anyOpen ? "hidden" : "block", layout.list)}>
+      <div className={cn("w-full flex-shrink-0 md:block md:w-80 3xl:w-96", anyOpen ? "hidden" : "block", layout.list)}>
         <ConversationList
           conversations={conversations}
           workspaceId={workspaceId}

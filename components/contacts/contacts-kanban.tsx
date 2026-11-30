@@ -164,7 +164,7 @@ export function ContactsKanban({
                 if (id) void move(id, column.key);
               }}
               className={cn(
-                "flex max-h-full w-72 shrink-0 flex-col rounded-xl border bg-muted/40 transition-colors",
+                "flex max-h-full min-w-72 flex-1 basis-0 flex-col rounded-xl border bg-muted/40 transition-colors",
                 over === column.key ? "border-primary-edge bg-primary/5" : "border-border",
               )}
             >

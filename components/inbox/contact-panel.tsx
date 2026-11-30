@@ -193,7 +193,7 @@ export function ContactPanel({
   const details = loadedDetails?.contact.id === contactId ? loadedDetails : null;
 
   return (
-    <div className="flex h-full w-full flex-col border-l border-border bg-background md:w-80">
+    <div className="flex h-full w-full flex-col border-l border-border bg-background md:w-80 3xl:w-96">
       <div className="flex h-14 items-center justify-between border-b border-border px-4">
         <h3 className="text-sm font-semibold">Datos del contacto</h3>
         <div className="flex items-center gap-1">

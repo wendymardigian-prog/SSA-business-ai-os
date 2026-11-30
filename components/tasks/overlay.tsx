@@ -111,7 +111,7 @@ export function SidePanel({
         aria-label={label}
         tabIndex={-1}
         data-task-drawer
-        className="absolute inset-y-0 right-0 flex w-full max-w-full flex-col border-l border-border bg-background shadow-xl outline-none sm:w-[640px]"
+        className="absolute inset-y-0 right-0 flex w-full max-w-full flex-col border-l border-border bg-background shadow-xl outline-none sm:w-[640px] 3xl:w-[50rem]"
       >
         <header className="flex shrink-0 items-start gap-2 border-b border-border px-4 py-3">{header}</header>
         <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
