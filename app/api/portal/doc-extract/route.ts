@@ -12,6 +12,7 @@ import { verifyPortalRequest } from "@/lib/portal-admin/portal-signature";
 import { detectMimeType, extractMarkdown } from "@/lib/knowledge/extract";
 import { readTextCapped } from "@/lib/http/read-capped";
 import { portalDenied } from "@/lib/portal-admin/denied";
+import { safeStoragePath } from "@/lib/portal-admin/storage-path";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -41,6 +42,7 @@ export async function POST(request: NextRequest) {
   const db = await createServiceClient();
   const grant = await svcRpc<{ bucket: string; path: string }>(db, "portal_project_file_grant", { p_session: input.session, p_kind: "project_doc", p_item_id: input.project_id, p_ref: input.path });
   if (!grant.ok) return NextResponse.json(portalDenied(grant.error), { status: 403 });
+  if (!safeStoragePath(grant.data.path)) return NextResponse.json({ ok: false, message: "No encontramos el archivo" }, { status: 404 });
   const { data } = await db.storage.from(grant.data.bucket).download(grant.data.path);
   if (!data) return NextResponse.json({ ok: false, message: "No encontramos el archivo" }, { status: 404 });
   const bytes = new Uint8Array(await data.arrayBuffer());

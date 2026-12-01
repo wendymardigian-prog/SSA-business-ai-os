@@ -10,6 +10,7 @@ import { svcRpc } from "@/lib/services/db";
 import { verifyPortalRequest } from "@/lib/portal-admin/portal-signature";
 import { readTextCapped } from "@/lib/http/read-capped";
 import { portalDenied } from "@/lib/portal-admin/denied";
+import { safeStoragePath } from "@/lib/portal-admin/storage-path";
 
 export const dynamic = "force-dynamic";
 const TTL_SECONDS = 300;
@@ -45,6 +46,8 @@ export async function POST(request: NextRequest) {
   });
   if (!grant.ok) return NextResponse.json(portalDenied(grant.error), { status: 403 });
   const { bucket, path, upload } = grant.data;
+  // Segunda barrera (la primera es la base): una ruta que puede salir de su carpeta no llega a Storage.
+  if (!safeStoragePath(path)) return NextResponse.json({ ok: false }, { status: 404 });
   if (upload) {
     const { data, error } = await service.storage.from(bucket).createSignedUploadUrl(path);
     if (error || !data) return NextResponse.json({ ok: false }, { status: 500 });
