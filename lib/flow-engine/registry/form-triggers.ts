@@ -16,6 +16,8 @@ import { registerTrigger } from "./registry";
 import { appUrl } from "@/lib/app-url";
 import { loadPublicBaseUrl } from "@/lib/public-url";
 import {
+  FORM_ABANDONED_LABEL,
+  FORM_ABANDONED_TRIGGER,
   FORM_TRIGGER_LABELS,
   FORM_TRIGGER_TYPES,
   answersForConditions,
@@ -150,4 +152,85 @@ for (const type of FORM_TRIGGER_TYPES) {
       return { ...formVariables({ form: loaded.form, submission: loaded.row, fieldKeys, baseUrl: appUrl(), publicBaseUrl: publicBase }) };
     },
   });
+}
+
+// ── «Formulario sin terminar» (00541) ───────────────────────────────────────
+
+interface LoadedPartial {
+  match: SubmissionForMatch;
+  versionId: string | null;
+  row: { id: string; updated_at: string; answers: Record<string, { value?: unknown } | undefined>; contact_created: boolean; last_field_key: string | null; answered_count: number };
+  form: { id: string; name: string; type: string; slug: string; category: string | null };
+}
+
+/** La incompleta y su formulario. `null` si ya no existe (el evento queda sin disparar, no falla). */
+async function loadPartial(db: Db, partialId: string): Promise<LoadedPartial | null> {
+  if (!partialId) return null;
+  const { data: row } = await db
+    .from("form_partial_responses")
+    .select("id, form_id, form_version_id, answers, contact_created, last_field_key, answered_count, updated_at")
+    .eq("id", partialId)
+    .maybeSingle();
+  if (!row) return null;
+  const { data: form } = await db.from("forms").select("id, name, type, slug, survey_config").eq("id", row.form_id).maybeSingle();
+  if (!form) return null;
+  const category = (form.survey_config as { category?: string } | null)?.category ?? null;
+  const answers = (row.answers ?? {}) as Record<string, { value?: unknown } | undefined>;
+  return {
+    match: { formId: row.form_id, score: null, npsCategory: null, surveyCategory: category, answers: answersForConditions(answers) },
+    versionId: row.form_version_id,
+    row: { id: row.id, updated_at: row.updated_at, answers, contact_created: row.contact_created, last_field_key: row.last_field_key, answered_count: row.answered_count },
+    form: { id: form.id, name: form.name, type: form.type, slug: form.slug, category },
+  };
+}
+
+registerTrigger({
+  type: FORM_ABANDONED_TRIGGER,
+  label: FORM_ABANDONED_LABEL,
+  scope: "event",
+  priority: 45,
+  sourceType: "form",
+  eventTypes: [FORM_ABANDONED_TRIGGER],
+
+  eventMatches: async (args) => {
+    const payload = args.event.payload as Record<string, unknown>;
+    const loaded = await loadPartial(args.supabase, String(payload.partial_id ?? ""));
+    if (!loaded) return false;
+    return formEventMatches(FORM_ABANDONED_TRIGGER, args.config ?? {}, loaded.match);
+  },
+
+  variableSchema: async (config, ctx) => {
+    const ids = Array.isArray(config?.form_ids) ? (config.form_ids as unknown[]).filter((id): id is string => typeof id === "string") : [];
+    return formVariableSchema(FORM_ABANDONED_TRIGGER, await loadFormsWithFields(ctx.supabase, ctx.workspaceId, ids));
+  },
+
+  dedupeKeyFor: (args) => {
+    const payload = args.event.payload as Record<string, unknown>;
+    return formDedupeKey(FORM_ABANDONED_TRIGGER, String(payload.partial_id ?? args.event.id));
+  },
+
+  variablesFor: async (args) => {
+    const payload = args.event.payload as Record<string, unknown>;
+    const loaded = await loadPartial(args.supabase, String(payload.partial_id ?? ""));
+    if (!loaded) return {};
+    const publicBase = await loadPublicBaseUrl(args.supabase, args.event.workspace_id);
+    const fieldKeys = await versionFieldKeys(args.supabase, loaded.versionId);
+    const base = formVariables({
+      form: loaded.form,
+      submission: { id: loaded.row.id, created_at: loaded.row.updated_at, answers: loaded.row.answers, score: null, nps_category: null, contact_created: loaded.row.contact_created },
+      fieldKeys,
+      baseUrl: appUrl(),
+      publicBaseUrl: publicBase,
+    });
+    // No es una respuesta enviada: el link lleva a «Incompletas» del formulario.
+    return {
+      ...base,
+      submission: { ...base.submission, url: partialListUrl(appUrl(), loaded.form.id) },
+      partial: { id: loaded.row.id, last_question: loaded.row.last_field_key ?? "", answered_count: String(loaded.row.answered_count) },
+    };
+  },
+});
+
+function partialListUrl(base: string, formId: string): string {
+  return `${base.replace(/\/+$/, "")}/dashboard/formularios/${formId}/respuestas?estado=incompletas`;
 }

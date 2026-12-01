@@ -124,6 +124,8 @@ export type FormRow = {
   categories: string[];
   notify_enabled: boolean;
   notify_user_ids: string[];
+  /** 00541: cuánto sin actividad cuenta como «sin terminar» (`lib/forms/partial.ts`). */
+  partial_settings?: Json;
   published_at: string | null;
   archived_at: string | null;
   created_by: string | null;
@@ -265,6 +267,32 @@ export type FormSubmissionRow = {
   number: number;
   /** 00540: qué camino tomó y el link final (`EndOutcome`, lib/forms/success-paths.ts). */
   outcome: Json | null;
+  created_at: string;
+  updated_at: string;
+};
+// @plantilla-hasta(formularios)
+
+// @plantilla-desde(formularios)
+/** Respuesta sin enviar (00541): una fila por visita. Escribe solo el servidor; se lee con `can_see_form_partial`. */
+export type FormPartialResponseRow = {
+  id: string;
+  workspace_id: string;
+  form_id: string;
+  form_version_id: string | null;
+  session_id: string;
+  answers: Json;
+  last_field_key: string | null;
+  step_index: number | null;
+  answered_count: number;
+  attribution: Json;
+  meta: Json;
+  status: "in_progress" | "abandoned" | "completed";
+  contact_id: string | null;
+  contact_created: boolean;
+  abandon_event_id: string | null;
+  submission_id: string | null;
+  abandoned_at: string | null;
+  completed_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -1034,6 +1062,7 @@ export type TriggerType =
   | "form_submitted" // @plantilla-quitar(formularios)
   | "survey_answered" // @plantilla-quitar(formularios)
   | "contract_signed" // @plantilla-quitar(formularios)
+  | "form_abandoned" // @plantilla-quitar(formularios)
   // Ventas (CHECK de la migracion 00166): un cambio de estado = un evento; los dos ultimos son relativos al vencimiento.  @plantilla-quitar(ventas)
   | "sale_created" // @plantilla-quitar(ventas)
   | "sale_status_changed" // @plantilla-quitar(ventas)
@@ -1544,6 +1573,12 @@ export interface Database {
           answers: Json;
         };
         Update: Partial<Omit<FormSubmissionRow, "id" | "workspace_id">>;
+        Relationships: [];
+      };
+      form_partial_responses: {
+        Row: FormPartialResponseRow;
+        Insert: Partial<FormPartialResponseRow> & { workspace_id: string; form_id: string; session_id: string };
+        Update: Partial<Omit<FormPartialResponseRow, "id" | "workspace_id" | "form_id" | "session_id">>;
         Relationships: [];
       };
       contract_signatures: {

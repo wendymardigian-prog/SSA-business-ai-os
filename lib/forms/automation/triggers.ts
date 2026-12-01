@@ -25,6 +25,14 @@ export const FORM_TRIGGER_LABELS: Record<FormTriggerType, string> = {
   contract_signed: "Se firmó un contrato",
 };
 
+/**
+ * «Formulario sin terminar» (00541): alguien empezó un formulario, dejó un dato para identificarlo y no lo envió en
+ * el tiempo configurado. No es un evento de respuesta (no hay `submission_id`): viaja con `partial_id`. Se registra
+ * aparte (`lib/flow-engine/registry/form-triggers.ts`) pero se filtra con la misma regla que los otros tres.
+ */
+export const FORM_ABANDONED_TRIGGER = "form_abandoned";
+export const FORM_ABANDONED_LABEL = "Formulario sin terminar";
+
 export function isFormTriggerType(value: unknown): value is FormTriggerType {
   return typeof value === "string" && (FORM_TRIGGER_TYPES as readonly string[]).includes(value);
 }
@@ -70,7 +78,7 @@ export function answersForConditions(stored: Record<string, { value?: unknown } 
 }
 
 export function formEventMatches(type: string, rawConfig: unknown, submission: SubmissionForMatch): boolean {
-  if (!isFormTriggerType(type)) return false;
+  if (!isFormTriggerType(type) && type !== FORM_ABANDONED_TRIGGER) return false;
   const parsed = parseFormTriggerConfig(type, rawConfig);
   // Una configuración rota no dispara para todos: no dispara para nadie.
   if (!parsed.ok) return false;

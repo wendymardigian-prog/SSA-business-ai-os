@@ -208,6 +208,11 @@ export interface SubmitPorts {
   loadEndEvents?(form: LoadedForm, ids: string[]): Promise<Map<string, EventInfo>>;
   /** Guarda qué camino tomó la respuesta y el link final, y avisa de un destino roto. No lanza. */
   recordOutcome?(form: LoadedForm, submissionId: string, outcome: EndOutcome): Promise<void>;
+  /**
+   * Respuestas parciales (00541): la visita que envió pasa a `completed` y se cancelan las automatizaciones de «sin
+   * terminar» que estaban esperando. No lanza. Opcional para los puertos de prueba.
+   */
+  completePartial?(input: { formId: string; sessionId: string; submissionId: string }): Promise<void>;
 }
 
 export interface EndContextData {
@@ -262,6 +267,8 @@ const payloadSchema = z.object({
   signature: z.string().max(400_000).optional(),
   signature_strokes: z.number().int().min(0).max(10_000).optional(),
   accepted: z.boolean().optional(),
+  // La visita de las respuestas parciales (00541): solo para cerrar su incompleta al enviar.
+  partial_session_id: z.string().uuid().optional(),
 });
 
 export type SubmitPayload = z.infer<typeof payloadSchema>;
@@ -460,16 +467,7 @@ export async function submitForm(ports: SubmitPorts, input: SubmitInput): Promis
   const versionChanged = payload.version_id !== undefined && payload.version_id !== form.versionId;
   const attribution = buildAttribution(payload, input.cookieHeader);
 
-  const answersIn: Record<string, unknown> = { ...payload.answers };
-  for (const field of form.fields) {
-    if (field.type !== "hidden" || !field.hidden) continue;
-    if (field.hidden.source === "fixed") delete answersIn[field.key]; // lo pone el servidor
-    else if (field.hidden.source === "attribution") {
-      const value = field.hidden.param ? attribution[field.hidden.param] : undefined;
-      if (typeof value === "string" && value) answersIn[field.key] = value;
-      else delete answersIn[field.key];
-    }
-  }
+  const answersIn = applyHiddenSources(form.fields, payload.answers, attribution);
 
   const filesByKey = new Map<string, UploadedFile[]>();
   for (const file of input.files) {
@@ -632,6 +630,13 @@ export async function submitForm(ports: SubmitPorts, input: SubmitInput): Promis
 
   // 11. Lo que va DESPUÉS del commit: el toque y el aviso. Una falla acá se registra y nada más.
   if (!saved.duplicate) await afterSave(ports, form, saved, attribution, values, input);
+  if (payload.partial_session_id && ports.completePartial) {
+    try {
+      await ports.completePartial({ formId: form.id, sessionId: payload.partial_session_id, submissionId: saved.submissionId });
+    } catch {
+      console.error(`[forms] no pude cerrar la incompleta (form=${form.id})`);
+    }
+  }
 
   // 12. Responder.
   logResult(form.id, saved.duplicate ? "duplicate" : "saved", saved.submissionId);
@@ -655,6 +660,24 @@ export async function submitForm(ports: SubmitPorts, input: SubmitInput): Promis
 }
 
 // ── Piezas ───────────────────────────────────────────────────────────────────
+
+/**
+ * Los ocultos, como los resuelve el servidor: un `fixed` nunca viene del navegador (lo pone el servidor) y uno de
+ * `attribution` sale de la atribución ya saneada. Lo usan el envío y el guardado parcial (00541).
+ */
+export function applyHiddenSources(fields: FormField[], answers: Record<string, unknown>, attribution: Record<string, unknown>): Record<string, unknown> {
+  const answersIn: Record<string, unknown> = { ...answers };
+  for (const field of fields) {
+    if (field.type !== "hidden" || !field.hidden) continue;
+    if (field.hidden.source === "fixed") delete answersIn[field.key]; // lo pone el servidor
+    else if (field.hidden.source === "attribution") {
+      const value = field.hidden.param ? attribution[field.hidden.param] : undefined;
+      if (typeof value === "string" && value) answersIn[field.key] = value;
+      else delete answersIn[field.key];
+    }
+  }
+  return answersIn;
+}
 
 /** ¿Este contrato se arma con variables? En modo Contrato siempre; en otro modo, solo si la plantilla tiene alguna. */
 export function contractNeedsRender(form: Pick<LoadedForm, "type" | "contract" | "contractText">): boolean {
@@ -734,7 +757,7 @@ async function afterSave(
 }
 
 /** La atribución de la visita, vuelta a sanear: el navegador no es de fiar. */
-export function buildAttribution(payload: SubmitPayload, cookieHeader: string | null): Record<string, unknown> {
+export function buildAttribution(payload: Pick<SubmitPayload, "attribution">, cookieHeader: string | null): Record<string, unknown> {
   const attribution = sanitizeAttribution(payload.attribution) as Record<string, unknown>;
   // Las cookies de anuncios del mismo dominio llegan solas en el pedido.
   const cookies = parseCookieHeader(cookieHeader);

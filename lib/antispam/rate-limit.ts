@@ -59,6 +59,9 @@ export const formsKeys = {
   submit: (ip: string) => `forms:submit:${hashIp(ip)}`,
   submitForm: (formId: string, ip: string) => `forms:submit:${formId}:${hashIp(ip)}`,
   beacon: (ip: string) => `forms:beacon:${hashIp(ip)}`,
+  /** Respuestas parciales (00541): por IP y por visita (el `sid` solo viaja hasheado). */
+  partial: (ip: string) => `forms:partial:${hashIp(ip)}`,
+  partialSession: (formId: string, sid: string) => `forms:partial:${formId}:${createHash("sha256").update(sid).digest("hex").slice(0, 32)}`,
   /** Una vista o un inicio por sesión del navegador: el `sid` solo viaja hasheado. */
   session: (kind: "view" | "start", formId: string, sid: string) =>
     `forms:${kind}:${formId}:${createHash("sha256").update(sid).digest("hex").slice(0, 32)}`,

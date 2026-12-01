@@ -26,6 +26,9 @@ import { SLUG_PATTERN } from "./list";
 import { isPublicFormType, type FormField } from "./fields";
 import type { BeaconPorts } from "./beacon";
 import type { ExistingSubmission, LoadedForm, SaveInput, SaveResult, SubmitPorts } from "./submit";
+import type { PartialPorts } from "./partial-save";
+import { parsePartialSettings } from "./partial";
+import { completePartial, scheduleAbandonCheck } from "./partial-abandon";
 
 type Db = SupabaseClient<Database>;
 
@@ -105,7 +108,7 @@ export async function addressSeenBefore(service: Db, workspaceId: string, contac
 }
 
 /** Los campos personalizados que el mapeo nombra (si no nombra ninguno, ni se consulta). */
-async function loadCustomFields(service: Db, workspaceId: string, targets: string[]): Promise<CustomFieldDef[]> {
+export async function loadCustomFields(service: Db, workspaceId: string, targets: string[]): Promise<CustomFieldDef[]> {
   const slugs = targets.filter(isCustomTarget).map(customSlugOf);
   if (slugs.length === 0) return [];
   const { data } = await service.from("custom_field_definitions").select("id, slug, name, type").eq("workspace_id", workspaceId).is("deleted_at", null).in("slug", slugs);
@@ -284,6 +287,8 @@ export function createSubmitPorts(service: Db): SubmitPorts {
 
     loadEndEvents: (form, ids) => loadEndEvents(service, form.workspaceId, ids),
 
+    completePartial: (input) => completePartial(service, input),
+
     async recordOutcome(form, submissionId, outcome) {
       const { error } = await service.from("form_submissions").update({ outcome: outcome as unknown as Json }).eq("id", submissionId).eq("form_id", form.id);
       if (error) console.error(`[forms] no pude guardar el camino (form=${form.id}, code=${error.code ?? "?"})`);
@@ -318,6 +323,75 @@ export function createBeaconPorts(service: Db): BeaconPorts {
         metadata,
       });
       if (error) console.error("[forms] no pude registrar la vista:", error.message);
+    },
+  };
+}
+
+/** Los puertos REALES del guardado parcial (00541). */
+export function createPartialPorts(service: Db): PartialPorts {
+  async function update(id: string, values: Database["public"]["Tables"]["form_partial_responses"]["Update"]): Promise<boolean> {
+    // Nunca pisa una que ya terminó (puede haber terminado entre la lectura y acá).
+    const { error } = await service.from("form_partial_responses").update(values).eq("id", id).neq("status", "completed");
+    if (error) console.error(`[forms] no pude guardar la incompleta (code=${error.code ?? "?"})`);
+    return !error;
+  }
+
+  function find(formId: string, sessionId: string) {
+    return service.from("form_partial_responses").select("id, status").eq("form_id", formId).eq("session_id", sessionId).maybeSingle();
+  }
+
+  return {
+    limit: (spec) => checkLimit(service, spec),
+    limitKeys: { ip: formsKeys.partial, session: formsKeys.partialSession },
+    hashIp,
+    loadForm: (slug) => loadPublishedForm(service, slug),
+
+    async save(row) {
+      const { data: existing, error: readError } = await find(row.formId, row.sessionId);
+      if (readError) {
+        console.error(`[forms] no pude leer la incompleta (form=${row.formId}, code=${readError.code ?? "?"})`);
+        return { ok: false, reason: "failed" };
+      }
+      if (existing?.status === "completed") return { ok: false, reason: "completed" };
+
+      const values = {
+        form_version_id: row.versionId,
+        answers: row.answers as unknown as Json,
+        answered_count: row.answeredCount,
+        last_field_key: row.lastFieldKey,
+        step_index: row.stepIndex,
+        attribution: row.attribution as Json,
+        meta: row.meta as Json,
+        updated_at: new Date().toISOString(),
+      };
+      if (existing) return (await update(existing.id, values)) ? { ok: true, id: existing.id } : { ok: false, reason: "failed" };
+
+      const { data, error } = await service
+        .from("form_partial_responses")
+        .insert({ workspace_id: row.workspaceId, form_id: row.formId, session_id: row.sessionId, ...values })
+        .select("id")
+        .single();
+      if (error?.code === "23505") {
+        // Dos guardados de la misma visita a la vez: el otro la creó; este la actualiza.
+        const { data: again } = await find(row.formId, row.sessionId);
+        if (!again) return { ok: false, reason: "failed" };
+        if (again.status === "completed") return { ok: false, reason: "completed" };
+        return (await update(again.id, values)) ? { ok: true, id: again.id } : { ok: false, reason: "failed" };
+      }
+      if (error || !data) {
+        console.error(`[forms] no pude crear la incompleta (form=${row.formId}, code=${error?.code ?? "?"})`);
+        return { ok: false, reason: "failed" };
+      }
+      return { ok: true, id: data.id };
+    },
+
+    async scheduleAbandonCheck({ partialId, minutes }) {
+      await scheduleAbandonCheck(service, partialId, new Date(Date.now() + minutes * 60_000));
+    },
+
+    async abandonMinutes(formId) {
+      const { data } = await service.from("forms").select("partial_settings").eq("id", formId).maybeSingle();
+      return parsePartialSettings(data?.partial_settings).abandonAfterMinutes;
     },
   };
 }
