@@ -2760,6 +2760,7 @@ MCP_APP_URL=http://localhost:3000 node scripts/verify-mcp.mjs --remota   # permi
 - **Enviar cierra la visita** (`partial_session_id`, `completePartial` en `try/catch`) y cancela la recuperación en espera (`flow_sessions.source_id` = el evento, `end_reason = form_completed`). `submit_form_response` no se tocó.
 - **Una visita que solo vio preguntas** guarda `seen_fields` con 0 respuestas: no es incompleta ni agenda nada. `form_question_funnel` devuelve solo cuentas.
 - **El formato vive en `forms.design`** (`layout`, `welcome`) y lo filtra `get_public_form`; la imagen de inicio solo con la forma `<ws>/forms/<form>/cover-<uuid>.webp` (`isWelcomeImagePath`).
+- **En un embed, el alto es el del contenido marcado** (`<main data-embed-content>`, `useEmbedBridge(..., { fitContent: true })`), nunca `documentElement.scrollHeight` (el marco `min-h-dvh` lo traba), y `embed.js` llena al menos el alto mínimo del contenedor de la web (`formFrameHeight`). Entre pasos no se hace scroll desde el iframe: `form:step` y la web sube solo si hace falta. Si se toca `lib/embed/`, se regenera y commitea `public/embed/embed.js`.
 
 ## Migración
 
