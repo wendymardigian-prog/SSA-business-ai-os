@@ -3851,6 +3851,196 @@
       "expected": [
         "«Sesión»: elegí cómo se agenda"
       ]
+    },
+    {
+      "name": "00543 · contar solo los videos de un módulo",
+      "template": {
+        "v": 1,
+        "phases": [
+          {
+            "key": "ph_lt0001",
+            "name": "Fase",
+            "items": [
+              {
+                "key": "it_lt0001",
+                "name": "Videos",
+                "kind": "program_item",
+                "ref": {
+                  "program_item_id": "33333333-3333-4333-8333-333333333333",
+                  "lesson_types": [
+                    "video"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "name": "00543 · videos y páginas",
+      "template": {
+        "v": 1,
+        "phases": [
+          {
+            "key": "ph_lt0001",
+            "name": "Fase",
+            "items": [
+              {
+                "key": "it_lt0001",
+                "name": "Videos",
+                "kind": "program_item",
+                "ref": {
+                  "program_item_id": "33333333-3333-4333-8333-333333333333",
+                  "lesson_types": [
+                    "video",
+                    "html"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "name": "00543 · lista vacía se rechaza",
+      "template": {
+        "v": 1,
+        "phases": [
+          {
+            "key": "ph_lt0001",
+            "name": "Fase",
+            "items": [
+              {
+                "key": "it_lt0001",
+                "name": "Videos",
+                "kind": "program_item",
+                "ref": {
+                  "program_item_id": "33333333-3333-4333-8333-333333333333",
+                  "lesson_types": []
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        "«Videos»: elegí qué clases cuentan"
+      ]
+    },
+    {
+      "name": "00543 · tipo desconocido se rechaza",
+      "template": {
+        "v": 1,
+        "phases": [
+          {
+            "key": "ph_lt0001",
+            "name": "Fase",
+            "items": [
+              {
+                "key": "it_lt0001",
+                "name": "Videos",
+                "kind": "program_item",
+                "ref": {
+                  "program_item_id": "33333333-3333-4333-8333-333333333333",
+                  "lesson_types": [
+                    "podcast"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        "«Videos»: elegí qué clases cuentan"
+      ]
+    },
+    {
+      "name": "00543 · repetidos se rechazan",
+      "template": {
+        "v": 1,
+        "phases": [
+          {
+            "key": "ph_lt0001",
+            "name": "Fase",
+            "items": [
+              {
+                "key": "it_lt0001",
+                "name": "Videos",
+                "kind": "program_item",
+                "ref": {
+                  "program_item_id": "33333333-3333-4333-8333-333333333333",
+                  "lesson_types": [
+                    "video",
+                    "video"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        "«Videos»: elegí qué clases cuentan"
+      ]
+    },
+    {
+      "name": "00543 · no es una lista",
+      "template": {
+        "v": 1,
+        "phases": [
+          {
+            "key": "ph_lt0001",
+            "name": "Fase",
+            "items": [
+              {
+                "key": "it_lt0001",
+                "name": "Videos",
+                "kind": "program_item",
+                "ref": {
+                  "program_item_id": "33333333-3333-4333-8333-333333333333",
+                  "lesson_types": "video"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        "«Videos»: elegí qué clases cuentan"
+      ]
+    },
+    {
+      "name": "00543 · en abrir un módulo se rechaza",
+      "template": {
+        "v": 1,
+        "phases": [
+          {
+            "key": "ph_lt0001",
+            "name": "Fase",
+            "items": [
+              {
+                "key": "it_lt0001",
+                "name": "Videos",
+                "kind": "open_module",
+                "ref": {
+                  "program_item_id": "33333333-3333-4333-8333-333333333333",
+                  "lesson_types": [
+                    "video"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        "«Videos»: «qué clases cuentan» es solo para pasos Módulo o clase"
+      ]
     }
   ]
 }

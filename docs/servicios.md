@@ -77,6 +77,12 @@ el panel solo lo configura, lo valida (gemelas `refProblems` / `app_servicio.jou
 | `open_section` | La sección del portal | «Ir a la sección» |
 | `team_task` / `student_task` / `checkbox` | El link pegado (pestaña nueva) | «Abrir» |
 
+- **«Contar solo los videos» (00543)**: un paso `program_item` que apunta a un MÓDULO puede llevar
+  `ref.lesson_types` (en la pantalla, la casilla escribe `["video"]`). Se completa cuando están completas todas las
+  clases activas y obligatorias de esos tipos (las hijas directas del módulo), sin esperar las actividades ni las
+  páginas; sin la clave, el paso espera el módulo entero, como siempre. Lo completa `program_progress_hook` al
+  terminar una clase; un paso creado cuando la persona ya había visto todo no se recalcula (se tilda a mano).
+  Gemelas `refProblems` / `journey_item_ref_problems`, casos en `journey-template.cases.json`.
 - **El texto**: hasta 40 caracteres, en una línea; vacío = el de por defecto (`defaultButtonLabel`).
 - **El link pegado** solo en las tareas y la casilla (https://, sin espacios, hasta 2000) y ahí es obligatorio. Los
   pasos con formulario o agenda no aceptan uno: el link automático es el que hace que el paso se complete solo.

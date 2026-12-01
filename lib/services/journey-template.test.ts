@@ -30,6 +30,15 @@ describe("validateJourneyTemplate (gemela de app_servicio.validate_journey_templ
       "«Paso»: «al aprobar» necesita una actividad con calificación",
     ]);
   });
+  it("«qué clases cuentan» (00543) solo en un módulo del programa", () => {
+    const MOD = "33333333-3333-4333-8333-333333333333";
+    const LESSON = "44444444-4444-4444-8444-444444444444";
+    const withModules = { ...ctx, programModules: [MOD] };
+    expect(validateJourneyTemplate(one({ kind: "program_item", ref: { program_item_id: MOD, lesson_types: ["video"] } }), withModules)).toEqual([]);
+    expect(validateJourneyTemplate(one({ kind: "program_item", ref: { program_item_id: LESSON, lesson_types: ["video"] } }), withModules)).toEqual([
+      "«Paso»: «qué clases cuentan» es solo para un módulo",
+    ]);
+  });
 });
 
 describe("claves y resumen", () => {
