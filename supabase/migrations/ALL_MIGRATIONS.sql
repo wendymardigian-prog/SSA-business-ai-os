@@ -95794,14 +95794,15 @@ COMMENT ON COLUMN public.forms.success_alerts IS
 --      tenía el 1/12/2026 (`pg_get_constraintdef`), sin sacar nada.
 --   5. Fusión de contactos: `contacts_form_partials_on_merge` reapunta `form_partial_responses.contact_id` al
 --      borrar el duplicado con `metadata.merged_into` (patrón de la 00320; `merge_contacts` NO se reescribe).
---   6. Limpieza diaria por SQL directo (`purge-form-partials`): las incompletas a los 90 días y las que terminaron
---      como respuesta enviada a los 30 (la respuesta queda en `form_submissions`). No llama a la app.
+--   6. Métricas de abandono por pregunta: cada visita guarda qué preguntas VIO (`seen_fields`) y cuáles COMPLETÓ
+--      (`answered_fields`), y `form_question_funnel` las cuenta por pregunta (SECURITY DEFINER: mira
+--      `can_view_forms` y devuelve solo cuentas, nunca respuestas).
+--   Las incompletas NO se borran nunca (decisión de producto, 1/12/2026): no hay limpieza automática.
 --
 -- Aditiva. Va ANTES de desplegar el código (la página pública y el endpoint la leen).
 --
 -- Cómo volver atrás:
---   SELECT cron.unschedule('purge-form-partials') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'purge-form-partials');
---   DROP FUNCTION IF EXISTS private.purge_form_partials();
+--   DROP FUNCTION IF EXISTS public.form_question_funnel(uuid, timestamptz, timestamptz);
 --   DROP TRIGGER IF EXISTS contacts_form_partials_on_merge ON public.contacts;
 --   DROP FUNCTION IF EXISTS public.contacts_form_partials_on_merge();
 --   DROP TABLE IF EXISTS public.form_partial_responses;      -- borra las incompletas (hacer respaldo antes)
@@ -95893,6 +95894,9 @@ CREATE TABLE IF NOT EXISTS public.form_partial_responses (
   -- Con etiqueta, igual que `form_submissions.answers`: { <key>: { label, type, value } }. Sin archivos ni firmas.
   answers           jsonb NOT NULL DEFAULT '{}'::jsonb,
   last_field_key    text,
+  -- Métricas por pregunta: las claves que la visita vio y las que completó (sin valores).
+  seen_fields       text[] NOT NULL DEFAULT '{}',
+  answered_fields   text[] NOT NULL DEFAULT '{}',
   step_index        integer,
   answered_count    integer NOT NULL DEFAULT 0,
   attribution       jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -95926,7 +95930,7 @@ END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_form_partial_responses_session ON public.form_partial_responses (form_id, session_id);
 CREATE INDEX IF NOT EXISTS idx_form_partial_responses_list ON public.form_partial_responses (form_id, status, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_form_partial_responses_contact ON public.form_partial_responses (contact_id) WHERE contact_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_form_partial_responses_purge ON public.form_partial_responses (updated_at);
+CREATE INDEX IF NOT EXISTS idx_form_partial_responses_created ON public.form_partial_responses (form_id, created_at);
 
 COMMENT ON TABLE public.form_partial_responses IS
   'Respuestas sin enviar (00541): una fila por visita. Escribe solo el servidor; se ve con can_see_form_partial. Las enviadas siguen en form_submissions.';
@@ -96170,32 +96174,35 @@ CREATE TRIGGER contacts_form_partials_on_merge
   AFTER UPDATE OF deleted_at ON public.contacts
   FOR EACH ROW EXECUTE FUNCTION public.contacts_form_partials_on_merge();
 
--- ─── 6. Limpieza diaria ─────────────────────────────────────────────────────
-CREATE OR REPLACE FUNCTION private.purge_form_partials()
-RETURNS integer
-LANGUAGE plpgsql
+-- ─── 6. Abandono por pregunta ───────────────────────────────────────────────
+-- Por cada clave de pregunta: cuántas visitas la vieron y cuántas la completaron, entre `p_from` y `p_to` (por la
+-- fecha en que empezó la visita). Solo cuentas: quien puede ver el formulario ve los totales (como
+-- `form_metrics_daily`), aunque no pueda ver cada incompleta.
+CREATE OR REPLACE FUNCTION public.form_question_funnel(p_form_id uuid, p_from timestamptz, p_to timestamptz)
+RETURNS TABLE (field_key text, views bigint, completed bigint)
+LANGUAGE sql
+STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $$
-DECLARE
-  v_deleted integer;
-BEGIN
-  DELETE FROM public.form_partial_responses
-  WHERE (status = 'completed' AND updated_at < now() - interval '30 days')
-     OR (status <> 'completed' AND updated_at < now() - interval '90 days');
-  GET DIAGNOSTICS v_deleted = ROW_COUNT;
-  RETURN v_deleted;
-END;
-$$;
+AS $function$
+  WITH visits AS (
+    SELECT p.seen_fields, p.answered_fields
+    FROM public.form_partial_responses p
+    JOIN public.forms f ON f.id = p.form_id
+    WHERE p.form_id = p_form_id
+      AND public.can_view_forms(f.workspace_id)
+      AND p.created_at >= p_from
+      AND p.created_at < p_to
+  ),
+  marks AS (
+    SELECT unnest(v.seen_fields) AS k, 1 AS seen, 0 AS done FROM visits v
+    UNION ALL
+    SELECT unnest(v.answered_fields), 0, 1 FROM visits v
+  )
+  SELECT m.k, sum(m.seen)::bigint, sum(m.done)::bigint
+  FROM marks m
+  GROUP BY m.k;
+$function$;
 
-REVOKE ALL ON FUNCTION private.purge_form_partials() FROM PUBLIC, anon, authenticated;
-
-DO $$
-BEGIN
-  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'cron') THEN
-    IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'purge-form-partials') THEN
-      PERFORM cron.unschedule('purge-form-partials');
-    END IF;
-    PERFORM cron.schedule('purge-form-partials', '47 4 * * *', 'SELECT private.purge_form_partials();');
-  END IF;
-END $$;
+REVOKE ALL ON FUNCTION public.form_question_funnel(uuid, timestamptz, timestamptz) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.form_question_funnel(uuid, timestamptz, timestamptz) TO authenticated, service_role;

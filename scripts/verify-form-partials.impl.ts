@@ -193,8 +193,8 @@ try {
   console.log("\n— Base —");
   const checkDef = sql("select pg_get_constraintdef(oid) as d from pg_constraint where conname = 'triggers_type_check'");
   check(String(checkDef[0]?.d ?? "").includes("form_abandoned"), "triggers.type acepta form_abandoned");
-  const cron = sql("select count(*)::int as n from cron.job where jobname = 'purge-form-partials'");
-  check(cron[0]?.n === 1, "la limpieza diaria está agendada");
+  const cron = sql("select count(*)::int as n from cron.job where command ilike '%form_partial%'");
+  check(cron[0]?.n === 0, "ningún cron borra las incompletas (se guardan siempre)");
   checkProtectedFunctions(sql, check);
 } catch (error) {
   fail("la verificación se cortó con una excepción", error instanceof Error ? error.stack ?? error.message : String(error));

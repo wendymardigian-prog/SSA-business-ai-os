@@ -38,8 +38,8 @@ export function IncompleteList({ header, formId, rows, truncated, timeZone, load
           </span>
         </div>
         <p className="mb-4 max-w-3xl text-sm text-muted-foreground">
-          Lo que la gente fue completando sin enviar. «Sin terminar» quiere decir que pasó el tiempo configurado sin actividad; si dejó un dato para
-          identificarla, ya tiene su contacto. Se borran solas a los 90 días.
+          Lo que la gente fue completando sin enviar (se guardan siempre). «Sin terminar» quiere decir que pasó el tiempo configurado sin actividad; si dejó un dato para
+          identificarla, ya tiene su contacto.
         </p>
 
         {loadError ? (
