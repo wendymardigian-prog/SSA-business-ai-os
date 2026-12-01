@@ -27,7 +27,7 @@ import { isPublicFormType, type FormField } from "./fields";
 import type { BeaconPorts } from "./beacon";
 import type { ExistingSubmission, LoadedForm, SaveInput, SaveResult, SubmitPorts } from "./submit";
 import type { PartialPorts } from "./partial-save";
-import { parsePartialSettings } from "./partial";
+import { parsePartialSettings, unionKeys } from "./partial";
 import { completePartial, scheduleAbandonCheck } from "./partial-abandon";
 
 type Db = SupabaseClient<Database>;
@@ -337,7 +337,7 @@ export function createPartialPorts(service: Db): PartialPorts {
   }
 
   function find(formId: string, sessionId: string) {
-    return service.from("form_partial_responses").select("id, status").eq("form_id", formId).eq("session_id", sessionId).maybeSingle();
+    return service.from("form_partial_responses").select("id, status, seen_fields, answered_fields").eq("form_id", formId).eq("session_id", sessionId).maybeSingle();
   }
 
   return {
@@ -354,21 +354,24 @@ export function createPartialPorts(service: Db): PartialPorts {
       }
       if (existing?.status === "completed") return { ok: false, reason: "completed" };
 
-      const values = {
+      const values = (prior?: { seen_fields: string[] | null; answered_fields: string[] | null } | null) => ({
         form_version_id: row.versionId,
         answers: row.answers as unknown as Json,
         answered_count: row.answeredCount,
+        // Se UNE con lo que ya había: al volver a abrir el link, el navegador arranca sin la lista de lo que vio.
+        seen_fields: unionKeys(prior?.seen_fields, row.seenFields),
+        answered_fields: unionKeys(prior?.answered_fields, row.answeredFields),
         last_field_key: row.lastFieldKey,
         step_index: row.stepIndex,
         attribution: row.attribution as Json,
         meta: row.meta as Json,
         updated_at: new Date().toISOString(),
-      };
-      if (existing) return (await update(existing.id, values)) ? { ok: true, id: existing.id } : { ok: false, reason: "failed" };
+      });
+      if (existing) return (await update(existing.id, values(existing))) ? { ok: true, id: existing.id } : { ok: false, reason: "failed" };
 
       const { data, error } = await service
         .from("form_partial_responses")
-        .insert({ workspace_id: row.workspaceId, form_id: row.formId, session_id: row.sessionId, ...values })
+        .insert({ workspace_id: row.workspaceId, form_id: row.formId, session_id: row.sessionId, ...values() })
         .select("id")
         .single();
       if (error?.code === "23505") {
@@ -376,7 +379,7 @@ export function createPartialPorts(service: Db): PartialPorts {
         const { data: again } = await find(row.formId, row.sessionId);
         if (!again) return { ok: false, reason: "failed" };
         if (again.status === "completed") return { ok: false, reason: "completed" };
-        return (await update(again.id, values)) ? { ok: true, id: again.id } : { ok: false, reason: "failed" };
+        return (await update(again.id, values(again))) ? { ok: true, id: again.id } : { ok: false, reason: "failed" };
       }
       if (error || !data) {
         console.error(`[forms] no pude crear la incompleta (form=${row.formId}, code=${error?.code ?? "?"})`);

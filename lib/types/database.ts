@@ -282,6 +282,8 @@ export type FormPartialResponseRow = {
   session_id: string;
   answers: Json;
   last_field_key: string | null;
+  seen_fields: string[];
+  answered_fields: string[];
   step_index: number | null;
   answered_count: number;
   attribution: Json;
@@ -8221,6 +8223,11 @@ export interface Database {
           spam: number;
           rejected: number;
         }[];
+      };
+      /** 00541: el abandono por pregunta (solo cuentas). */
+      form_question_funnel: {
+        Args: { p_form_id: string; p_from: string; p_to: string };
+        Returns: { field_key: string; views: number; completed: number }[];
       };
       // @plantilla-hasta(formularios)
       // @plantilla-desde(formularios)

@@ -11,7 +11,7 @@
 import { countryFromTimezone } from "@/lib/scheduling/phone-countries";
 import type { LimitResult, LimitSpec } from "@/lib/antispam/rate-limit";
 import { applyHiddenSources, buildAttribution, type LoadedForm } from "./submit";
-import { lastFieldKey, partialAnswers, partialPayloadSchema } from "./partial";
+import { lastFieldKey, partialAnswers, partialPayloadSchema, seenAndAnswered } from "./partial";
 import { normalizeSitePath } from "./site-submit";
 import type { LabeledAnswer } from "./submission-schema";
 
@@ -31,6 +31,9 @@ export interface PartialRow {
   sessionId: string;
   answers: Record<string, LabeledAnswer>;
   answeredCount: number;
+  /** Las preguntas que vio y las que completó (métricas por pregunta). El puerto las UNE con lo que ya había. */
+  seenFields: string[];
+  answeredFields: string[];
   lastFieldKey: string | null;
   stepIndex: number | null;
   attribution: Record<string, unknown>;
@@ -86,8 +89,10 @@ export async function savePartial(ports: PartialPorts, input: PartialInput): Pro
   const answersIn = applyHiddenSources(form.fields, payload.answers, attribution);
   const defaultCountry = countryFromTimezone(payload.client_meta?.timezone) ?? countryFromTimezone(form.workspaceTimezone) ?? null;
   const { values, labeled, count } = partialAnswers(form.fields, answersIn, { defaultCountry });
-  // Nada respondido todavía (solo ocultos de la URL): no se crea una fila vacía por cada visita.
-  if (count === 0) return { status: 204, result: "empty" };
+  const { seen, answered } = seenAndAnswered(form.fields, payload.seen_fields, values);
+  // Ni vio ni respondió nada (solo ocultos de la URL): no se crea una fila. Una visita que solo VIO preguntas sí
+  // (para el abandono por pregunta), pero no cuenta como incompleta ni agenda «sin terminar».
+  if (count === 0 && seen.length === 0) return { status: 204, result: "empty" };
 
   const origin = payload.origin ?? "public_page";
   const saved = await ports.save({
@@ -97,6 +102,8 @@ export async function savePartial(ports: PartialPorts, input: PartialInput): Pro
     sessionId: payload.session_id,
     answers: labeled,
     answeredCount: count,
+    seenFields: seen,
+    answeredFields: answered,
     lastFieldKey: lastFieldKey(form.fields, values, payload.last_field_key),
     stepIndex: payload.step_index ?? null,
     attribution,
@@ -111,6 +118,6 @@ export async function savePartial(ports: PartialPorts, input: PartialInput): Pro
   });
   if (!saved.ok) return saved.reason === "completed" ? { status: 204, result: "completed" } : { status: 500, result: "failed" };
 
-  await ports.scheduleAbandonCheck({ partialId: saved.id, formId: form.id, minutes: await ports.abandonMinutes(form.id) });
+  if (count > 0) await ports.scheduleAbandonCheck({ partialId: saved.id, formId: form.id, minutes: await ports.abandonMinutes(form.id) });
   return { status: 204, result: "saved" };
 }

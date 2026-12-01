@@ -283,6 +283,7 @@ export function PublicForm({ form, params, mode, explicitPrefill, preview = fals
         answers: snapshot.answers,
         ...(snapshot.lastFieldKey ? { last_field_key: snapshot.lastFieldKey } : {}),
         ...(snapshot.stepIndex !== undefined ? { step_index: snapshot.stepIndex } : {}),
+        ...(snapshot.seenFields?.length ? { seen_fields: snapshot.seenFields } : {}),
         honeypot,
         attribution: collectAttribution(),
         client_meta: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, locale: navigator.language },
@@ -292,20 +293,55 @@ export function PublicForm({ form, params, mode, explicitPrefill, preview = fals
     },
   });
 
-  // Cada cambio: se guarda en este navegador (para retomar) y se agenda el guardado en el servidor. Recién después de
-  // que la persona tocó algo: abrir la página con datos en la URL no crea una incompleta.
+  // Las preguntas que la persona VIO (abandono por pregunta): en pasos, la que se muestra; en una página, la que
+  // aparece en pantalla al bajar. Se guardan para mandarlas con el guardado parcial.
+  const [seenFields, setSeenFields] = useState<string[]>([]);
+  const markSeen = useCallback((key: string) => {
+    setSeenFields((prev) => (prev.includes(key) ? prev : [...prev, key]));
+  }, []);
+  const currentStepKey = stepsMode && phase === "questions" ? keys[idx] : undefined;
+  const keysSignature = keys.join("|");
   useEffect(() => {
-    if (preview || !touched.current || !partialSid.current) return;
-    writeFormSession(browserStore(), form.slug, {
-      sid: partialSid.current,
-      versionId: form.version_id,
-      answers: answersToStore(answers, hiddenKeys),
-      stepIndex: idx,
-      started: phase !== "welcome",
-      savedAt: Date.now(),
+    if (currentStepKey) markSeen(currentStepKey);
+  }, [currentStepKey, markSeen]);
+  useEffect(() => {
+    if (preview || stepsMode || typeof IntersectionObserver === "undefined" || !formRef.current) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const key = (entry.target as HTMLElement).dataset.field;
+          if (entry.isIntersecting && key) markSeen(key);
+        }
+      },
+      { threshold: 0.5 },
+    );
+    formRef.current.querySelectorAll<HTMLElement>("[data-field]").forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+    // Se vuelve a mirar cuando cambian las preguntas visibles (una condición puede mostrar una nueva).
+  }, [preview, stepsMode, keysSignature, markSeen]);
+
+  // Cada cambio: se agenda el guardado en el servidor (respuestas y preguntas vistas) y, recién después de que la
+  // persona tocó algo, se guarda en este navegador para retomar.
+  useEffect(() => {
+    if (preview || !partialSid.current) return;
+    if (!touched.current && seenFields.length === 0) return;
+    if (touched.current) {
+      writeFormSession(browserStore(), form.slug, {
+        sid: partialSid.current,
+        versionId: form.version_id,
+        answers: answersToStore(answers, hiddenKeys),
+        stepIndex: idx,
+        started: phase !== "welcome",
+        savedAt: Date.now(),
+      });
+    }
+    updatePartial({
+      answers: touched.current ? answersForSubmit(fields, answers) : {},
+      seenFields,
+      lastFieldKey: lastFieldKey.current,
+      stepIndex: stepsMode ? idx : undefined,
     });
-    updatePartial({ answers: answersForSubmit(fields, answers), lastFieldKey: lastFieldKey.current, stepIndex: stepsMode ? idx : undefined });
-  }, [answers, idx, phase, preview, form.slug, form.version_id, hiddenKeys, fields, stepsMode, updatePartial]);
+  }, [answers, idx, phase, preview, form.slug, form.version_id, hiddenKeys, fields, stepsMode, updatePartial, seenFields]);
 
   /** «Empezar de nuevo»: se borra lo de este navegador y arranca una visita nueva (la anterior queda como incompleta). */
   function restart() {
@@ -321,6 +357,7 @@ export function PublicForm({ form, params, mode, explicitPrefill, preview = fals
     setStepIndex(0);
     setPhase(welcomeOn ? "welcome" : "questions");
     setResumed(false);
+    setSeenFields([]);
   }
 
   /** Ir a otra pregunta: guarda lo de la anterior en el momento. */

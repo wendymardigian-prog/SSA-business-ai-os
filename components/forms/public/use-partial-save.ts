@@ -8,7 +8,8 @@ import { useCallback, useEffect, useRef } from "react";
  *   - enseguida, cuando la persona sale de un campo o cambia de paso (`flush`);
  *   - 1,5 s después del último cambio, para lo que no tiene «salir» (un clic en una opción);
  *   - al ocultar o cerrar la pestaña, con `keepalive` (llega aunque la página se cierre).
- * Solo manda si algo cambió desde el último envío que salió bien. Un fallo de red o del servidor reintenta a los 2, 5 y
+ * También manda las preguntas que la persona VIO, para el abandono por pregunta. Solo manda si algo cambió desde el
+ * último envío que salió bien. Un fallo de red o del servidor reintenta a los 2, 5 y
  * 15 segundos; un 4xx no (el pedido está mal o el formulario cambió). Nunca le muestra nada a la persona.
  */
 
@@ -17,6 +18,8 @@ const RETRY_MS = [2000, 5000, 15000];
 
 export interface PartialSnapshot {
   answers: Record<string, unknown>;
+  /** Las preguntas que la persona vio (abandono por pregunta). */
+  seenFields?: string[];
   lastFieldKey?: string;
   stepIndex?: number;
 }
@@ -46,8 +49,10 @@ export function usePartialSave(options: {
       clearTimer();
       const snapshot = latest.current;
       if (!enabled || !snapshot) return;
-      const fingerprint = JSON.stringify(snapshot.answers);
-      if (fingerprint === lastSent.current || fingerprint === "{}") return;
+      const seen = snapshot.seenFields ?? [];
+      if (Object.keys(snapshot.answers).length === 0 && seen.length === 0) return;
+      const fingerprint = JSON.stringify([snapshot.answers, seen]);
+      if (fingerprint === lastSent.current) return;
       if (sending.current && !keepalive) {
         timer.current = setTimeout(() => void send(), 300);
         return;

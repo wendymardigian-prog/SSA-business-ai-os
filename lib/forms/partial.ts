@@ -23,6 +23,8 @@ export const partialPayloadSchema = z.object({
   answers: z.record(z.string(), z.unknown()),
   last_field_key: z.string().max(60).optional(),
   step_index: z.number().int().min(0).max(500).optional(),
+  // Las preguntas que la visita VIO (métricas por pregunta): solo claves, nunca valores.
+  seen_fields: z.array(z.string().min(1).max(60)).max(200).optional(),
   honeypot: z.string().max(500).optional(),
   attribution: z.unknown().optional(),
   client_meta: z
@@ -54,6 +56,23 @@ export function partialAnswers(
   }
   const counted = fields.filter((f) => f.type !== "hidden" && f.key in values).length;
   return { values, labeled: toLabeledAnswers(fields, values), count: counted };
+}
+
+/**
+ * Qué preguntas vio y cuáles completó la visita (métricas por pregunta). Solo claves de preguntas con interfaz (un
+ * oculto no cuenta) que existen en la versión; una completada cuenta también como vista.
+ */
+export function seenAndAnswered(fields: FormField[], seenRaw: string[] | undefined, values: Record<string, unknown>): { seen: string[]; answered: string[] } {
+  const visibleKeys = fields.filter((f) => f.type !== "hidden").map((f) => f.key);
+  const answered = visibleKeys.filter((key) => key in values);
+  const claimed = new Set(seenRaw ?? []);
+  const seen = visibleKeys.filter((key) => claimed.has(key) || answered.includes(key));
+  return { seen, answered };
+}
+
+/** La unión de dos listas de claves, sin repetir y en el orden en que aparecen. */
+export function unionKeys(a: readonly string[] | null | undefined, b: readonly string[] | null | undefined): string[] {
+  return [...new Set([...(a ?? []), ...(b ?? [])])];
 }
 
 /** La última pregunta respondida (en el orden del formulario) o la que mandó el navegador si existe. */

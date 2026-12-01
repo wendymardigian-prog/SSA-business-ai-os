@@ -6,6 +6,8 @@ import { FilterSelect, useUrlFilters } from "@/components/agents/filters";
 import { formatPercent, PERIOD_OPTIONS, summarize, type DailyRow, type Period } from "@/lib/forms/metrics";
 import type { MetricasDelFormulario } from "@/lib/forms/field-metrics";
 import { Tip } from "@/components/ui/tooltip";
+import type { FunnelRow } from "@/lib/forms/question-funnel";
+import { QuestionFunnel } from "./question-funnel";
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -31,6 +33,7 @@ export function MetricsView({
   activePreset,
   incomplete,
   formId,
+  questionFunnel,
 }: {
   /** La barra del editor (la arma el servidor: plano formularios-ui, F7). */
   header: React.ReactNode;
@@ -44,6 +47,8 @@ export function MetricsView({
   /** 00541: las que quedaron sin terminar en el período. `null` = no se pudo contar. */
   incomplete?: number | null;
   formId?: string;
+  /** 00541: vistas, completadas y abandono por pregunta. */
+  questionFunnel?: FunnelRow[];
 }) {
   const url = useUrlFilters();
   const total = summarize(rows);
@@ -151,6 +156,8 @@ export function MetricsView({
               </details>
             </section>
           )}
+
+          {questionFunnel && <QuestionFunnel rows={questionFunnel} />}
 
           {hasAnyAnswers && (
             <section className="space-y-4" aria-labelledby="por-campo">

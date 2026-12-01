@@ -212,7 +212,7 @@ export interface SubmitPorts {
    * Respuestas parciales (00541): la visita que envió pasa a `completed` y se cancelan las automatizaciones de «sin
    * terminar» que estaban esperando. No lanza. Opcional para los puertos de prueba.
    */
-  completePartial?(input: { formId: string; sessionId: string; submissionId: string }): Promise<void>;
+  completePartial?(input: { formId: string; sessionId: string; submissionId: string; answeredKeys: string[] }): Promise<void>;
 }
 
 export interface EndContextData {
@@ -632,7 +632,8 @@ export async function submitForm(ports: SubmitPorts, input: SubmitInput): Promis
   if (!saved.duplicate) await afterSave(ports, form, saved, attribution, values, input);
   if (payload.partial_session_id && ports.completePartial) {
     try {
-      await ports.completePartial({ formId: form.id, sessionId: payload.partial_session_id, submissionId: saved.submissionId });
+      const answeredKeys = form.fields.filter((f) => f.type !== "hidden" && f.key in values).map((f) => f.key);
+      await ports.completePartial({ formId: form.id, sessionId: payload.partial_session_id, submissionId: saved.submissionId, answeredKeys });
     } catch {
       console.error(`[forms] no pude cerrar la incompleta (form=${form.id})`);
     }

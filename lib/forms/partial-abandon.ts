@@ -23,7 +23,7 @@ import { formTouch } from "@/lib/contacts/touch-entry";
 import { setEmailStatus } from "@/lib/email/subscription";
 import { parseStoredContactConfig } from "./contact-config";
 import { applyContactMappingDetailed } from "./contact-mapping";
-import { abandonDecision, contactDefaultsFromHint, identityFromHint, parsePartialSettings } from "./partial";
+import { abandonDecision, contactDefaultsFromHint, identityFromHint, parsePartialSettings, unionKeys } from "./partial";
 import { addressSeenBefore, fieldsOf, loadCustomFields } from "./server-ports";
 
 type Db = SupabaseClient<Database>;
@@ -51,11 +51,12 @@ export type AbandonResult = "skipped" | "rescheduled" | "abandoned" | "abandoned
 export async function runAbandonCheck(service: Db, partialId: string, now = new Date()): Promise<AbandonResult> {
   const { data: row, error } = await service
     .from("form_partial_responses")
-    .select("id, workspace_id, form_id, form_version_id, status, updated_at, answers, attribution")
+    .select("id, workspace_id, form_id, form_version_id, status, updated_at, answers, attribution, answered_count")
     .eq("id", partialId)
     .maybeSingle();
   if (error) throw new Error(`no pude leer la incompleta (code=${error.code ?? "?"})`);
-  if (!row) return "skipped";
+  // Una visita que solo vio preguntas (sin responder ninguna) no es una incompleta.
+  if (!row || row.answered_count === 0) return "skipped";
 
   const { data: form, error: formError } = await service
     .from("forms")
@@ -196,10 +197,27 @@ async function afterContact(
  * Al enviar (después del commit, nunca frena el envío): la visita pasa a `completed` con su respuesta y se cancelan
  * las automatizaciones de «sin terminar» que todavía estaban esperando. Lo que ya se mandó no se deshace.
  */
-export async function completePartial(service: Db, args: { formId: string; sessionId: string; submissionId: string }): Promise<void> {
+export async function completePartial(
+  service: Db,
+  args: { formId: string; sessionId: string; submissionId: string; answeredKeys?: string[] },
+): Promise<void> {
+  // Lo enviado también cuenta como visto y completado en el abandono por pregunta.
+  const { data: current } = await service
+    .from("form_partial_responses")
+    .select("seen_fields, answered_fields")
+    .eq("form_id", args.formId)
+    .eq("session_id", args.sessionId)
+    .neq("status", "completed")
+    .maybeSingle();
+  const keys = args.answeredKeys ?? [];
   const { data: rows, error } = await service
     .from("form_partial_responses")
-    .update({ status: "completed", completed_at: new Date().toISOString(), submission_id: args.submissionId })
+    .update({
+      status: "completed",
+      completed_at: new Date().toISOString(),
+      submission_id: args.submissionId,
+      ...(current ? { seen_fields: unionKeys(current.seen_fields, keys), answered_fields: unionKeys(current.answered_fields, keys) } : {}),
+    })
     .eq("form_id", args.formId)
     .eq("session_id", args.sessionId)
     .neq("status", "completed")

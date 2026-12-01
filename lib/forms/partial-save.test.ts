@@ -67,6 +67,13 @@ describe("savePartial", () => {
     expect(saved).toHaveLength(0);
   });
 
+  it("una visita que solo vio preguntas se guarda para las métricas, pero no agenda «sin terminar»", async () => {
+    const { p, saved, scheduled } = ports();
+    expect(await savePartial(p, input({ session_id: SID, answers: {}, seen_fields: ["name", "email", "secret"] }))).toEqual({ status: 204, result: "saved" });
+    expect(saved[0]).toMatchObject({ answeredCount: 0, seenFields: ["name", "email"], answeredFields: [] });
+    expect(scheduled).toHaveLength(0);
+  });
+
   it("el honeypot se ignora en silencio", async () => {
     const { p, saved } = ports();
     expect(await savePartial(p, input({ session_id: SID, answers: { name: "Bot" }, honeypot: "spam" }))).toEqual({ status: 204, result: "ignored" });

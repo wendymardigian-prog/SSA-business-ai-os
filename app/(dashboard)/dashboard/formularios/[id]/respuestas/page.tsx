@@ -55,6 +55,8 @@ export default async function RespuestasPage({
       .select("id, status, updated_at, answered_count, last_field_key, answers, attribution, contact_id, submission_id")
       .eq("form_id", id)
       .eq("workspace_id", workspace.id)
+      // Una visita que solo vio preguntas (para el abandono por pregunta) no es una incompleta.
+      .gt("answered_count", 0)
       .order("updated_at", { ascending: false })
       .limit(INCOMPLETE_LIMIT + 1);
     const list = (partials ?? []).slice(0, INCOMPLETE_LIMIT);

@@ -190,6 +190,24 @@ try {
   const { data: moved } = await svc.from("form_partial_responses").select("contact_id").eq("id", row.id).single();
   check(moved?.contact_id === main!.id, "la incompleta pasa al contacto principal");
 
+  console.log("\n— Abandono por pregunta —");
+  const sid3 = randomUUID();
+  const onlySeen = await savePartial(ports, { slug, ip: `198.51.100.${ip++}`, userAgent: "verify", cookieHeader: null, payload: { session_id: sid3, version_id: version!.id, answers: {}, seen_fields: ["nombre"] } });
+  const { data: seenRow } = await svc.from("form_partial_responses").select("id, answered_count, seen_fields").eq("form_id", form!.id).eq("session_id", sid3).single();
+  check(onlySeen.result === "saved" && seenRow?.answered_count === 0 && seenRow.seen_fields.includes("nombre"), "una visita que solo vio la primera pregunta queda registrada");
+  const { data: noJob } = await svc.from("scheduled_jobs").select("id").eq("dedupe_key", `form_partial_abandon:${seenRow!.id}`);
+  check((noJob ?? []).length === 0, "y no agenda «sin terminar»");
+  const from = new Date(Date.now() - 86_400_000).toISOString();
+  const to = new Date(Date.now() + 86_400_000).toISOString();
+  const { data: funnelOwner } = await owner.client.rpc("form_question_funnel", { p_form_id: form!.id, p_from: from, p_to: to });
+  const nombre = (funnelOwner ?? []).find((r) => r.field_key === "nombre");
+  check(Number(nombre?.views) === 3 && Number(nombre?.completed) === 2, "cuenta por pregunta: 3 vistas y 2 completadas de «nombre»", JSON.stringify(nombre));
+  const { data: funnelMember } = await member.client.rpc("form_question_funnel", { p_form_id: form!.id, p_from: from, p_to: to });
+  check(Number((funnelMember ?? []).find((r) => r.field_key === "nombre")?.views) === 3, "un Member ve los totales (como las demás métricas)");
+  const outsider = await makeUser("partials-outsider");
+  const { data: funnelOutsider } = await outsider.client.rpc("form_question_funnel", { p_form_id: form!.id, p_from: from, p_to: to });
+  check((funnelOutsider ?? []).length === 0, "alguien de otro negocio no ve nada");
+
   console.log("\n— Base —");
   const checkDef = sql("select pg_get_constraintdef(oid) as d from pg_constraint where conname = 'triggers_type_check'");
   check(String(checkDef[0]?.d ?? "").includes("form_abandoned"), "triggers.type acepta form_abandoned");
