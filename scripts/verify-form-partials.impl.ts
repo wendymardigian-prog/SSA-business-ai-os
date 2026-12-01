@@ -152,7 +152,7 @@ try {
   const { data: flow } = await svc.from("flows").insert({ workspace_id: ws.id, name: "zz-test recuperacion", status: "published", nodes: [] as unknown as Json, edges: [] as unknown as Json }).select("id").single();
   const { data: session } = await svc
     .from("flow_sessions")
-    .insert({ flow_id: flow!.id, contact_id: after!.contact_id, status: "active", variables: {}, source_type: "form", source_id: after!.abandon_event_id })
+    .insert({ flow_id: flow!.id, channel_id: null, contact_id: after!.contact_id, status: "active", variables: {}, source_type: "form", source_id: after!.abandon_event_id })
     .select("id")
     .single();
   const { data: submission } = await svc
