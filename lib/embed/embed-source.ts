@@ -43,6 +43,8 @@ export interface EmbedElement extends FallbackElement {
   addEventListener?(type: string, cb: (ev: { key?: string; target?: unknown; preventDefault?: () => void }) => void): void;
   contentWindow?: { postMessage(message: unknown, targetOrigin: string): void } | null;
   closest?(selector: string): EmbedElement | null;
+  /** Dónde está en la pantalla (para `form:step`). Opcional: los entornos de prueba no lo tienen. */
+  getBoundingClientRect?(): { top: number };
 }
 
 export interface EmbedDocument {
@@ -55,6 +57,43 @@ export interface EmbedDocument {
   body: EmbedElement;
   head: EmbedElement;
   addEventListener(type: string, cb: (ev: { target?: unknown; preventDefault?: () => void; key?: string }) => void): void;
+}
+
+/** ¿El recuadro muestra un formulario (`/f/<slug>`) y no la Agenda? */
+export function isFormUrl(url: string): boolean {
+  return /\/f\/[a-z0-9-]{3,60}(?:[?#]|$)/.test(url);
+}
+
+/** El alto del recuadro de un formulario: lo que mide su contenido, pero nunca menos que el mínimo del contenedor. */
+export function formFrameHeight(contentHeight: number, containerMin: number): number {
+  return Math.max(Math.ceil(contentHeight), Math.max(0, Math.floor(containerMin) || 0));
+}
+
+/** El alto mínimo (en px) que la web le dio al contenedor del recuadro. 0 si no se puede saber. Nunca lanza. */
+export function containerMinHeight(container: EmbedElement, win: Pick<EmbedWindow, "getComputedStyle">): number {
+  try {
+    const computed = win.getComputedStyle?.(container)?.minHeight;
+    const inline = (container.style as Record<string, string> | undefined)?.minHeight;
+    const value = Number.parseFloat(String(computed ?? inline ?? ""));
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Margen que se deja arriba del recuadro al subir hasta él (`form:step`). */
+export const FORM_STEP_TOP_MARGIN = 16;
+
+/** Sube la página hasta el recuadro solo si su parte de arriba quedó fuera de la pantalla. Nunca lanza. */
+export function scrollFrameIntoView(iframe: Pick<EmbedElement, "getBoundingClientRect">, win: Pick<EmbedWindow, "scrollBy">): boolean {
+  try {
+    const top = iframe.getBoundingClientRect?.().top;
+    if (typeof top !== "number" || !Number.isFinite(top) || top >= 0 || !win.scrollBy) return false;
+    win.scrollBy({ top: top - FORM_STEP_TOP_MARGIN, behavior: "smooth" });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Lo que espera `form:navigate` cuando la web escucha `form:submitted`: le alcanza al Pixel para salir. */
@@ -71,6 +110,10 @@ export interface EmbedWindow {
   setTimeout(cb: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
   location: { href: string; search: string; hostname?: string; assign?(url: string): void };
+  /** Para el alto de un formulario: el mínimo que la web le dio al contenedor. Opcional en las pruebas. */
+  getComputedStyle?(el: EmbedElement): { minHeight?: string } | null;
+  /** Para `form:step`: subir hasta el recuadro. Opcional: los entornos de prueba no lo tienen. */
+  scrollBy?(options: { top: number; behavior?: "smooth" | "auto" }): void;
   /** El `localStorage` de la web que contiene el script: ahí se guarda la atribución (`ssa_attr`). Puede lanzar o faltar. */
   localStorage?: { getItem(key: string): string | null; setItem(key: string, value: string): void };
   Agenda?: AgendaGlobal;
@@ -449,10 +492,25 @@ export class EmbedRuntime {
     }
     if (msg.type === "agenda:height") {
       const h = typeof msg.payload === "number" ? msg.payload : Number((msg.payload as { height?: number })?.height);
-      if (frame && Number.isFinite(h) && h > 0 && frame.container === this.inlineContainer) style(frame.iframe, { height: `${Math.ceil(h)}px` });
+      if (frame && Number.isFinite(h) && h > 0 && frame.container === this.inlineContainer) {
+        // Un formulario avisa el alto de su contenido (también para achicar): el recuadro llena al menos el alto mínimo
+        // que la web le dio a su contenedor (así la tarjeta no cambia de tamaño en cada paso ni queda una franja vacía)
+        // y crece si una pregunta no entra. La Agenda conserva lo de siempre.
+        if (isFormUrl(frame.openUrl)) {
+          style(frame.iframe, { height: `${formFrameHeight(h, containerMinHeight(frame.container, this.env.window))}px`, minHeight: "0" });
+        } else {
+          style(frame.iframe, { height: `${Math.ceil(h)}px` });
+        }
+      }
       return;
     }
     if (msg.type === "agenda:ui") return;
+    if (msg.type === "form:step") {
+      // Un formulario de varios pasos cambió de pregunta: si la parte de arriba del recuadro quedó fuera de la
+      // pantalla (pasa en el celular, después de una pregunta larga), se sube hasta ahí. Si se ve, no se mueve nada.
+      if (frame && frame.container === this.inlineContainer) scrollFrameIntoView(frame.iframe, this.env.window);
+      return;
+    }
     if (msg.type === "form:navigate") {
       // Un formulario insertado que lleva a otra página cambia la página ENTERA, no solo el recuadro.
       const url = navigateTarget(msg.payload);

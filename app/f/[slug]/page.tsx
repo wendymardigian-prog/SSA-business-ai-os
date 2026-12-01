@@ -90,7 +90,7 @@ export default async function PublicFormPage({
   // Una encuesta de "una vez por contacto" con el link firmado de quien ya respondió: se dice antes del formulario.
   if (!preview && form.type === "survey" && query.c && (await isAlreadyAnswered(service, slug, query.c))) {
     return (
-      <main className={embed ? "px-1 py-1" : "px-4 py-8"}>
+      <main data-embed-content className={embed ? "px-1 py-1" : "px-4 py-8"}>
         <div className="mx-auto w-full max-w-[640px] py-10 text-center">
           <CheckCircle2 className="mx-auto h-12 w-12 text-green-500" aria-hidden="true" />
           <h1 className="mt-3 text-xl font-semibold">Ya respondiste, ¡gracias!</h1>
@@ -103,7 +103,7 @@ export default async function PublicFormPage({
   // esa página ya tiene su marca. `business_logo_url` ya viene null si el formulario lo tiene apagado.
   const logo = !embed ? form.business_logo_url : null;
   return (
-    <main className={embed ? "px-1 py-1" : "px-4 py-8"}>
+    <main data-embed-content className={embed ? "px-1 py-1" : "px-4 py-8"}>
       {/* Fuera de un iframe, la página anota de dónde vino la persona (cookie `ssa_attr`). */}
       {!embed && !preview && <AttributionTracker />}
       {logo && (

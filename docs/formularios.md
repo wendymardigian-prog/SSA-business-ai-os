@@ -197,6 +197,8 @@ un campo.
 
 El mismo `embed.js` de la Agenda con el link `f/<slug>`, el modo botón flotante y el seguimiento. Para páginas del propio proyecto: `<Formulario slug="…" />` ([sitio.md](sitio.md)).
 
+**El alto y los pasos en un embed (1/12/2026).** El formulario avisa hasta dónde termina su contenido (`<main data-embed-content>`, `embedHeight` con `fitContent`): medir la página no servía porque su marco tiene `min-h-dvh`, que dentro de un iframe es el propio iframe, y el recuadro nunca achicaba. `embed.js` le da al iframe de un formulario `max(contenido, alto mínimo del contenedor de la web)` (`formFrameHeight`): la tarjeta no cambia de tamaño en cada paso y solo crece si una pregunta no entra. La Agenda mide como siempre. Al cambiar de pregunta, el formulario no hace scroll desde el iframe: emite `form:step` (sin datos) y `embed.js` sube la página hasta el recuadro solo si su parte de arriba quedó fuera de la pantalla (`scrollFrameIntoView`). Una opción, estrellas o NPS pasan solos en 250 ms; la última pregunta espera el botón.
+
 **Aviso de envío para el Pixel de la web (1/12/2026).** Un formulario embebido que se envía bien emite `form:submitted` (`Agenda("on", { action: "form:submitted", callback })`) con `{ form, continues, metaEventId }`:
 
 - `form` es el slug.
