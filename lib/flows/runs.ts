@@ -72,6 +72,7 @@ const END_REASON_LABELS: Record<string, string> = {
   ai_failed: "No se pudo generar la respuesta con IA.",
   job_failed: "No se pudo retomar después de una espera.",
   reprocessed: "Se canceló porque el webhook se volvió a procesar.",
+  form_completed: "Se canceló porque la persona terminó y envió el formulario.",
 };
 
 export function runEndReasonLabel(reason: string | null | undefined): string | null {

@@ -184,7 +184,11 @@ puras viven en `lib/calls/automation/triggers.ts`; el registro solo declara.
   `call_linked` en la ingesta (`onLinked`), al importar con contacto y al
   vincular a mano.
 
-## Formularios: los triggers `form_submitted`, `survey_answered` y `contract_signed`
+## Formularios: los triggers `form_submitted`, `survey_answered`, `contract_signed` y `form_abandoned`
+
+`form_abandoned` viaja con `partial_id` (no `submission_id`) y lee la incompleta; sus variables son las mismas
+(`form.*`, `answer.*`) más `partial.id`, `partial.last_question` y `partial.answered_count`, y `submission.url` lleva a
+«Incompletas». Si la persona termina el formulario, las ejecuciones que esperaban se cancelan (`end_reason = form_completed`).
 
 Tres tipos de trigger (`lib/flow-engine/registry/form-triggers.ts`), `scope: "event"`,
 prioridad 45. Las reglas puras viven en `lib/forms/automation/triggers.ts` y la
@@ -196,6 +200,7 @@ registro solo declara.
 | `form_submitted` | Se envía un formulario **personalizado** y la respuesta tiene contacto | `form_ids[]`, `answer_conditions` |
 | `survey_answered` | Se responde una **encuesta** y la respuesta tiene contacto | `form_ids[]`, `score {operator: lte\|gte\|eq, value}`, `nps_categories[]`, `survey_categories[]`, `answer_conditions` |
 | `contract_signed` | Se firma un **contrato** (cuando la firma quedó guardada; no espera al PDF) | `form_ids[]` |
+| `form_abandoned` | «Formulario sin terminar» (00541): alguien dejó un dato para identificarlo y no envió en el tiempo del formulario | `form_ids[]`, `answer_conditions` (sobre lo que completó) |
 
 - **Un solo evento por respuesta**, según el tipo del formulario: así un mismo envío
   no dispara dos flujos. Los emite `submit_form_response` (00156; el de contrato lo
