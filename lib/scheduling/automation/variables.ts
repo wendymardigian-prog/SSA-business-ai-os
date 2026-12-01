@@ -10,6 +10,7 @@
 import type { Booking, EventType } from "../types";
 import { formatDateLong, formatDateTimeWithZone, formatSlotLabel } from "../booker/format";
 import { bookingLocationText } from "../ics";
+import { relativeWhen } from "./relative-when";
 
 export interface BookingVariables {
   event_title: string;
@@ -17,6 +18,8 @@ export interface BookingVariables {
   category_type: string;
   start_invitee: string;
   start_host: string;
+  /** «hoy a las 15:00», «mañana a las 10:30» o «el jueves 3/12 a las 15:00», en la zona de quien atiende (`relative-when.ts`). */
+  when_host: string;
   date_invitee: string;
   time_invitee: string;
   invitee_timezone: string;
@@ -45,6 +48,7 @@ export const BOOKING_VARIABLE_KEYS: (keyof Omit<BookingVariables, "answers">)[] 
   "category_type",
   "start_invitee",
   "start_host",
+  "when_host",
   "date_invitee",
   "time_invitee",
   "invitee_timezone",
@@ -73,7 +77,7 @@ export interface HostInfo {
 export interface VariablesOptions {
   /** URL pública base (dominio propio o NEXT_PUBLIC_APP_URL), sin barra final. */
   baseUrl: string;
-  /** El «ahora» con el que se cuentan los días desde que terminó la reunión. Solo lo usan los tests. */
+  /** El «ahora» con el que se cuentan los días desde que terminó la reunión y el «hoy / mañana». Solo lo usan los tests. */
   now?: Date;
 }
 
@@ -118,6 +122,7 @@ export function bookingVariables(
     category_type: booking.category_snapshot?.type_name ?? "",
     start_invitee: formatDateTimeWithZone(booking.start_at, inviteeTz),
     start_host: formatDateTimeWithZone(booking.start_at, hostTz),
+    when_host: relativeWhen(booking.start_at, hostTz, options.now ?? new Date()),
     date_invitee: formatDateLong(booking.start_at, inviteeTz),
     time_invitee: formatSlotLabel(booking.start_at, inviteeTz, "24h"),
     invitee_timezone: inviteeTz,

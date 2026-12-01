@@ -63,6 +63,14 @@ describe("buildContactVariables", () => {
     expect(contact.custom).toEqual({});
   });
 
+  it("el link a su WhatsApp: solo dígitos, del WhatsApp o del teléfono, y sin link para un @lid", () => {
+    expect(buildContactVariables(base).contact.whatsapp_link).toBe("https://wa.me/5491100000000");
+    const onlyPhone = buildContactVariables({ contact: { id: "c-3", display_name: "Ana", email: null, phone: "+506 8888-7777" } });
+    expect(onlyPhone.contact.whatsapp_link).toBe("https://wa.me/50688887777");
+    const lid = buildContactVariables({ contact: { id: "c-4", display_name: "Ana", email: null, phone: null, whatsapp_phone: "123456789012345@lid" } });
+    expect(lid.contact.whatsapp_link).toBe("");
+  });
+
   it("un nombre de relleno no se usa para saludar", () => {
     const { contact } = buildContactVariables({ contact: { id: "c-3", display_name: "Contacto de WhatsApp", email: null, phone: null } });
     expect(contact.first_name).toBe("");

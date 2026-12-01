@@ -71,6 +71,7 @@ const KNOWN_LABELS: Record<string, string> = {
   "contact.id": "ID del contacto",
   "contact.secondary_email": "Email secundario",
   "contact.whatsapp": "WhatsApp",
+  "contact.whatsapp_link": "Link a su WhatsApp",
   "contact.instagram": "Usuario de Instagram",
   "contact.tiktok": "Usuario de TikTok",
   "contact.twitter": "Usuario de X",
