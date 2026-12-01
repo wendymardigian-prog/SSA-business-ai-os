@@ -12,6 +12,7 @@ import { verifyPortalRequest } from "@/lib/portal-admin/portal-signature";
 import { buildPrompt, type PromptParts } from "@/lib/projects/prompt";
 import { readTextCapped } from "@/lib/http/read-capped";
 import { portalDenied } from "@/lib/portal-admin/denied";
+import { safeStoragePath } from "@/lib/portal-admin/storage-path";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,7 @@ export async function POST(request: NextRequest) {
   if (!parts.ok) return NextResponse.json(portalDenied(parts.error), { status: 403 });
 
   // Los textos: cada ruta es de la carpeta de ESTE proyecto (lo garantiza la base al guardar la versión).
-  const paths = [...parts.data.documents.map((d) => d.version?.path), parts.data.requirements?.path].filter((p): p is string => typeof p === "string");
+  const paths = [...parts.data.documents.map((d) => d.version?.path), parts.data.requirements?.path].filter((p): p is string => safeStoragePath(p));
   const texts: Record<string, string> = {};
   await Promise.all(
     [...new Set(paths)].map(async (p) => {
