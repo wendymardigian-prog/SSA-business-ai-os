@@ -25,7 +25,11 @@ export const EMBED_EVENTS = [
 export type EmbedEventName = (typeof EMBED_EVENTS)[number];
 
 /** Eventos internos del protocolo (no se exponen con `on`). */
-export const EMBED_INTERNAL_EVENTS = ["agenda:loaded", "agenda:height", "agenda:ui", "form:navigate"] as const;
+/**
+ * `form:step` (formulario de varios pasos): cambió la pregunta a la vista. Sin datos. La página que lo contiene sube
+ * hasta el recuadro solo si su parte de arriba quedó fuera de la pantalla.
+ */
+export const EMBED_INTERNAL_EVENTS = ["agenda:loaded", "agenda:height", "agenda:ui", "form:navigate", "form:step"] as const;
 export type EmbedInternalEventName = (typeof EMBED_INTERNAL_EVENTS)[number];
 
 export type EmbedMessageType = EmbedEventName | EmbedInternalEventName;

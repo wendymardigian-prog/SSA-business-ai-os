@@ -15,12 +15,15 @@ export function WelcomeScreen({
   imageUrl,
   buttonLabel,
   onStart,
+  autoFocus = true,
 }: {
   title?: string;
   intro?: string;
   imageUrl?: string | null;
   buttonLabel: string;
   onStart: () => void;
+  /** Dentro de un embed, no: enfocar al cargar podría mover la página que lo contiene. */
+  autoFocus?: boolean;
 }) {
   return (
     <div className="space-y-6 py-4 text-center sm:py-8">
@@ -35,7 +38,7 @@ export function WelcomeScreen({
       <button
         type="button"
         onClick={onStart}
-        autoFocus
+        autoFocus={autoFocus}
         className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-medium text-primary-foreground hover:opacity-90"
       >
         {buttonLabel}

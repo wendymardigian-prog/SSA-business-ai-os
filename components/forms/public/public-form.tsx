@@ -121,6 +121,9 @@ function browserStore(): KeyValueStore | null {
 
 type Phase = "welcome" | "questions" | "final";
 
+/** Lo que espera una opción elegida antes de pasar sola a la siguiente: lo justo para que se vea marcada. */
+const AUTO_ADVANCE_MS = 250;
+
 function sendBeacon(slug: string, kind: "view" | "start", sid: string, origin: FormMode) {
   // Un error acá no se le muestra a nadie.
   try {
@@ -178,7 +181,8 @@ export function PublicForm({ form, params, mode, explicitPrefill, preview = fals
 
   // En un iframe avisa el alto (mismo protocolo que la Agenda) y, al llevar a otra página, le pide a la web que lo
   // contiene que cambie entera.
-  const bridge = useEmbedBridge(mode === "embed");
+  // `fitContent`: el recuadro mide lo justo y también achica (una pregunta por pantalla cambia de alto en cada paso).
+  const bridge = useEmbedBridge(mode === "embed", undefined, { fitContent: true });
   const [leaving, setLeaving] = useState<RenderedSuccess | null>(null);
   const inIframe = typeof window !== "undefined" && window.self !== window.top;
 
@@ -369,16 +373,22 @@ export function PublicForm({ form, params, mode, explicitPrefill, preview = fals
     setPhase("questions");
   }
 
-  // Al cambiar de pregunta, el foco va a la nueva (teclado y lectores de pantalla).
+  // Al cambiar de pregunta, el foco va a la nueva (teclado y lectores de pantalla). Dentro de un embed no se hace scroll
+  // desde el iframe (podría mover la página de golpe): se le avisa a la página con `form:step` y ella sube hasta el
+  // recuadro solo si quedó fuera de la pantalla. Fuera de un embed, solo se mueve si el formulario no se ve.
+  const emitStep = bridge.emit;
   useEffect(() => {
     if (!stepsMode || !navigated.current) return;
     window.requestAnimationFrame(() => {
       const box = formRef.current?.querySelector<HTMLElement>("[data-step-field]");
       const target = box?.querySelector<HTMLElement>("input:not([type=hidden]), textarea, select, button");
       target?.focus({ preventScroll: true });
-      formRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+      if (mode === "embed") emitStep("form:step", { form: form.slug });
+      else formRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     });
-  }, [idx, phase, stepsMode]);
+    // `emitStep` cambia en cada render (el puente se arma de nuevo): no es una razón para volver a correr.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idx, phase, stepsMode, mode, form.slug]);
 
   /** Valida las preguntas (lo mismo que el servidor); marca los errores y lleva a la primera. */
   function fieldsAreValid(timezone: string): boolean {
@@ -659,6 +669,7 @@ export function PublicForm({ form, params, mode, explicitPrefill, preview = fals
             intro={design.intro}
             imageUrl={design.welcome?.imageUrl}
             buttonLabel={welcomeLabelOf({ buttonLabel: design.welcome?.buttonLabel ?? "" })}
+            autoFocus={mode !== "embed"}
             onStart={() => {
               onInteract();
               touched.current = true;
@@ -680,7 +691,14 @@ export function PublicForm({ form, params, mode, explicitPrefill, preview = fals
       <form ref={formRef} onSubmit={handleSubmit} onBlur={flushPartial} noValidate className={cn(wrapper, "space-y-6")}>
         {previewNotice}
         {resumed && <ResumeNotice onRestart={restart} />}
-        <StepProgress index={phase === "final" ? keys.length : idx} total={Math.max(total, 1)} title={design.title} />
+        {/* Sin pantalla de inicio, el título y la intro van arriba de la PRIMERA pregunta (después, solo la barra). */}
+        {!welcomeOn && phase === "questions" && idx === 0 && (design.title || design.intro) && (
+          <header className="space-y-2">
+            {design.title && <h1 className="text-2xl font-bold">{design.title}</h1>}
+            {design.intro && <p className="whitespace-pre-line text-sm text-muted-foreground">{design.intro}</p>}
+          </header>
+        )}
+        <StepProgress index={phase === "final" ? keys.length : idx} total={Math.max(total, 1)} title={!welcomeOn && idx === 0 && phase === "questions" ? undefined : design.title} />
 
         {phase === "final" && isContract && form.contract ? (
           <>
@@ -713,7 +731,7 @@ export function PublicForm({ form, params, mode, explicitPrefill, preview = fals
                   setValue(current.key, value);
                   // Una opción, estrellas o NPS pasan solos a la siguiente (nunca en la última: enviar es a propósito).
                   if (!onLastQuestion && shouldAutoAdvance(current, previous, value)) {
-                    window.setTimeout(() => formRef.current?.requestSubmit(), 350);
+                    window.setTimeout(() => formRef.current?.requestSubmit(), AUTO_ADVANCE_MS);
                   }
                 }}
                 error={errors[current.key]}

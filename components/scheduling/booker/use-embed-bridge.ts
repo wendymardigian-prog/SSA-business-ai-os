@@ -16,7 +16,24 @@ export interface EmbedBridge {
   emit: (type: EmbedMessageType, payload: unknown) => void;
 }
 
-export function useEmbedBridge(enabled: boolean, onUi?: (ui: { theme?: string; brandColor?: string }) => void): EmbedBridge {
+export interface EmbedBridgeOptions {
+  /**
+   * Medir el CONTENIDO y no la ventana (formularios, 00541). `documentElement.scrollHeight` nunca baja de la altura
+   * que ya tiene el iframe: el recuadro crecía pero no achicaba, y un formulario de varios pasos dejaba un hueco en
+   * blanco después de una pregunta larga. `body` no tiene alto mínimo, así que su `scrollHeight` sí achica (y cuenta lo
+   * que se desborda). La Agenda sigue midiendo como siempre.
+   */
+  fitContent?: boolean;
+}
+
+/** El alto que se le avisa a la página que contiene el iframe. Puro. */
+export function embedHeight(doc: { documentElement: { scrollHeight: number }; body: { scrollHeight: number } | null }, fitContent: boolean): number {
+  if (fitContent && doc.body) return doc.body.scrollHeight;
+  return doc.documentElement.scrollHeight;
+}
+
+export function useEmbedBridge(enabled: boolean, onUi?: (ui: { theme?: string; brandColor?: string }) => void, options: EmbedBridgeOptions = {}): EmbedBridge {
+  const fitContent = options.fitContent === true;
   const side = useRef<IframeSide | null>(null);
   const uiRef = useRef(onUi);
   // En un efecto y no durante el render: tocar un ref mientras se renderiza es
@@ -39,16 +56,18 @@ export function useEmbedBridge(enabled: boolean, onUi?: (ui: { theme?: string; b
     connection.ready();
     connection.emit("agenda:bookerReady", {});
 
-    const observer = new ResizeObserver(() => connection.sendHeight(document.documentElement.scrollHeight));
+    const send = () => connection.sendHeight(embedHeight(document, fitContent));
+    const observer = new ResizeObserver(send);
     observer.observe(document.documentElement);
-    connection.sendHeight(document.documentElement.scrollHeight);
+    if (fitContent) observer.observe(document.body);
+    send();
 
     return () => {
       observer.disconnect();
       connection.stop();
       side.current = null;
     };
-  }, [enabled]);
+  }, [enabled, fitContent]);
 
   return {
     emit: (type, payload) => side.current?.emit(type, payload),
