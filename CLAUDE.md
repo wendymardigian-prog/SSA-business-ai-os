@@ -2763,7 +2763,7 @@ MCP_APP_URL=http://localhost:3000 node scripts/verify-mcp.mjs --remota   # permi
 
 ## Migración
 
-`00541_form_partial_responses` (aditiva: `forms.partial_settings`, la tabla, `can_see_form_partial`, `get_public_form` con la presentación —la vieja en su cabecera—, el CHECK de `triggers.type` + `form_abandoned` armado desde la base, la fusión por trigger y `form_question_funnel`) va **ANTES** de desplegar el código. Ensayada en una transacción que se deshizo sola y **sin aplicar todavía**. **La próxima libre es la `00542`** (confirmar con el registro de la base y las ramas locales).
+`00541_form_partial_responses` (aditiva: `forms.partial_settings`, la tabla, `can_see_form_partial`, `get_public_form` con la presentación —la vieja en su cabecera—, el CHECK de `triggers.type` + `form_abandoned` armado desde la base, la fusión por trigger y `form_question_funnel`) va **ANTES** de desplegar el código. Ensayada en una transacción que se deshizo sola, **aplicada y registrada** el 1/12/2026 UTC (versión `20261201151826`), con `verify-form-partials` en verde (salvo la huella vieja de `find_or_create_contact`, que viene de la 00373). **La próxima libre es la `00542`** (confirmar con el registro de la base y las ramas locales).
 
 ```
 node scripts/verify-form-partials.mjs
