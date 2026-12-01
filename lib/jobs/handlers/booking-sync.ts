@@ -20,6 +20,8 @@ import { bookingPublicUrl, publicBaseUrl } from "@/lib/scheduling/public-url";
 import { formatDateTimeWithZone } from "@/lib/scheduling/booker/format";
 import { isValidTimeZone } from "@/lib/timezone";
 import { guestEmailsSuppressed } from "@/lib/scheduling/booking/guest-email-limit";
+import { getDmLink } from "@/lib/contacts/links";
+import { loadBookingFormAnswers } from "@/lib/forms/booking-answers"; // @plantilla-quitar(formularios)
 
 type Db = SupabaseClient<Database>;
 
@@ -38,9 +40,11 @@ export interface SyncPayload {
    * libera la copia del organizador, también sin avisar. "rehost": reasignar
    * creando una reunión nueva en el calendario del nuevo anfitrión (Meet
    * nuevo) y borrando la anterior con la cuenta de quien la creó; Google le
-   * avisa al invitado las dos cosas.
+   * avisa al invitado las dos cosas. "refresh_description": vuelve a escribir
+   * solo la descripción (por ejemplo, cuando la reunión quedó unida a su
+   * respuesta de formulario), sin avisar al invitado.
    */
-  action: "create" | "update" | "delete" | "release" | "occupy" | "reassign" | "rehost";
+  action: "create" | "update" | "delete" | "release" | "occupy" | "reassign" | "rehost" | "refresh_description";
   attempt?: number;
   /** Solo para "reassign". */
   new_host_email?: string | null;
@@ -60,7 +64,33 @@ export function nextSyncRunAt(attempt: number, now: Date = new Date()): Date | n
   return minutes === undefined ? null : new Date(now.getTime() + minutes * 60_000);
 }
 
-/** La descripcion del evento de Google: lo que el anfitrion ya puede ver. */
+/** Un bloque extra de la descripción (hoy: las respuestas del formulario del que viene la reunión). */
+export interface DescriptionSection {
+  title: string;
+  lines: Array<{ key?: string; label: string; value: string }>;
+}
+
+/** Escapa un texto para la descripción en HTML de Google (acepta `<a>`, `<b>` y `<br>`). */
+export function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function link(href: string, text: string): string {
+  return `<a href="${escapeHtml(href)}">${escapeHtml(text)}</a>`;
+}
+
+/** Para no repetir un dato: minúsculas, sin espacios de más; un teléfono, solo sus dígitos. */
+function sameValueKey(value: string): string {
+  const trimmed = value.trim().toLowerCase();
+  return /^[+\d\s().-]{7,}$/.test(trimmed) ? trimmed.replace(/\D/g, "") : trimmed;
+}
+
+/**
+ * La descripcion del evento de Google: lo que el anfitrion ya puede ver. En HTML (Google la muestra con links): todo
+ * valor va escapado, el teléfono abre WhatsApp (`wa.me`) y cada respuesta lleva el texto de su pregunta.
+ *
+ * OJO: la ve también la persona invitada (es su invitación).
+ */
 export function buildDescription(input: {
   bookerName: string | null;
   bookerEmail: string | null;
@@ -69,23 +99,90 @@ export function buildDescription(input: {
   manageUrl: string;
   /** "martes 6 de octubre, 14:00 (hora de Ciudad de México)", si el invitado esta en otra zona. */
   inviteeTime?: string | null;
+  /** El texto de cada pregunta de la agenda (`booking_fields`: identifier → label). Sin él, la clave. */
+  fieldLabels?: Record<string, string>;
+  /** Bloques extra, después de las respuestas de la agenda. */
+  sections?: DescriptionSection[];
 }): string {
+  const phoneLink = input.bookerPhone ? getDmLink("whatsapp", input.bookerPhone).url : null;
   const lines = [
-    input.inviteeTime ? `Hora del invitado: ${input.inviteeTime}` : null,
-    input.bookerName ? `Contacto: ${input.bookerName}` : null,
-    input.bookerEmail ? `Email: ${input.bookerEmail}` : null,
-    input.bookerPhone ? `Teléfono: ${input.bookerPhone}` : null,
+    input.inviteeTime ? `Hora del invitado: ${escapeHtml(input.inviteeTime)}` : null,
+    input.bookerName ? `Contacto: ${escapeHtml(input.bookerName)}` : null,
+    input.bookerEmail ? `Email: ${link(`mailto:${input.bookerEmail}`, input.bookerEmail)}` : null,
+    input.bookerPhone ? `Teléfono: ${phoneLink ? link(phoneLink, input.bookerPhone) : escapeHtml(input.bookerPhone)}` : null,
   ].filter(Boolean) as string[];
 
-  const answers = Object.entries(input.responses).filter(([key]) => !["name", "email", "phone"].includes(key));
+  // Lo que ya se mostró no se repite en los bloques extra (el formulario suele precargar nombre, email y teléfono).
+  const shownKeys = new Set<string>(["name", "email", "phone"]);
+  const shownValues = new Set<string>([input.bookerName, input.bookerEmail, input.bookerPhone].filter((v): v is string => Boolean(v)).map(sameValueKey));
+
+  const answers = Object.entries(input.responses)
+    .filter(([key]) => !["name", "email", "phone"].includes(key))
+    .map(([key, value]) => [key, Array.isArray(value) ? value.join(", ") : String(value ?? "")] as const)
+    .filter(([, value]) => value.trim() !== "");
   if (answers.length > 0) {
-    lines.push("", "Respuestas:");
+    lines.push("", "<b>Respuestas:</b>");
     for (const [key, value] of answers) {
-      lines.push(`· ${key}: ${Array.isArray(value) ? value.join(", ") : String(value ?? "")}`);
+      shownKeys.add(key);
+      const label = input.fieldLabels?.[key]?.trim() || key;
+      lines.push(`· ${escapeHtml(label)}: ${escapeHtml(value)}`);
     }
   }
-  lines.push("", `Reagendar: ${input.manageUrl}/reagendar`, `Cancelar: ${input.manageUrl}`);
-  return lines.join("\n");
+
+  for (const section of input.sections ?? []) {
+    const rows = section.lines.filter((l) => !(l.key && shownKeys.has(l.key)) && !shownValues.has(sameValueKey(l.value)));
+    if (rows.length === 0) continue;
+    lines.push("", `<b>${escapeHtml(section.title)}:</b>`);
+    for (const row of rows) lines.push(`· ${escapeHtml(row.label)}: ${escapeHtml(row.value)}`);
+  }
+
+  const reschedule = `${input.manageUrl}/reagendar`;
+  lines.push("", `Reagendar: ${link(reschedule, reschedule)}`, `Cancelar: ${link(input.manageUrl, input.manageUrl)}`);
+  return lines.join("<br>");
+}
+
+/** El texto de cada pregunta de la agenda, por su clave de respuesta. */
+export function bookingFieldLabels(fields: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!Array.isArray(fields)) return out;
+  for (const f of fields) {
+    if (!f || typeof f !== "object") continue;
+    const { identifier, id, label } = f as { identifier?: unknown; id?: unknown; label?: unknown };
+    const key = typeof identifier === "string" ? identifier : typeof id === "string" ? id : null;
+    if (key && typeof label === "string" && label.trim()) out[key] = label.trim();
+  }
+  return out;
+}
+
+/**
+ * Lo que la descripción necesita además de la reunión: los textos de las preguntas de la agenda y las respuestas del
+ * formulario del que viene. Nunca lanza: sin esto, la descripción sale igual, con las claves.
+ */
+async function descriptionExtras(service: Db, booking: BookingRow): Promise<{ fieldLabels: Record<string, string>; sections: DescriptionSection[] }> {
+  const sections: DescriptionSection[] = [];
+  let fieldLabels: Record<string, string> = {};
+  try {
+    const { data: event } = await service.from("event_types").select("booking_fields").eq("id", booking.event_type_id).maybeSingle();
+    fieldLabels = bookingFieldLabels((event as { booking_fields?: unknown } | null)?.booking_fields);
+  } catch {
+    fieldLabels = {};
+  }
+  const form = await loadBookingFormAnswers(service, booking.form_submission_id); // @plantilla-quitar(formularios)
+  if (form && form.lines.length > 0) sections.push({ title: `Formulario «${form.formName}»`, lines: form.lines }); // @plantilla-quitar(formularios)
+  return { fieldLabels, sections };
+}
+
+async function descriptionFor(service: Db, booking: BookingRow, manageUrl: string): Promise<string> {
+  const extras = await descriptionExtras(service, booking);
+  return buildDescription({
+    bookerName: booking.booker_name,
+    bookerEmail: booking.booker_email,
+    bookerPhone: booking.booker_phone,
+    responses: (booking.responses as Record<string, unknown>) ?? {},
+    manageUrl,
+    inviteeTime: inviteeTimeLine(booking),
+    ...extras,
+  });
 }
 
 /**
@@ -151,14 +248,7 @@ async function createBookingEvent(service: Db, booking: BookingRow, destination:
   const created = await createEvent({ supabase: service }, destination.connectionId, destination.externalId, {
     bookingUid: booking.uid,
     summary: booking.title,
-    description: buildDescription({
-      bookerName: booking.booker_name,
-      bookerEmail: booking.booker_email,
-      bookerPhone: booking.booker_phone,
-      responses: (booking.responses as Record<string, unknown>) ?? {},
-      manageUrl,
-      inviteeTime: inviteeTimeLine(booking),
-    }),
+    description: await descriptionFor(service, booking, manageUrl),
     startUtc: booking.start_at,
     endUtc: booking.end_at,
     timeZone: googleEventTimezone(booking),
@@ -219,7 +309,7 @@ export async function handleBookingGoogleSync(ctx: JobContext): Promise<void> {
         .eq("id", booking.id);
       Object.assign(booking, { google_connection_id: imported.connection_id, google_calendar_id: imported.calendar_id, google_event_id: imported.event_id });
     }
-    if (payload.action === "create") return;
+    if (payload.action === "create" || payload.action === "refresh_description") return;
     if (!imported.organizer_self) return;
   }
 
@@ -252,20 +342,24 @@ export async function handleBookingGoogleSync(ctx: JobContext): Promise<void> {
         startUtc: booking.start_at,
         endUtc: booking.end_at,
         timeZone: googleEventTimezone(booking),
-        description: buildDescription({
-          bookerName: booking.booker_name,
-          bookerEmail: booking.booker_email,
-          bookerPhone: booking.booker_phone,
-          responses: (booking.responses as Record<string, unknown>) ?? {},
-          manageUrl,
-          inviteeTime: inviteeTimeLine(booking),
-        }),
+        description: await descriptionFor(service, booking, manageUrl),
         locationText: booking.location_type === "manual" ? booking.location_text : undefined,
       });
       await service
         .from("bookings")
         .update({ google_sync_status: "synced", google_sync_error: null, meet_url: updated.meetUrl ?? booking.meet_url })
         .eq("id", booking.id);
+    } else if (payload.action === "refresh_description") {
+      // Solo la descripción, sin avisar al invitado. Si el evento todavía no existe, el create ya la escribe completa.
+      if (booking.google_event_id && booking.google_connection_id && booking.google_calendar_id) {
+        const { data: cal } = await service.from("calendars").select("external_calendar_id").eq("id", booking.google_calendar_id).maybeSingle();
+        if (!cal) throw new GoogleCalendarError("El calendario ya no existe", "permanent", null, "no_calendar");
+        await updateEvent({ supabase: service }, booking.google_connection_id, cal.external_calendar_id, booking.google_event_id, {
+          description: await descriptionFor(service, booking, manageUrl),
+          sendUpdates: "none",
+        });
+        await service.from("bookings").update({ google_sync_status: "synced", google_sync_error: null }).eq("id", booking.id);
+      }
     } else if (payload.action === "release" || payload.action === "occupy") {
       // Liberar espacio (Agenda v2): "Disponible" en Google, sin avisar al
       // invitado. Si todavía no hay evento sincronizado no hay nada que

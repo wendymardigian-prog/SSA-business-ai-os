@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answersOf, bookingDetailsPatch, contactChatsSummary } from "./booking-detail-view";
+import { answersOf, bookingDetailsPatch, contactChatsSummary, whatsappChatsByContact } from "./booking-detail-view";
 import type { BookingField } from "./types";
 
 const field = (over: Partial<BookingField> & Pick<BookingField, "identifier" | "type" | "label">): BookingField => ({
@@ -78,5 +78,17 @@ describe("contactChatsSummary", () => {
   it("sin chats: sin id y en cero (un null o un negativo no suman)", () => {
     expect(contactChatsSummary([])).toEqual({ whatsapp: { conversationId: null, unread: 0 }, email: { conversationId: null, unread: 0 } });
     expect(contactChatsSummary([{ id: "c-1", platform: "whatsapp", unread_count: null }, { id: "c-2", platform: "whatsapp", unread_count: -1 }]).whatsapp.unread).toBe(0);
+  });
+});
+
+describe("whatsappChatsByContact", () => {
+  it("el chat más reciente de cada contacto y la suma de sus no leídos", () => {
+    const out = whatsappChatsByContact([
+      { id: "conv-new", contact_id: "c-1", unread_count: 2 },
+      { id: "conv-old", contact_id: "c-1", unread_count: 3 },
+      { id: "conv-2", contact_id: "c-2", unread_count: null },
+      { id: "conv-x", contact_id: null, unread_count: 9 },
+    ]);
+    expect(out).toEqual({ "c-1": { conversationId: "conv-new", unread: 5 }, "c-2": { conversationId: "conv-2", unread: 0 } });
   });
 });

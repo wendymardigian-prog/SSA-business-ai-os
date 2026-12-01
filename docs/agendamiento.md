@@ -105,6 +105,33 @@ La zona de un contacto también se corrige en la ficha y en el panel de la bande
 - Un 403 por cuota es temporal y se reintenta; un 403 por permisos es
   permanente y no. Eso sale de la documentación, no del plano.
 
+### La descripción del evento (1/12/2026, sin migración)
+
+- **Es HTML** (`buildDescription`, `lib/jobs/handlers/booking-sync.ts`). Todo valor
+  pasa por `escapeHtml` y las líneas van con `<br>`.
+- **El teléfono abre WhatsApp** (`wa.me`, `getDmLink`). Un `@lid` va sin link.
+- **Cada respuesta de la agenda lleva el texto de su pregunta** (`bookingFieldLabels`
+  de `event_types.booking_fields`); antes salía la clave.
+- **Si la reunión viene de un formulario** (`bookings.form_submission_id`), suma
+  «Formulario «nombre»» con las respuestas visibles (`lib/forms/booking-answers.ts`).
+  No van los campos ocultos ni los vacíos, ni lo que ya se mostró arriba (mismo
+  dato o misma clave).
+- **La descripción la ve también el invitado**: es su invitación.
+- **`refresh_description`** reescribe solo la descripción con `sendUpdates=none`.
+  Se saltea si la reunión vino desde Google o no tiene evento. Lo encola
+  `linkBookingToSubmission` al unir la reunión con su respuesta, porque el create
+  lo encoló `create_booking` antes de esa unión.
+- Para las reuniones que ya estaban en Google:
+  `node scripts/refresh-booking-descriptions.mjs --dry-run`, y después `--aplicar`.
+
+### La columna WhatsApp de la tabla (1/12/2026)
+
+- Muestra el chat de WhatsApp del contacto con sus no leídos y lleva a la Bandeja.
+- Sin chat y con teléfono, lo inicia (`StartWhatsappButton`, el mismo del panel).
+- Los chats se leen con la sesión y solo para la página visible
+  (`loadBookingWhatsappChats`). El botón de iniciar aparece solo si quien mira
+  responde en algún WhatsApp conectado.
+
 ## Google Calendar de ida y vuelta (00430, 19/11/2026)
 
 Lo que quien atiende mueve o borra **en su Google Calendar** en una reunión del sistema, se refleja acá. Sin webhooks:

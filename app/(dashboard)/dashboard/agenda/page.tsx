@@ -14,6 +14,7 @@ import { metaLinkFromTouch, touchMetaIds, type MetaLink } from "@/lib/attributio
 import { EMPTY_META_NAMES, loadMetaNamesByIds } from "@/lib/attribution/meta-names";
 import { loadBookingMatches, type BookingMatch } from "@/lib/attribution/source-touches";
 import { loadBookingLastTouches } from "@/lib/attribution/last-touches-load";
+import { loadBookingWhatsappChats } from "@/lib/scheduling/booking-chats-load";
 import { listCategories, listEventTypes, toCategoryRow } from "@/lib/scheduling/data/event-types";
 import { expandCategoryFilter, categoryLabel } from "@/lib/scheduling/categories";
 import { quickFilterCounts } from "@/lib/scheduling/bookings-view";
@@ -220,7 +221,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   // cualquier canal antes de agendar) no dependen uno del otro: van en paralelo.
   const loadListLinks = async (items: BookingListItem[]) => {
     const linkTargets = view === "list" ? items.map((i) => ({ id: i.id, contactId: i.contactId, createdAt: i.createdAt })) : [];
-    const [{ bookingMatches, metaNames }, lastTouches] = await Promise.all([
+    const [{ bookingMatches, metaNames }, lastTouches, whatsappChats] = await Promise.all([
       (async () => {
         const bookingMatches: Map<string, BookingMatch> = linkTargets.length
           ? await loadBookingMatches(service, ctx.workspace.id, linkTargets)
@@ -233,8 +234,10 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         return { bookingMatches, metaNames };
       })(),
       linkTargets.length ? loadBookingLastTouches(service, ctx.supabase, ctx.workspace.id, linkTargets.map((t) => t.id)) : Promise.resolve({}),
+      // La columna «WhatsApp»: el chat de cada contacto de la página y sus no leídos (con la sesión).
+      loadBookingWhatsappChats(ctx.supabase, service, ctx.workspace.id, ctx.permissions, linkTargets.map((t) => t.contactId)),
     ]);
-    return { bookingMatches, metaNames, lastTouches };
+    return { bookingMatches, metaNames, lastTouches, whatsappChats };
   };
 
   // Segunda tanda, en paralelo: la lista (y, apenas llega, su vínculo con Meta y su último click), los contadores de
@@ -300,7 +303,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
     // @plantilla-hasta(servicios)
     Promise.resolve(undefined);
 
-  const [{ items, total, bookingMatches, metaNames, lastTouches }, forCounts, meetContext, google, teamBusy] = await Promise.all([
+  const [{ items, total, bookingMatches, metaNames, lastTouches, whatsappChats }, forCounts, meetContext, google, teamBusy] = await Promise.all([
     listPromise.then(async (list) => ({ ...list, ...(await loadListLinks(list.items)) })),
     listBookingStatuses(ctx.supabase, ctx.workspace.id, { from: resolvedPeriod.from, to: resolvedPeriod.to, ...base, statuses: fineStatuses }),
     // Quien puede crear un Google Meet al agendar a mano (lo vuelve a comprobar el servidor al agendar).
@@ -407,6 +410,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         }))}
       metaLinks={metaLinks}
       lastTouches={lastTouches}
+      whatsappChats={whatsappChats}
       canLinkMeta={ctx.can("settings.general")}
       canEditContact={ctx.can("contacts.edit")}
       view={view}

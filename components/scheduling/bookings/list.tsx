@@ -29,8 +29,37 @@ import { StatusMenu } from "./status-menu";
 import { MeetJoinLink } from "./meet-join-link";
 import { PersonAvatar } from "@/components/ui/person-avatar";
 import { Tip } from "@/components/ui/tooltip";
+import Link from "next/link";
+import { PlatformIcon } from "@/components/platform-icon";
+import { UnreadBadge, unreadText } from "@/components/ui/unread-badge";
+import type { BookingWhatsappChats } from "@/lib/scheduling/booking-detail-view";
+import { StartWhatsappButton } from "./start-whatsapp-button";
 
 const NO_NAMES = { campaign: null, adset: null, ad: null };
+
+const WHATSAPP_BUTTON = "relative inline-grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border hover:bg-accent";
+
+/**
+ * El chat de WhatsApp del contacto de la reunión: lleva a la bandeja (con el globito de no leídos) o, si todavía no hay
+ * chat y hay teléfono, lo inicia desde un número del negocio. El clic nunca abre el detalle de la reunión.
+ */
+function WhatsappCell({ item, chats }: { item: BookingListItem; chats: BookingWhatsappChats }) {
+  const chat = item.contactId ? chats.byContact[item.contactId] : undefined;
+  const icon = <PlatformIcon platform="whatsapp" size={14} className="h-3.5 w-3.5" />;
+  if (chat?.conversationId) {
+    const label = chat.unread > 0 ? `Abrir el chat de WhatsApp (${unreadText(chat.unread)})` : "Abrir el chat de WhatsApp";
+    return (
+      <Tip content={label}>
+        <Link href={`/dashboard/inbox?c=${chat.conversationId}`} aria-label={label} onClick={(e) => e.stopPropagation()} className={WHATSAPP_BUTTON}>
+          {icon}
+          <UnreadBadge count={chat.unread} />
+        </Link>
+      </Tip>
+    );
+  }
+  if (chats.canStart && item.contactId && item.bookerPhone) return <StartWhatsappButton bookingId={item.id} icon={icon} className={WHATSAPP_BUTTON} />;
+  return <span className="text-muted-foreground">—</span>;
+}
 
 function categoryText(item: BookingListItem): string {
   const snap = item.categorySnapshot as { area_name?: string | null; type_name?: string | null } | null;
@@ -46,6 +75,7 @@ export function BookingsList({
   now,
   metaLinks,
   lastTouches,
+  whatsappChats,
   prefs,
   canManage,
   busy = false,
@@ -61,6 +91,8 @@ export function BookingsList({
   /** El vínculo con Meta de cada reunión de la página. */
   metaLinks: Record<string, MetaLink>;
   lastTouches: Record<string, BookingTouchView[]>;
+  /** El chat de WhatsApp de cada contacto de la página (columna «WhatsApp»). */
+  whatsappChats: BookingWhatsappChats;
   /** Las columnas elegidas (las mismas que muestra el botón «Columnas» de la barra). */
   prefs: TablePrefsState;
   /** Quien puede cambiar estados: el chip de estado abre su menu. */
@@ -84,6 +116,7 @@ export function BookingsList({
     const base: Record<string, Pick<DataColumn<BookingListItem>, "render" | "cellClassName">> = {
       when: { cellClassName: "tabular-nums", render: (item) => capitalize(formatDateTimeWithZone(item.startAt, timezone, timeFormat)) },
       contact: { render: (item) => item.contactName || item.bookerName || "Sin nombre" },
+      whatsapp: { render: (item) => <WhatsappCell item={item} chats={whatsappChats} /> },
       event: {
         render: (item) => (
           <span className="flex items-center gap-2">
@@ -128,7 +161,7 @@ export function BookingsList({
       }),
     );
     return [...baseColumns, ...attribution];
-  }, [hostNames, timezone, timeFormat, now, metaLinks, lastTouches, canManage, busy, onMove, onCancelDrop]);
+  }, [hostNames, timezone, timeFormat, now, metaLinks, lastTouches, whatsappChats, canManage, busy, onMove, onCancelDrop]);
 
   return (
     <>
@@ -138,8 +171,11 @@ export function BookingsList({
       <ul className="divide-y divide-border rounded-xl border border-border md:hidden">
         {items.map((item) => (
           <li key={item.id} className="relative">
-            <MeetJoinLink meetUrl={item.meetUrl} status={item.status} className="absolute right-4 top-4 z-10 h-8 w-8" />
-            <button type="button" onClick={() => onOpen(item.id)} className="flex w-full flex-col gap-1.5 p-4 text-left hover:bg-muted/60">
+            <span className="absolute right-4 top-4 z-10 flex items-center gap-2">
+              <WhatsappCell item={item} chats={whatsappChats} />
+              <MeetJoinLink meetUrl={item.meetUrl} status={item.status} className="h-8 w-8" />
+            </span>
+            <button type="button" onClick={() => onOpen(item.id)} className="flex w-full flex-col gap-1.5 p-4 pr-24 text-left hover:bg-muted/60">
               <span className="text-sm font-medium tabular-nums">{capitalize(formatDateTimeWithZone(item.startAt, timezone, timeFormat))}</span>
               <span className="text-sm">{item.contactName || item.bookerName || "Sin nombre"}</span>
               <span className="text-xs text-muted-foreground">

@@ -113,3 +113,25 @@ export function contactChatsSummary(rows: Array<{ id: string; platform: string; 
   };
   return { whatsapp: pick("whatsapp"), email: pick("email") };
 }
+
+/**
+ * El chat de WhatsApp de cada contacto, para la columna «WhatsApp» de la tabla de Agenda: el más reciente de cada uno
+ * (las filas llegan con el más nuevo primero) y la suma de lo que hay sin leer en todos sus chats de WhatsApp. Misma
+ * regla que `contactChatsSummary`, para muchos contactos a la vez.
+ */
+export function whatsappChatsByContact(rows: Array<{ id: string; contact_id: string | null; unread_count: number | null }>): Record<string, ContactChat> {
+  const out: Record<string, ContactChat> = {};
+  for (const row of rows) {
+    if (!row.contact_id) continue;
+    const current = (out[row.contact_id] ??= { conversationId: row.id, unread: 0 });
+    current.unread += Math.max(0, row.unread_count ?? 0);
+  }
+  return out;
+}
+
+/** Lo que necesita la columna «WhatsApp» de la tabla de Agenda (lo carga `booking-chats-load.ts`). */
+export interface BookingWhatsappChats {
+  byContact: Record<string, ContactChat>;
+  /** Hay al menos un WhatsApp conectado (Evolution) donde quien mira puede responder. */
+  canStart: boolean;
+}

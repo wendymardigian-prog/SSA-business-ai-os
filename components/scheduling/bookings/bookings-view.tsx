@@ -12,6 +12,7 @@
  * no sueltos en el contenido como antes.
  */
 
+import type { BookingWhatsappChats } from "@/lib/scheduling/booking-detail-view";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -119,6 +120,7 @@ export function BookingsScreen({
   reassignHostOptions,
   metaLinks,
   lastTouches,
+  whatsappChats,
   canLinkMeta,
   canEditContact,
   view,
@@ -175,6 +177,8 @@ export function BookingsScreen({
   metaLinks: Record<string, MetaLink>;
   /** El «último click» de cada reunión de la lista: los últimos toques antes de agendar. */
   lastTouches: Record<string, BookingTouchView[]>;
+  /** La columna «WhatsApp»: el chat de cada contacto de la página y si quien mira puede iniciar uno. */
+  whatsappChats: BookingWhatsappChats;
   /** `settings.general`: vincular, ignorar o quitar el vínculo con Meta. */
   canLinkMeta: boolean;
   /** `contacts.edit`: editar el nombre del contacto desde el panel de la reunión. */
@@ -543,6 +547,7 @@ export function BookingsScreen({
               now={now}
               metaLinks={metaLinks}
               lastTouches={lastTouches}
+              whatsappChats={whatsappChats}
               prefs={columns}
               canManage={canManage}
               busy={pending}

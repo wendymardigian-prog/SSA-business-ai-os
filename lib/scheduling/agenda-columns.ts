@@ -15,6 +15,8 @@ export const AGENDA_BASE_COLUMNS: readonly ColumnMeta[] = [
   { key: "when", label: "Fecha y hora", group: BOOKING_GROUP, defaultWidth: 230 },
   // Fija al desplazar de costado: con tantas columnas, si no se pierde de quién es cada fila.
   { key: "contact", label: "Contacto", group: BOOKING_GROUP, defaultWidth: 190, hideable: false, defaultPinned: true },
+  // El chat de WhatsApp del contacto, con sus no leídos (o el botón para iniciarlo).
+  { key: "whatsapp", label: "WhatsApp", group: BOOKING_GROUP, defaultWidth: 96 },
   { key: "event", label: "Evento", group: BOOKING_GROUP, defaultWidth: 260 },
   { key: "category", label: "Categoría", group: BOOKING_GROUP, defaultWidth: 160 },
   { key: "host", label: "Anfitrión", group: BOOKING_GROUP, defaultWidth: 150 },
