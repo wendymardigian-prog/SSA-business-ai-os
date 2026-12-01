@@ -197,6 +197,14 @@ un campo.
 
 El mismo `embed.js` de la Agenda con el link `f/<slug>`, el modo botón flotante y el seguimiento. Para páginas del propio proyecto: `<Formulario slug="…" />` ([sitio.md](sitio.md)).
 
+**Aviso de envío para el Pixel de la web (1/12/2026).** Un formulario embebido que se envía bien emite `form:submitted` (`Agenda("on", { action: "form:submitted", callback })`) con `{ form, continues, metaEventId }`:
+
+- `form` es el slug.
+- `continues` es true si el final lleva a otra página, por ejemplo a una agenda.
+- `metaEventId` es el mismo código que usaría la API de Conversiones (`capiEventId`): el `meta_event_id` de la web o `form.<id>`. La web lo pasa como `eventID` y Meta cuenta el evento una sola vez.
+
+**Nunca lleva respuestas.** El aviso sale antes de `form:navigate`. Si la web escucha `form:submitted`, el embed espera `FORM_NAVIGATE_GRACE_MS` (400 ms) antes de cambiar la página, para que el pedido del Pixel alcance a salir. Sin nadie escuchando, la página cambia en el acto, como antes. La respuesta del envío trae `meta_event_id`.
+
 ### La tarjeta al compartir el link (6/11/2026)
 
 Al pegar `/f/<slug>` en WhatsApp o una red se ve el título del formulario (si no tiene, el nombre del negocio), su introducción recortada y una imagen con la marca del negocio. Sale de `lib/forms/share-preview.ts` y `lib/og/`, con la definición de `get_public_form`; de `forms` solo se lee de qué negocio es. Un formulario no disponible no tiene etiquetas y su imagen da 404, un link firmado (`?c=`) muestra la misma tarjeta y `?preview=1` no cambia nada. Las reglas comunes están en [agendamiento.md](agendamiento.md), «La tarjeta al compartir el link».

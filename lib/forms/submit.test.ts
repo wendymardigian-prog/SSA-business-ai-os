@@ -94,6 +94,8 @@ describe("submitForm: el camino feliz", () => {
 
     expect(out.status).toBe(200);
     expect(out.body).toMatchObject({ ok: true, submission_id: "sub-1", success: { title: "Gracias Ana" } });
+    // El código de la API de Conversiones: sin uno de la web, `form.<id>` (lo usa el Pixel de una web que lo embebe).
+    expect(out.body).toMatchObject({ meta_event_id: "form.sub-1" });
     expect(saves).toHaveLength(1);
     expect(saves[0].answers).toEqual({
       nombre: { label: "Tu nombre", type: "short_text", value: "Ana" },
@@ -764,7 +766,7 @@ describe("submitForm: la web de un cliente (origin site)", () => {
 
   it("guarda el meta_event_id en meta (no en la atribución) y conserva fbp y fbc", async () => {
     const { ports, saves } = makePorts(makeForm([field("email", "email")]));
-    await submitForm(
+    const out = await submitForm(
       ports,
       baseInput({
         origin: "site",
@@ -772,6 +774,7 @@ describe("submitForm: la web de un cliente (origin site)", () => {
         attribution: { utm_source: "ig", fbp: "fb.1.123.456", fbc: "fb.1.123.AbC", meta_event_id: "lead-7f3a.1" },
       }),
     );
+    expect(out.body).toMatchObject({ meta_event_id: "lead-7f3a.1" });
     expect(saves[0].meta).toMatchObject({ meta_event_id: "lead-7f3a.1" });
     expect(saves[0].attribution).toMatchObject({ utm_source: "ig", fbp: "fb.1.123.456", fbc: "fb.1.123.AbC" });
     expect(saves[0].attribution).not.toHaveProperty("meta_event_id");

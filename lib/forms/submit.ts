@@ -63,6 +63,7 @@ import { contractSuccess } from "./contract/success";
 import { copyDownloadPath } from "./contract/copy-link";
 import { contractDate, contractValues, renderContractTemplate, templateVariables, type ContractLinkContext } from "./contract/variables";
 import { brandName } from "@/lib/brand";
+import { capiEventId } from "@/lib/meta/capi/build-event";
 
 // ── Lo que el servidor necesita de afuera ────────────────────────────────────
 
@@ -384,6 +385,8 @@ async function duplicateOutcome(ports: SubmitPorts, form: LoadedForm, existing: 
       ok: true,
       duplicate: true,
       submission_id: existing.id,
+      // El código con el que se le mandaría esta respuesta a la API de Conversiones: la web lo usa como `eventID` del Pixel.
+      meta_event_id: capiEventId({ type: "form", submissionId: existing.id, metaEventId: metaEventIdOf(existing.attribution) }),
       success: await successBody(ports, form, {
         submissionId: existing.id,
         values,
@@ -638,6 +641,7 @@ export async function submitForm(ports: SubmitPorts, input: SubmitInput): Promis
       ok: true,
       duplicate: saved.duplicate,
       submission_id: saved.submissionId,
+      meta_event_id: capiEventId({ type: "form", submissionId: saved.submissionId, metaEventId: metaEventIdOf(payload.attribution) }),
       success: await successBody(ports, form, {
         submissionId: saved.submissionId,
         values,

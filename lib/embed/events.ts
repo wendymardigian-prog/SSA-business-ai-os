@@ -2,7 +2,8 @@
 /**
  * Eventos entre el booker (adentro del iframe) y la página del cliente
  * (F41). Adaptado de `sdk-action-manager.ts` de Cal.diy, reducido a los
- * cinco eventos del plano más los dos internos (cargó, cambió la altura).
+ * cinco eventos del plano, el aviso de un formulario enviado (`form:submitted`)
+ * y los internos (cargó, cambió la altura, la interfaz, llevar a otra página).
  *
  * Seguridad: los mensajes nunca llevan datos del formulario. El iframe
  * valida el origen de los mensajes entrantes y la página valida el origen de
@@ -19,6 +20,7 @@ export const EMBED_EVENTS = [
   "agenda:bookingSuccessful",
   "agenda:rescheduleSuccessful",
   "agenda:bookingCancelled",
+  "form:submitted",
 ] as const;
 export type EmbedEventName = (typeof EMBED_EVENTS)[number];
 
@@ -39,6 +41,24 @@ export interface BookingEventPayload {
    * como `eventID` de su `Schedule`, y Meta la cuenta una sola vez.
    */
   metaEventId?: string;
+}
+
+/**
+ * Un formulario embebido se envió bien. Nunca lleva respuestas ni datos de la persona: el slug, si sigue a otra
+ * página (`continues`: el final es una redirección, por ejemplo a una agenda) y el código con el que SSA le mandaría
+ * esa respuesta a la API de Conversiones (`metaEventId`), para que la web lo use como `eventID` de su Pixel y Meta lo
+ * cuente una sola vez.
+ */
+export interface FormSubmittedPayload {
+  form: string;
+  continues: boolean;
+  metaEventId: string | null;
+}
+
+/** Arma el aviso de envío con lo justo (puro). Un código que no tiene forma de código queda en null. */
+export function formSubmittedPayload(slug: string, continues: boolean, metaEventId: unknown): FormSubmittedPayload {
+  const id = typeof metaEventId === "string" && /^[A-Za-z0-9._:-]{1,100}$/.test(metaEventId) ? metaEventId : null;
+  return { form: slug, continues, metaEventId: id };
 }
 
 export interface EmbedMessage<T = unknown> {

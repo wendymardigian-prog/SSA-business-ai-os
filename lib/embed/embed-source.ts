@@ -57,6 +57,9 @@ export interface EmbedDocument {
   addEventListener(type: string, cb: (ev: { target?: unknown; preventDefault?: () => void; key?: string }) => void): void;
 }
 
+/** Lo que espera `form:navigate` cuando la web escucha `form:submitted`: le alcanza al Pixel para salir. */
+export const FORM_NAVIGATE_GRACE_MS = 400;
+
 export interface MessageEventLike {
   origin: string;
   data: unknown;
@@ -454,9 +457,15 @@ export class EmbedRuntime {
       // Un formulario insertado que lleva a otra página cambia la página ENTERA, no solo el recuadro.
       const url = navigateTarget(msg.payload);
       if (!url) return;
-      const loc = this.env.window.location;
-      if (typeof loc.assign === "function") loc.assign(url);
-      else loc.href = url;
+      const go = () => {
+        const loc = this.env.window.location;
+        if (typeof loc.assign === "function") loc.assign(url);
+        else loc.href = url;
+      };
+      // Si la web escucha `form:submitted` (su Pixel, por ejemplo), le da un instante para que su pedido salga antes
+      // de cambiar de página. Sin nadie escuchando, se va en el acto, como siempre.
+      if ((this.listeners.get("form:submitted")?.size ?? 0) > 0) this.env.window.setTimeout(go, FORM_NAVIGATE_GRACE_MS);
+      else go();
       return;
     }
     for (const cb of this.listeners.get(msg.type) ?? []) {
