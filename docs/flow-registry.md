@@ -928,6 +928,11 @@ Dos cosas que hicieron falta para las series de Admisión (confirmación, record
 
 **`{{booking.days_since_end}}`.** Días enteros desde que terminó la reunión, contados al momento en que se arma el contexto del evento (un número como texto; «0» si todavía no terminó). Es el único dato de la reunión que se compara como NÚMERO (`bookingVariableSchema`): sirve en un camino de «Condiciones» («mayor que 2») para la vigencia de una serie de recuperación: si el no show se marcó o la cancelación se registró más de 2 días después de la llamada, la serie no arranca. Como las demás variables de agenda, se guarda en la sesión y no cambia al esperar.
 
+**`{{booking.when_host}}` y `{{contact.whatsapp_link}}` (1/12/2026).** Sirven para un aviso que suene a persona, por ejemplo el WhatsApp a quien atiende cuando entra una agenda.
+- `booking.when_host` dice cuándo es la reunión: «hoy a las 15:00», «mañana a las 10:30» o «el jueves 3/12 a las 15:00». Va en la zona de quien atiende y cuenta por día civil (`relative-when.ts`). Se calcula al armar el contexto: un flujo que espera no lo recalcula.
+- `contact.whatsapp_link` es `https://wa.me/<dígitos>`, armado con el WhatsApp del contacto o, si no tiene, con su teléfono (`getDmLink`). Un `@lid` o un contacto sin teléfono dejan la variable vacía.
+- Para que el texto varíe, se usa un paso A/B con un «Enviar WhatsApp a un número» en cada camino. Ejemplo: la automatización «Aviso a Wendy · nueva agenda».
+
 El selector «Cuánto antes / después de la reunión» suma **10 minutos**.
 
 ## Filtros de los disparadores y «Solo si…» (20/11/2026, 00507)

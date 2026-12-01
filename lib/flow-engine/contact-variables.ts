@@ -14,6 +14,7 @@ import { findStatus, parseStatusSettings } from "@/lib/contacts/statuses";
 import { isQualificationLevel, parseQualificationSettings, qualificationName } from "@/lib/contacts/qualification";
 import { LEAD_TEMPERATURE_LABELS } from "@/lib/contacts/fields";
 import { firstNameOf } from "./variable-catalog";
+import { getDmLink } from "@/lib/contacts/links";
 
 /** Lo que el motor lee de la base para armar las variables. */
 export interface ContactVariableSources {
@@ -64,6 +65,7 @@ export const CONTACT_DB_KEYS = [
   "phone",
   "secondary_email",
   "whatsapp",
+  "whatsapp_link",
   "instagram",
   "tiktok",
   "twitter",
@@ -114,6 +116,9 @@ export function buildContactVariables(src: ContactVariableSources): BuiltContact
     phone: s(c.phone),
     secondary_email: s(c.secondary_email),
     whatsapp: s(c.whatsapp_phone),
+    // El link para abrir su WhatsApp (`https://wa.me/<dígitos>`): el WhatsApp guardado o, si no hay, el teléfono. Un `@lid`
+    // no es un teléfono: sin link.
+    whatsapp_link: getDmLink("whatsapp", s(c.whatsapp_phone) || s(c.phone) || null).url ?? "",
     instagram: s(c.instagram_username),
     tiktok: s(c.tiktok_username),
     twitter: s(c.twitter_username),

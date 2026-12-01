@@ -31,6 +31,7 @@ export const WORKSPACE_VARIABLES = ["workspace.name"] as const;
 export const CONTACT_EXTRA_VARIABLES = [
   "contact.secondary_email",
   "contact.whatsapp",
+  "contact.whatsapp_link",
   "contact.instagram",
   "contact.tiktok",
   "contact.twitter",

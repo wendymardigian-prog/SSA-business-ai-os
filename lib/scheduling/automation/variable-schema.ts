@@ -19,6 +19,7 @@ const LABELS: Record<(typeof BOOKING_VARIABLE_KEYS)[number], string> = {
   category_type: "Tipo de la reunión",
   start_invitee: "Cuándo empieza (para el invitado)",
   start_host: "Cuándo empieza (para quien atiende)",
+  when_host: "Cuándo es, como lo dice una persona («hoy a las 15:00»)",
   date_invitee: "Fecha (para el invitado)",
   time_invitee: "Hora (para el invitado)",
   invitee_timezone: "Zona horaria del invitado",
