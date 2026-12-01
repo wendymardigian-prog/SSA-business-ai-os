@@ -9,7 +9,7 @@ cubre:
   - lib/flow-engine/once-per-contact.ts
   - lib/flow-engine/send-window.ts
   - lib/flows/runs.ts
-huella: 3cef177c61a767c0
+huella: 4c5e2954915b0a5a
 ---
 # Automatizaciones
 
@@ -80,7 +80,7 @@ El filtro «Origen» también tiene «De Formularios»: las automatizaciones que
 - **Fecha y hora**: «En una fecha y hora», una vez, todos los días, ciertos días de la semana o un día del mes.
 
 <!-- @plantilla-desde(formularios) -->
-- **Formularios**: «Se envió un formulario», «Se respondió una encuesta» y «Se firmó un contrato». En el grupo Equipo, «Se envió un reporte de fin de día».
+- **Formularios**: «Se envió un formulario», «Se respondió una encuesta», «Se firmó un contrato» y «Formulario sin terminar» (alguien dejó su email o teléfono y no lo envió). En el grupo Equipo, «Se envió un reporte de fin de día».
 <!-- @plantilla-hasta(formularios) -->
 <!-- @plantilla-desde(ventas) -->
 - **Ventas y pagos**: venta creada, cambió el estado de la venta, pago creado, cambió el estado del pago, antes de un vencimiento y después de un vencimiento impago, además de los de afiliados. Hay atajos como «Pago cobrado» o «Venta cancelada» que eligen el disparador y el filtro por vos.
@@ -132,7 +132,7 @@ Mientras la automatización nunca se publicó, guardar escribe directo. Una vez 
 
 ### Ejecuciones, métricas y reintentar
 
-- «Ejecuciones» (en el editor y en la tarjeta) muestra quién pasó, cuándo, cómo terminó y qué pasó en cada paso: «Salió bien», «Falló», «Se salteó», «En espera» o «Quedó para más tarde», con el motivo.
+- «Ejecuciones» (en el editor y en la tarjeta) muestra quién pasó, cuándo, cómo terminó y qué pasó en cada paso: «Salió bien», «Falló», «Se salteó», «En espera» o «Quedó para más tarde», con el motivo. Una recuperación de «Formulario sin terminar» que estaba esperando se cancela sola si la persona termina y envía el formulario.
 - «Métricas» en la barra del editor, con período de 7, 30 o 90 días o desde siempre, pone en cada paso cuántas personas pasaron y cuántas fallaron. Un clic abre el detalle: mensajes enviados, cuántos respondieron en 24 horas, clics por botón, emails abiertos y por dónde siguieron.
 - En una ejecución terminada, el último paso que falló muestra «Reintentar desde este paso».
 

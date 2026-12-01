@@ -95,6 +95,7 @@ export const ACTION_MODULES: Record<string, () => Promise<Record<string, unknown
   "forms/end-paths": () => import("@/lib/actions/forms/end-paths") as Promise<Record<string, unknown>>, // @plantilla-quitar(formularios)
   "forms/flows": () => import("@/lib/actions/forms/flows") as Promise<Record<string, unknown>>, // @plantilla-quitar(formularios)
   "forms/forms": () => import("@/lib/actions/forms/forms") as Promise<Record<string, unknown>>, // @plantilla-quitar(formularios)
+  "forms/presentation": () => import("@/lib/actions/forms/presentation") as Promise<Record<string, unknown>>, // @plantilla-quitar(formularios)
   "forms/responses": () => import("@/lib/actions/forms/responses") as Promise<Record<string, unknown>>, // @plantilla-quitar(formularios)
   "forms/test-conditions": () => import("@/lib/actions/forms/test-conditions") as Promise<Record<string, unknown>>, // @plantilla-quitar(formularios)
   "google-connections": () => import("@/lib/actions/google-connections") as Promise<Record<string, unknown>>,

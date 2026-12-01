@@ -776,6 +776,7 @@ $$;
 -- 2.1 Disparadores de los modulos que viven en tablas que se quedan.
 DROP TRIGGER tasks_clean_member_refs ON public.workspace_members;
 DROP TRIGGER workspaces_commission_settings_guard ON public.workspaces;
+DROP TRIGGER contacts_form_partials_on_merge ON public.contacts; -- respuestas parciales (00541)
 
 -- 2.2 Tareas programadas (pg_cron) de los modulos.
 SELECT cron.unschedule(jobname)
@@ -899,6 +900,7 @@ DROP INDEX public.idx_scheduled_jobs_payment;  -- jobs de un pago
 DROP FUNCTION public.can_see_call(c public.calls);
 DROP FUNCTION public.can_see_commission(c public.commissions);
 DROP FUNCTION public.can_see_form_submission(s public.form_submissions);
+DROP FUNCTION public.can_see_form_partial(p public.form_partial_responses); -- respuestas parciales (00541)
 DROP FUNCTION public.can_see_sale(s public.sales);
 DROP FUNCTION public.can_see_task(t public.tasks);
 DROP FUNCTION private.comment_notify_mentions(p_comment public.comments, p_users uuid[]); -- comentarios (00364)
@@ -924,6 +926,7 @@ DROP TABLE
   public.form_versions,
   public.form_submissions,
   public.form_submission_counters, -- numero de respuesta por negocio (00540)
+  public.form_partial_responses, -- respuestas parciales (00541)
   public.contract_signatures,
   public.eod_reports,
   public.sales,
@@ -958,6 +961,8 @@ DROP FUNCTION public.publish_form_version(p_form_id uuid, p_actor uuid);
 DROP FUNCTION public.form_metrics_daily(p_form_id uuid, p_from date, p_to date);
 DROP FUNCTION public.form_versions_protect_published();
 DROP FUNCTION public.form_submissions_assign_number(); -- numero de respuesta (00540)
+DROP FUNCTION public.form_question_funnel(p_form_id uuid, p_from timestamptz, p_to timestamptz); -- abandono por pregunta (00541)
+DROP FUNCTION public.contacts_form_partials_on_merge(); -- respuestas parciales (00541)
 DROP FUNCTION public.submit_form_response(p_form_id uuid, p_version_id uuid, p_idempotency_key uuid, p_answers jsonb, p_attribution jsonb, p_meta jsonb, p_contact_hint jsonb, p_extra jsonb);
 DROP FUNCTION public.find_contact_for_form(p_workspace_id uuid, p_phone text, p_email text, p_social jsonb);
 DROP FUNCTION public.record_contract_signature(p_submission_id uuid, p_signature_path text, p_legal jsonb, p_signer_name text, p_signer_email text);

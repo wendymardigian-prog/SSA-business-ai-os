@@ -19,6 +19,7 @@ import { defaultDesign, type FormDesign } from "@/lib/forms/defaults";
 import type { FormDefinition, FormStatus, FormType } from "@/lib/forms/fields";
 import { DEFAULT_SUCCESS, validateSuccess } from "@/lib/forms/success";
 import { parseStoredEodConfig } from "@/lib/eod/config";
+import { parsePartialSettings } from "@/lib/forms/partial";
 
 export const dynamic = "force-dynamic";
 
@@ -100,6 +101,7 @@ export default async function FormularioEditorPage({ params }: { params: Promise
     surveyConfig: form.type === "survey" ? parseStoredSurveyConfig(form.survey_config) : null,
     contractConfig: form.type === "contract" ? parseStoredContractConfig(form.contract_config, form.name) : null,
     eodConfig: isEod ? parseStoredEodConfig(form.eod_config) : null,
+    abandonAfterMinutes: parsePartialSettings(form.partial_settings).abandonAfterMinutes,
   };
 
   // La firma del negocio guardada, para verla en el editor (link temporal: el bucket es privado).

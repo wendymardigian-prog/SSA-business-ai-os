@@ -19,6 +19,7 @@ import { defaultEodConfig, EOD_VARIANTS, MAX_ROLE_LABEL } from "@/lib/eod/config
 import { EOD_SUCCESS } from "@/lib/eod/templates";
 import type { EodVariant } from "@/lib/eod/types";
 import type { Json } from "@/lib/types/database";
+import { isWelcomeImagePath, parsePresentation } from "@/lib/forms/presentation";
 
 /**
  * Crear, editar, publicar y archivar formularios (F3, F4, F8). Con `forms.manage`.
@@ -393,11 +394,19 @@ export async function saveFormDraft(input: SaveDraftInput): Promise<FormActionRe
   }
   if (input.design !== undefined) {
     const d = (input.design ?? {}) as Record<string, unknown>;
+    // 00541: el formato y la pantalla de inicio. La imagen solo si es una de ESTE formulario (la subió `uploadWelcomeImage`).
+    const presentation = parsePresentation(d);
     patch.design = {
       title: String(d.title ?? "").slice(0, 200),
       intro: String(d.intro ?? "").slice(0, 2000),
       submitLabel: String(d.submitLabel ?? "").slice(0, 60),
       showLogo: d.showLogo !== false,
+      layout: presentation.layout,
+      welcome: {
+        enabled: presentation.welcome.enabled,
+        buttonLabel: presentation.welcome.buttonLabel,
+        imagePath: isWelcomeImagePath(presentation.welcome.imagePath, ctx.workspace.id, input.formId) ? presentation.welcome.imagePath : null,
+      },
     };
   }
   if (input.success !== undefined) {

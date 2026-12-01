@@ -9,7 +9,7 @@
  * otro nombre el motor no resuelve el nodo y el paso no corre, sin avisar.
  */
 import type { FormField, FormType, PublicFormType } from "@/lib/forms/fields";
-import { TRIGGER_FOR_FORM_TYPE } from "./triggers";
+import { FORM_ABANDONED_TRIGGER, TRIGGER_FOR_FORM_TYPE } from "./triggers";
 import { answerPath } from "./variable-schema";
 import type { CanvasEdge, CanvasNode } from "@/lib/scheduling/automation/linear-flow";
 import { actionKind, newActionStep } from "@/lib/automations/step-catalog";
@@ -242,6 +242,11 @@ function chain(trigger: CanvasNode, steps: Array<{ type: string; data: Record<st
 /** El flujo vacío de "+ Nueva automatización": solo el trigger del tipo del formulario. */
 export function blankFormFlowGraph(form: { id: string; type: PublicFormType }): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
   return chain(triggerNode(form), []);
+}
+
+/** «Formulario sin terminar» (00541): el flujo de recuperación de este formulario, vacío para completar. */
+export function blankAbandonedFlowGraph(form: { id: string }): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
+  return chain({ id: "trigger", type: "trigger", position: { x: 0, y: 0 }, data: { triggerType: FORM_ABANDONED_TRIGGER, form_ids: [form.id] } }, []);
 }
 
 const notifyEmailStep = (userEmail: string, subject: string, body: string) => ({

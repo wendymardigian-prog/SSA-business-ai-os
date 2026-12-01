@@ -98,7 +98,7 @@ const CALL_TRIGGERS = ["call_analyzed", "call_linked"];
 
 // @plantilla-desde(formularios)
 /** Los tres de Formularios, para mostrar sus filtros. */
-const FORM_TRIGGERS = ["form_submitted", "survey_answered", "contract_signed"];
+const FORM_TRIGGERS = ["form_submitted", "survey_answered", "contract_signed", "form_abandoned"];
 // @plantilla-hasta(formularios)
 
 // @plantilla-desde(llamadas)

@@ -11,7 +11,10 @@ cubre:
   - lib/forms/contract/config.ts
   - lib/forms/limits.ts
   - lib/eod/metrics.ts
-huella: 582b43667c4a9446
+  - lib/forms/steps.ts
+  - lib/forms/partial.ts
+  - lib/forms/question-funnel.ts
+huella: d4b35c230a3615b6
 ---
 # Formularios
 
@@ -50,9 +53,22 @@ En la pestaña «Contacto»:
 
 En «Publicar» tenés el link (del estilo https://app.tunegocio.com/f/tu-formulario), el código para insertarlo en tu web (dentro de la página o como botón flotante) y el armador de links con datos cargados para un contacto. A la derecha, el «Estado» («Pausar», «Reanudar», «Archivar», «Restaurar») y las «Versiones». Al pegar el link en WhatsApp o una red se ve una tarjeta con el título y una imagen con la marca del negocio.
 
+### Una pregunta por pantalla
+
+En «Diseño», con el formulario elegido (sin ninguna pregunta seleccionada), «Formato» deja elegir entre «Todo en una página» (como siempre) y «Una pregunta por pantalla». En la segunda:
+
+- Hay una pantalla de inicio con el título, la introducción, una imagen opcional y un botón para empezar («Empezar» si no escribís otro). Se puede apagar y el formulario arranca en la primera pregunta.
+- Aparece una pregunta por vez, con una barra de avance y los botones «Anterior» y «Siguiente». Enter pasa a la siguiente. Al elegir una opción, unas estrellas o un puntaje de 0 a 10, pasa sola.
+- «Siguiente» no deja avanzar si la pregunta es obligatoria y está vacía o mal escrita. Las preguntas que una condición oculta se saltean.
+- En un contrato, la última pantalla es el texto para firmar.
+
 ### Ver y exportar respuestas
 
 En «Respuestas» la barra tiene el buscador, el botón de fecha (arranca en el histórico completo), «Filtros», «Agrupar por», «Columnas» y «Exportar CSV». Podés filtrar y agrupar por país (sale del prefijo del teléfono), fuente, medio, campaña o contenido. Un clic en una respuesta abre su detalle, con la atribución y el vínculo con el anuncio, que se puede corregir.
+
+En «Filtros» → «Estado» → «Incompletas (sin enviar)» ves lo que la gente fue completando sin enviar: qué respondió, hasta qué pregunta llegó, de dónde vino y su contacto si se creó. Las incompletas se guardan siempre.
+
+En «Métricas», «Por pregunta» muestra cuántas personas vieron cada pregunta, cuántas la completaron y cuántas se perdieron contra la pregunta anterior. Cuenta desde que existe esta medición.
 
 ### Un contrato
 
@@ -88,6 +104,13 @@ En «Respuestas» la barra tiene el buscador, el botón de fecha (arranca en el 
 6. Los archivos se revisan por su contenido real, no por el nombre.
 7. Se guardan en una sola operación el contacto, la respuesta, la firma si es un contrato y el evento para las automatizaciones.
 8. Después, el toque de atribución, el aviso al equipo y la limpieza. Si alguno falla, la respuesta igual queda guardada.
+
+### Lo que se guarda mientras completan
+
+- En todos los formularios, cada respuesta se guarda apenas la persona sale del campo o pasa a la siguiente pregunta, y también al cerrar la pestaña. Solo se guarda lo que está bien escrito; los archivos y la firma, recién al enviar. Junto con las respuestas va la dirección completa por la que entró, con todos sus parámetros.
+- Si la persona cierra y vuelve a abrir el link en el mismo navegador, sigue donde quedó (durante 30 días), con un botón «Empezar de nuevo».
+- Pasado el tiempo de «sin terminar» sin actividad, si dejó un dato que la identifica (email, teléfono, WhatsApp o un usuario de red) y el formulario vincula contactos, se crea o se encuentra su contacto con la misma regla de siempre, se anota de dónde vino y arranca «Formulario sin terminar». Un contacto creado así queda «Sin suscribir»: no recibe emails de marketing hasta que acepte.
+- Para «Por pregunta», cada visita anota qué preguntas vio (en «Una pregunta por pantalla», cuando se le muestra; en «Todo en una página», cuando aparece en pantalla al bajar) y cuáles completó. Una visita que solo miró no aparece en «Incompletas».
 
 ### Cómo se encuentra o se crea el contacto
 
@@ -141,6 +164,7 @@ Una pregunta de consentimiento vinculada a «Suscripción a emails de marketing�
 - «Probar condiciones» muestra por qué camino iría una respuesta real o datos cargados a mano, sin mandar ni guardar nada.
 - Una condición sobre una pregunta que ya no existe no se cumple.
 - Sin contacto vinculado, una respuesta no dispara automatizaciones.
+- «Si alguien no termina» (en la misma pestaña): elegís cuánto tiempo sin actividad cuenta como «sin terminar» (de 15 minutos a 24 horas; 30 minutos si no elegís) y «Crear la recuperación» arma una automatización con el disparador «Formulario sin terminar». Si la persona vuelve y envía, la recuperación que estaba esperando se cancela sola.
 
 ### El reporte de fin de día
 
@@ -163,6 +187,10 @@ Una pregunta de consentimiento vinculada a «Suscripción a emails de marketing�
 - Los totales de las métricas de un formulario son del formulario entero.
 
 ## Preguntas frecuentes
+
+### ¿Se guarda lo que alguien escribió aunque no envíe el formulario?
+
+Sí, siempre. Está en «Respuestas» → «Incompletas». Si dejó su email o teléfono, pasado el tiempo de «sin terminar» tiene su contacto y podés escribirle con una automatización.
 
 ### ¿Por qué una respuesta aparece «Sin contacto»?
 

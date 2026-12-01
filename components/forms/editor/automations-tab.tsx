@@ -11,6 +11,7 @@ import { EOD_FLOW_TEMPLATES, type EodTemplateKey } from "@/lib/eod/automation/te
 import { templateQuestions, templatesForType, type FormTemplateKey } from "@/lib/forms/automation/templates";
 import type { EditorExtras, EditorForm } from "./types";
 import { Tip } from "@/components/ui/tooltip";
+import { AbandonedSection } from "./abandoned-section";
 
 /**
  * La pestaña Automatizaciones (F21): los flujos de este formulario, un botón para
@@ -135,6 +136,8 @@ export function AutomationsTab({ form, extras, canManage }: { form: EditorForm; 
           </button>
         )}
       </Section>
+
+      {!isEod && <AbandonedSection form={form} canEdit={canEdit} canManage={canManage && form.status !== "archived"} />}
 
       {canEdit && isEod && (
         <Section title="Plantillas de un clic" description="Cada flow nace apagado: lo revisás y lo encendés cuando quieras.">

@@ -244,6 +244,41 @@ Una web externa (un sitio estático, sin servidor) manda sus formularios **desde
 
 Contratos y EOD no tienen caminos. Pendiente: escribir `{{` en un texto para buscar una variable (hoy se inserta con el botón).
 
+## Una pregunta por pantalla, respuestas parciales y abandono por pregunta (00541, 1/12/2026)
+
+**Formato.** Cada formulario elige en el editor (Diseño → panel del formulario → «Formato») entre «Todo en una página»
+(el de siempre) y «Una pregunta por pantalla». Vive en `forms.design` (`layout`, `welcome`) y se aplica en vivo, como
+el título. En pasos:
+- **Pantalla de inicio** opcional (prendida por defecto): título, intro, imagen y botón («Empezar» si no se escribe
+  otro). La imagen se sube con `uploadWelcomeImage` (validada por bytes, webp de hasta 1600 px) al bucket público
+  `brand-assets` en `<ws>/forms/<form>/cover-<uuid>.webp`; `get_public_form` devuelve la ruta solo con esa forma y
+  `loadPublicFormData` la cambia por su URL.
+- Una pregunta por vez (`lib/forms/steps.ts`): barra de avance, Anterior/Siguiente, Enter avanza, una opción, estrellas
+  y NPS avanzan solos (nunca en la última). «Siguiente» valida SOLO esa pregunta con la misma regla del envío. Lo oculto
+  por condiciones no es un paso. En un contrato, el texto para firmar es la pantalla final.
+
+**Respuestas parciales.** En TODOS los formularios (de pasos o no), lo que la persona va completando se guarda en
+`form_partial_responses` (una fila por visita, `session_id` del navegador): al salir de un campo, al cambiar de paso,
+1,5 s después de un cambio y al cerrar la pestaña (`keepalive`). Endpoint `POST /api/public/forms/<slug>/partial`
+(`lib/forms/partial-save.ts`): mismo orden y CORS que el envío, 64 KB, honeypot silencioso, solo guarda lo que pasa la
+validación (sin archivos, firma ni ocultos `fixed`), con la atribución completa (`entry_url`). El navegador guarda la
+visita en `localStorage` (`ssa-form-session:<slug>`, 30 días) para **seguir donde quedó**, con «Empezar de nuevo»; nunca
+se le pide un parcial al servidor. **Las incompletas no se borran nunca.** Se ven en Respuestas → Estado →
+«Incompletas» (`?estado=incompletas`).
+
+**Formulario sin terminar.** Cada guardado agenda el job `form_partial_abandon` (`lib/forms/partial-abandon.ts`) para
+`forms.partial_settings.abandonAfterMinutes` (15 min a 24 h, 30 por defecto; pestaña Automatizaciones → «Si alguien no
+termina»). Si no hubo actividad: la reclama (`in_progress → abandoned`), y con el vínculo de contactos prendido y un
+dato que identifica crea o vincula el contacto (regla única), anota el toque `form_partial:<id>`, un contacto nuevo
+queda «Sin suscribir», y emite `form_abandoned` una vez. Al enviar (`partial_session_id` en el envío) la visita pasa a
+`completed` y se cancelan las ejecuciones de recuperación que esperaban (`end_reason = form_completed`).
+
+**Abandono por pregunta.** Cada visita guarda qué preguntas VIO (`seen_fields`: en pasos, la que se muestra; en una
+página, la que aparece en pantalla al bajar, con IntersectionObserver) y cuáles COMPLETÓ (`answered_fields`, también
+lo enviado). Una visita que solo vio preguntas crea su fila con 0 respuestas: no es una incompleta ni agenda nada.
+`form_question_funnel` (solo cuentas, `can_view_forms`) alimenta Métricas → «Por pregunta»: vistas, completadas, % y
+abandono contra la anterior (`lib/forms/question-funnel.ts`). Cuenta desde que existe la medición.
+
 ## Lo que no se puede romper
 
 - La definición pública **solo** por `get_public_form`.
@@ -262,6 +297,7 @@ Contratos y EOD no tienen caminos. Pendiente: escribir `{{` en un texto para bus
 
 ```
 node scripts/verify-forms.mjs   # RLS, la huella, la RPC, el envío real (Resend simulado), el PDF, la atribución, el interruptor de contactos y las redes sociales
+node scripts/verify-form-partials.mjs   # 00541: RLS, guardado parcial, sin terminar, cancelar al enviar, fusión, abandono por pregunta y huellas
 ```
 
 Crea y limpia sus datos (prefijo `zz-test-`) y no se corre en simultáneo con los otros `verify-*`.

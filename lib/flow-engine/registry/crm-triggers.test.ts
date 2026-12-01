@@ -185,6 +185,8 @@ describe("los tres tipos nuevos estan registrados", () => {
       "email_received",
       // Reporte de fin de día (E16): el primero sin contacto. // @plantilla-quitar(formularios)
       "eod_submitted", // @plantilla-quitar(formularios)
+      // «Formulario sin terminar» (00541): lo emite el chequeo de abandono. // @plantilla-quitar(formularios)
+      "form_abandoned", // @plantilla-quitar(formularios)
       "form_submitted", // @plantilla-quitar(formularios)
       "new_contact",
       "payment_created", // @plantilla-quitar(ventas)

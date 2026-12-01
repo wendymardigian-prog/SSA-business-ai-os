@@ -57,6 +57,7 @@ import { registerCommentBackfillHandlers } from "@/lib/jobs/handlers/comment-bac
 import { registerNotificationDeliverHandler } from "@/lib/jobs/handlers/notification-deliver";
 import { registerCommissionsPaymentHandler } from "@/lib/jobs/handlers/commissions-payment"; // @plantilla-quitar(comisiones)
 import { registerEodReminderHandler } from "@/lib/jobs/handlers/eod-reminder"; // @plantilla-quitar(formularios)
+import { registerFormPartialAbandonHandler } from "@/lib/jobs/handlers/form-partial-abandon"; // @plantilla-quitar(formularios)
 import { registerPaymentRelativeHandler } from "@/lib/jobs/handlers/payment-relative"; // @plantilla-quitar(ventas)
 import { registerContractEmailHandler } from "@/lib/jobs/handlers/contract-email"; // @plantilla-quitar(formularios)
 
@@ -183,6 +184,7 @@ export function registerPublishing(): void {
   // @plantilla-desde(formularios)
   // Reporte de fin de día (E13): el recordatorio.
   registerEodReminderHandler();
+  registerFormPartialAbandonHandler();
   // @plantilla-hasta(formularios)
   registerPaymentRelativeHandler(); // @plantilla-quitar(ventas)
 }

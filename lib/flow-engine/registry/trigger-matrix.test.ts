@@ -35,6 +35,7 @@ const ELSEWHERE: Record<string, string> = {
   form_submitted: "lee la respuesta de la base: lib/forms/automation/triggers.test.ts",
   survey_answered: "lee la respuesta de la base: lib/forms/automation/triggers.test.ts",
   contract_signed: "lee la respuesta de la base: lib/forms/automation/triggers.test.ts",
+  form_abandoned: "lee la incompleta de la base: la regla es la misma de lib/forms/automation/triggers.test.ts",
 };
 
 const booking = { id: "b1", event_type_id: "et1", host_user_id: "u1", origin: "public_page", status: "scheduled", category_snapshot: { area_id: "a1", type_id: "t1" }, metadata: null };
