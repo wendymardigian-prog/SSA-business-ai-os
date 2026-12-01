@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { bootstrap, trackEmbedVisit, trackEnvOf, EmbedRuntime, FLOATING_BUTTON_ID, MODAL_ID, type EmbedDocument, type EmbedElement, type EmbedWindow, type AgendaGlobal } from "./embed-source";
+import { bootstrap, trackEmbedVisit, trackEnvOf, EmbedRuntime, FLOATING_BUTTON_ID, FORM_NAVIGATE_GRACE_MS, MODAL_ID, type EmbedDocument, type EmbedElement, type EmbedWindow, type AgendaGlobal } from "./embed-source";
 import { decodeAttr } from "@/lib/attribution/embed-attr";
 import { embedMessage } from "./events";
 
@@ -255,6 +255,43 @@ describe("embed de un formulario (F10)", () => {
     env.window.fire({ origin: ORIGIN, data: embedMessage("form:navigate", { url: "javascript:alert(1)" }, "") });
     env.window.fire({ origin: ORIGIN, data: embedMessage("form:navigate", { url: "https://os.x.com/calendario/ventas/a?email=ana%40x.es&rid=7" }, "") });
     expect(assigned).toEqual(["https://os.x.com/calendario/ventas/a?email=ana%40x.es&rid=7"]);
+  });
+
+  it("«form:submitted»: llega a quien lo escucha y, si alguien escucha, la página cambia un instante después", () => {
+    vi.useFakeTimers();
+    try {
+      const env = makeEnv("");
+      const assigned: string[] = [];
+      env.window.location.assign = (url: string) => assigned.push(url);
+      env.register(Object.assign(new FakeEl("div"), { id: "f1" }));
+      const rt = new EmbedRuntime(env, "");
+      const seen: unknown[] = [];
+      rt.processQueue([
+        ["init", { origin: ORIGIN }],
+        ["inline", { elementOrSelector: "#f1", calLink: "f/aplicacion" }],
+        ["on", { action: "form:submitted", callback: (p: unknown) => seen.push(p) }],
+      ]);
+      const payload = { form: "aplicacion", continues: true, metaEventId: "form.s1" };
+      env.window.fire({ origin: ORIGIN, data: embedMessage("form:submitted", payload, "") });
+      env.window.fire({ origin: ORIGIN, data: embedMessage("form:navigate", { url: "https://os.x.com/calendario/ventas/a" }, "") });
+      expect(seen).toEqual([payload]);
+      expect(assigned).toEqual([]);
+      vi.advanceTimersByTime(FORM_NAVIGATE_GRACE_MS);
+      expect(assigned).toEqual(["https://os.x.com/calendario/ventas/a"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("«form:navigate» sin nadie escuchando «form:submitted»: cambia la página en el acto (como siempre)", () => {
+    const env = makeEnv("");
+    const assigned: string[] = [];
+    env.window.location.assign = (url: string) => assigned.push(url);
+    env.register(Object.assign(new FakeEl("div"), { id: "f1" }));
+    const rt = new EmbedRuntime(env, "");
+    rt.processQueue([["init", { origin: ORIGIN }], ["inline", { elementOrSelector: "#f1", calLink: "f/aplicacion" }]]);
+    env.window.fire({ origin: ORIGIN, data: embedMessage("form:navigate", { url: "https://os.x.com/calendario/ventas/a" }, "") });
+    expect(assigned).toEqual(["https://os.x.com/calendario/ventas/a"]);
   });
 
   it("carga /f/<slug>, pasa los parámetros de la página y la atribución, y NO los sensibles", () => {

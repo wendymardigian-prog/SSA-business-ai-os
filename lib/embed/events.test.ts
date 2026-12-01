@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { serializeEmbedEvent, parseEmbedMessage, embedMessage, isTrustedOrigin, EMBED_EVENTS, isEmbedEventName } from "./events";
+import { serializeEmbedEvent, parseEmbedMessage, embedMessage, isTrustedOrigin, EMBED_EVENTS, isEmbedEventName, formSubmittedPayload } from "./events";
 
 describe("eventos del embed (F41)", () => {
   const booking = {
@@ -31,7 +31,7 @@ describe("eventos del embed (F41)", () => {
   });
 
   it("los cinco eventos públicos del plano", () => {
-    expect([...EMBED_EVENTS]).toEqual(["agenda:bookerReady", "agenda:slotSelected", "agenda:bookingSuccessful", "agenda:rescheduleSuccessful", "agenda:bookingCancelled"]);
+    expect([...EMBED_EVENTS]).toEqual(["agenda:bookerReady", "agenda:slotSelected", "agenda:bookingSuccessful", "agenda:rescheduleSuccessful", "agenda:bookingCancelled", "form:submitted"]);
     expect(isEmbedEventName("agenda:loaded")).toBe(false);
   });
 
@@ -49,5 +49,18 @@ describe("eventos del embed (F41)", () => {
     expect(isTrustedOrigin("http://agenda.ejemplo.com", "https://agenda.ejemplo.com")).toBe(false);
     expect(isTrustedOrigin("https://agenda.ejemplo.com.evil.com", "https://agenda.ejemplo.com")).toBe(false);
     expect(isTrustedOrigin("null", "https://agenda.ejemplo.com")).toBe(false);
+  });
+});
+
+describe("formSubmittedPayload", () => {
+  it("lleva solo el slug, si sigue y el código de Meta: nunca respuestas", () => {
+    expect(formSubmittedPayload("aplicacion", true, "form.abc-123")).toEqual({ form: "aplicacion", continues: true, metaEventId: "form.abc-123" });
+    expect(Object.keys(formSubmittedPayload("aplicacion", false, null)).sort()).toEqual(["continues", "form", "metaEventId"]);
+  });
+
+  it("un código sin forma de código queda en null", () => {
+    expect(formSubmittedPayload("a", true, "con espacios").metaEventId).toBeNull();
+    expect(formSubmittedPayload("a", true, 42).metaEventId).toBeNull();
+    expect(formSubmittedPayload("a", true, "x".repeat(101)).metaEventId).toBeNull();
   });
 });

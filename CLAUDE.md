@@ -1023,6 +1023,7 @@ completa y puede disparar automatizaciones. El resumen del modulo esta en
   van en otro archivo). Hay un test que lo atrapa.
 - **`flows` no tiene `deleted_at`**: una consulta que lo filtre falla y la pantalla queda
   vacia o da 404.
+- **Un formulario embebido avisa `form:submitted`** (`{ form, continues, metaEventId }`, nunca respuestas) antes de `form:navigate`, y el embed espera 400 ms antes de cambiar la página solo si la web lo escucha (para su Pixel). Detalle en docs/formularios.md («Embed y sitio»).
 
 ## Reporte de fin de dia (EOD)
 

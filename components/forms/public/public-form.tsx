@@ -25,6 +25,7 @@ import {
 import { countryFromTimezone } from "@/lib/scheduling/phone-countries";
 import { submitOriginFields } from "@/lib/forms/site-submit";
 import { useEmbedBridge } from "@/components/scheduling/booker/use-embed-bridge";
+import { formSubmittedPayload } from "@/lib/embed/events";
 import { FIELD_RENDERERS } from "./fields/registry";
 import { ContractReader, ContractSigning } from "./contract-block";
 import { ContractCopyButton } from "./contract-copy-button";
@@ -309,10 +310,15 @@ export function PublicForm({ form, params, mode, explicitPrefill, preview = fals
 
       if (response.ok && body && typeof body === "object" && (body as { ok?: boolean }).ok) {
         const success = (body as { success?: RenderedSuccess }).success;
-        if (success?.mode === "redirect" && isLeaveUrl(success.url)) {
+        const leaveUrl = success?.mode === "redirect" && isLeaveUrl(success.url) ? success.url : null;
+        const continues = leaveUrl !== null;
+        // Le avisa a la web que lo contiene que se envió (para su Pixel). Va ANTES de `form:navigate`: la web lo
+        // escucha y recién después cambia de página. Nunca lleva respuestas.
+        if (mode === "embed") bridge.emit("form:submitted", formSubmittedPayload(form.slug, continues, (body as { meta_event_id?: unknown }).meta_event_id));
+        if (success && leaveUrl) {
           // «Te estamos llevando…» y el salto en la misma pestaña (o la página entera, dentro de un iframe).
           setLeaving(success);
-          leaveTo(success.url, {
+          leaveTo(leaveUrl, {
             inIframe,
             emitNavigate: (url) => bridge.emit("form:navigate", { url }),
             assignTop: (url) => {
