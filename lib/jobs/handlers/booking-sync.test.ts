@@ -123,6 +123,114 @@ describe("buildDescription", () => {
   });
 });
 
+describe("buildDescription · HTML, WhatsApp y formulario", () => {
+  const base = {
+    bookerName: "Ana <b>",
+    bookerEmail: "ana@ejemplo.com",
+    bookerPhone: "+54 351 614 1192",
+    responses: { name: "Ana", email: "ana@ejemplo.com", presupuesto: "Más de 1000 & algo" },
+    manageUrl: "https://agenda.ejemplo.com/calendario/agenda/abc",
+  };
+
+  it("el teléfono abre WhatsApp y todo valor va escapado", () => {
+    const html = buildDescription(base);
+    expect(html).toContain('Teléfono: <a href="https://wa.me/543516141192">+54 351 614 1192</a>');
+    expect(html).toContain("Contacto: Ana &lt;b&gt;");
+    expect(html).toContain("Más de 1000 &amp; algo");
+    expect(html).toContain('<a href="mailto:ana@ejemplo.com">ana@ejemplo.com</a>');
+    expect(html).toContain('<a href="https://agenda.ejemplo.com/calendario/agenda/abc/reagendar">');
+    expect(html).not.toContain("\n");
+  });
+
+  it("un @lid no se convierte en link", () => {
+    const html = buildDescription({ ...base, bookerPhone: "123456789012345@lid" });
+    expect(html).toContain("Teléfono: 123456789012345@lid");
+    expect(html).not.toContain("wa.me");
+  });
+
+  it("las respuestas de la agenda llevan el texto de la pregunta", () => {
+    const html = buildDescription({ ...base, fieldLabels: { presupuesto: "¿Cuánto querés invertir?" } });
+    expect(html).toContain("· ¿Cuánto querés invertir?: Más de 1000 &amp; algo");
+  });
+
+  it("la sección del formulario no repite lo que ya se mostró", () => {
+    const html = buildDescription({
+      ...base,
+      sections: [
+        {
+          title: "Formulario «Aplicación»",
+          lines: [
+            { key: "nombre", label: "Nombre", value: "Ana <b>" },
+            { key: "tel", label: "WhatsApp", value: "+543516141192" },
+            { key: "presupuesto", label: "Presupuesto", value: "otra cosa" },
+            { key: "negocio", label: "¿A qué te dedicás?", value: "Coaching <script>" },
+          ],
+        },
+      ],
+    });
+    expect(html).toContain("<b>Formulario «Aplicación»:</b>");
+    expect(html).toContain("· ¿A qué te dedicás?: Coaching &lt;script&gt;");
+    expect(html).not.toContain("· Nombre:");
+    expect(html).not.toContain("· WhatsApp:");
+    expect(html).not.toContain("· Presupuesto: otra cosa");
+  });
+
+  it("una sección que queda vacía no aparece", () => {
+    const html = buildDescription({ ...base, sections: [{ title: "Formulario «X»", lines: [{ key: "a", label: "Email", value: "ANA@ejemplo.com" }] }] });
+    expect(html).not.toContain("Formulario");
+  });
+});
+
+describe("handleBookingGoogleSync · respuestas del formulario", () => {
+  function withForm(booking: Record<string, unknown> = {}) {
+    const db = world({ form_submission_id: "sub-1", ...booking });
+    db.rows("event_types")[0].booking_fields = [{ id: "notas", identifier: "notas", label: "¿Algo más?", type: "long_text" }];
+    db.rows("form_submissions").push({
+      id: "sub-1",
+      workspace_id: WS,
+      form_id: "form-1",
+      form_version_id: "ver-1",
+      number: 12,
+      answers: {
+        negocio: { label: "¿A qué te dedicás?", type: "short_text", value: "Coaching" },
+        utm_campaign: { label: "Campaña", type: "hidden", value: "verano" },
+      },
+    });
+    db.rows("forms").push({ id: "form-1", workspace_id: WS, name: "Aplicación" });
+    db.rows("form_versions").push({ id: "ver-1", form_id: "form-1", definition: { fields: [{ key: "negocio" }, { key: "utm_campaign" }] } });
+    return db;
+  }
+
+  it("al crear, la descripción suma las respuestas visibles del formulario y el texto de la pregunta", async () => {
+    const db = withForm();
+    createEvent.mockResolvedValue({ eventId: "gev-1", iCalUID: "gev-1@google.com", meetUrl: null });
+    await handleBookingGoogleSync(ctx(db, { booking_id: "bk-1", action: "create" }));
+    const [, , , body] = createEvent.mock.calls[0];
+    expect(body.description).toContain("· ¿Algo más?: Vengo de Instagram");
+    expect(body.description).toContain("<b>Formulario «Aplicación»:</b>");
+    expect(body.description).toContain("· ¿A qué te dedicás?: Coaching");
+    expect(body.description).not.toContain("verano");
+  });
+
+  it("refresh_description reescribe solo la descripción, sin avisar al invitado", async () => {
+    const db = withForm({ google_event_id: "gev-1", google_connection_id: "conn-1", google_calendar_id: "cal-1" });
+    updateEvent.mockResolvedValue({ meetUrl: null });
+    await handleBookingGoogleSync(ctx(db, { booking_id: "bk-1", action: "refresh_description" }));
+    const [, , , eventId, body] = updateEvent.mock.calls[0];
+    expect(eventId).toBe("gev-1");
+    expect(body.sendUpdates).toBe("none");
+    expect(body.startUtc).toBeUndefined();
+    expect(body.description).toContain("Coaching");
+  });
+
+  it("refresh_description sin evento todavía no hace nada", async () => {
+    const db = withForm();
+    await handleBookingGoogleSync(ctx(db, { booking_id: "bk-1", action: "refresh_description" }));
+    expect(updateEvent).not.toHaveBeenCalled();
+    expect(createEvent).not.toHaveBeenCalled();
+  });
+});
+
 describe("handleBookingGoogleSync · crear", () => {
   it("una reserva publica pasada del tope de emails por direccion no invita al invitado (Google no le escribe)", async () => {
     const db = world({ metadata: { guest_emails_suppressed: true } });
@@ -424,7 +532,7 @@ describe("la zona del invitado en Google", () => {
     expect(inviteeTimeLine({ start_at, booker_timezone: null, host_timezone: "America/Lima" })).toBeNull();
 
     const text = buildDescription({ bookerName: "Ana", bookerEmail: null, bookerPhone: null, responses: {}, manageUrl: "https://x/y", inviteeTime: line });
-    expect(text.split("\n")[0]).toBe(`Hora del invitado: ${line}`);
+    expect(text.split("<br>")[0]).toBe(`Hora del invitado: ${line}`);
   });
 });
 
@@ -448,6 +556,12 @@ describe("handleBookingGoogleSync · reunión pasada desde Google (00510)", () =
     expect(eventId).toBe("gev-9");
     expect(body.description).toBeUndefined();
     expect(body.startUtc).toBe("2026-10-01T15:00:00.000Z");
+  });
+
+  it("refresh_description no toca un evento que vino de Google", async () => {
+    const db = world({ ...imported(true), google_event_id: "gev-9", google_connection_id: "conn-1", google_calendar_id: "cal-1" });
+    await handleBookingGoogleSync(ctx(db, { booking_id: "bk-1", action: "refresh_description" }));
+    expect(updateEvent).not.toHaveBeenCalled();
   });
 
   it("si el evento lo organiza otra persona, no se escribe en Google", async () => {

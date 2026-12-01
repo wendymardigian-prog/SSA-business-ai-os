@@ -234,7 +234,7 @@ Una web externa (un sitio estático, sin servidor) manda sus formularios **desde
 
 **El final rige al publicar.** Se congela con la versión (`form_versions.success`). Un formulario publicado antes de la 00540 sigue con su final hasta la próxima publicación. El editor marca «cambios sin publicar» también por el final.
 
-**La reunión unida a la respuesta.** Al reservar con `rid`, la reunión queda con `bookings.form_submission_id` solo si es del mismo contacto que la respuesta (`lib/forms/booking-link.ts`).
+**La reunión unida a la respuesta.** Al reservar con `rid`, la reunión queda con `bookings.form_submission_id` solo si es del mismo contacto que la respuesta (`lib/forms/booking-link.ts`). Esas respuestas se ven en el panel de la reunión («Formulario «nombre»», con la sesión: si quien mira no ve la respuesta, no hay sección) y en la descripción del evento de Google (ver «La descripción del evento» en docs/agendamiento.md). No hace falta un campo oculto: las respuestas nunca viajan por la URL. Para que se una, el final del formulario tiene que apuntar a **un evento** (no a un link pegado a mano, que no lleva `rid`).
 
 **Destino roto.** Si el evento de un camino se apaga, se borra, es interno o su dueño queda inactivo, la persona ve el final por defecto, el camino se marca y se avisa (campana y correo) a Owner y Admin y a quien editó el formulario por última vez, una vez hasta que se arregle (`forms.success_alerts`).
 

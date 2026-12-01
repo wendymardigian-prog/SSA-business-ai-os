@@ -8,6 +8,7 @@ import { EMPTY_META_NAMES, loadMetaNamesByIds } from "@/lib/attribution/meta-nam
 import { loadBookingMatches } from "@/lib/attribution/source-touches";
 import { loadBookingLastTouches } from "@/lib/attribution/last-touches-load";
 import { loadBookingCalls } from "@/lib/calls/contact-section"; // @plantilla-quitar(llamadas)
+import { loadBookingFormAnswers } from "@/lib/forms/booking-answers"; // @plantilla-quitar(formularios)
 import { canLoadSaleFromBooking, prefillFromBooking } from "@/lib/sales/booking-link"; // @plantilla-quitar(ventas)
 import { snapshotText } from "@/lib/sales/sale-text"; // @plantilla-quitar(ventas)
 import { loadWizardConfig } from "@/lib/sales/wizard/load"; // @plantilla-quitar(ventas)
@@ -79,6 +80,11 @@ export async function loadBookingDetail(bookingId: string): Promise<BookingDetai
       (r) => contactChatsSummary(r.error ? [] : (r.data ?? [])),
       () => contactChatsSummary([]),
     );
+  // @plantilla-desde(formularios)
+  // Las respuestas del formulario del que viene (00540): con la sesión, así la RLS de `form_submissions` decide si
+  // quien mira la ve. Si no la ve o algo falla, no hay sección.
+  const formPromise = loadBookingFormAnswers(ctx.supabase, (booking as { form_submission_id?: string | null }).form_submission_id);
+  // @plantilla-hasta(formularios)
   const publicBase = publicBaseUrl(ctx.workspace as { scheduling_public_base_url?: string | null });
 
   // El toque va con el cliente de servicio: quien atiende una reunión puede no ver su contacto.
@@ -86,6 +92,7 @@ export async function loadBookingDetail(bookingId: string): Promise<BookingDetai
   const calls = await callsPromise; // @plantilla-quitar(llamadas)
   const sales = await salesPromise; // @plantilla-quitar(ventas)
   const chats = await chatsPromise;
+  const form = await formPromise; // @plantilla-quitar(formularios)
 
   const lastTouches = (await loadBookingLastTouches(service, ctx.supabase, ctx.workspace.id, [booking.id]))[booking.id] ?? [];
 
@@ -152,6 +159,7 @@ export async function loadBookingDetail(bookingId: string): Promise<BookingDetai
     metaLink,
     lastTouches,
     slotReleasedAt: booking.slot_released_at,
+    formAnswers: form && form.lines.length > 0 ? { formName: form.formName, href: `/dashboard/formularios/${form.formId}/respuestas/${form.submissionId}`, lines: form.lines.map((l) => ({ label: l.label, value: l.value })) } : null, // @plantilla-quitar(formularios)
     calls, // @plantilla-quitar(llamadas)
     sales: sales.map((x) => ({ id: x.id, status: x.status, finalAmount: Number(x.final_amount) || 0, product: snapshotText(x.product_snapshot) })), // @plantilla-quitar(ventas)
     saleLoad, // @plantilla-quitar(ventas)

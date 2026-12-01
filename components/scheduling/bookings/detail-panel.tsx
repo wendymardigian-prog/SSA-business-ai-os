@@ -36,7 +36,7 @@ import { capitalize, formatDateTimeWithZone } from "@/lib/scheduling/booker/form
 import { categoryTree, type CategoryRow } from "@/lib/scheduling/categories";
 import { meetJoinHref, waitingForMeet } from "@/lib/scheduling/meet-link";
 import { changeBookingStatus, cancelBookingAsHost, fixBookingCategory, getBookingMeetState, occupyBookingSlotAsHost, reassignBookingHostAsHost, releaseBookingSlotAsHost, retryBookingSync, updateBookingDetails } from "@/lib/actions/scheduling/bookings";
-import { startBookingWhatsappChat } from "@/lib/actions/scheduling/booking-whatsapp";
+import { StartWhatsappButton } from "./start-whatsapp-button";
 import { StatusChip, SlotReleasedChip, statusDotClass } from "./status-chip";
 import { CallSectionList } from "@/components/calls/call-section-list"; // @plantilla-quitar(llamadas)
 import type { CallSectionRow } from "@/lib/calls/contact-section"; // @plantilla-quitar(llamadas)
@@ -93,6 +93,8 @@ export interface BookingDetailData {
   lastTouches: BookingTouchView[];
   /** Agenda v2: su horario dejó de contar como ocupado. null = nunca se liberó. */
   slotReleasedAt: string | null;
+  /** Las respuestas del formulario del que viene la reunión (00540), si quien mira las puede ver. */ // @plantilla-quitar(formularios)
+  formAnswers: { formName: string; href: string; lines: Array<{ label: string; value: string }> } | null; // @plantilla-quitar(formularios)
   /** Las llamadas vinculadas a esta agenda que quien mira puede ver (vacio si no tiene `calls.view` o no hay ninguna). */ // @plantilla-quitar(llamadas)
   calls: CallSectionRow[]; // @plantilla-quitar(llamadas)
   /** Las ventas que nacieron de esta agenda y que quien mira puede ver (vacío sin `sales.view`). */ // @plantilla-quitar(ventas)
@@ -142,67 +144,6 @@ export function BookingDetailSkeleton({ missing, onClose }: { missing: boolean; 
 const ICON_BUTTON = "inline-grid h-6 w-6 shrink-0 place-items-center rounded-md border border-border text-primary-ink hover:bg-accent";
 /** Un valor que se toca para elegir otro (categoria, anfitrion): se lee como texto, con una flechita. */
 const VALUE_TRIGGER = "-mx-1.5 max-w-full gap-1 px-1.5 py-0.5 text-left hover:bg-muted";
-
-/**
- * El teléfono del invitado sin chat de WhatsApp en el sistema: lo abre (Evolution comprueba que el número tiene
- * WhatsApp) y lleva a la bandeja con ese chat. Con más de un número del negocio, pregunta desde cuál.
- */
-function StartWhatsappButton({ bookingId }: { bookingId: string }) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [choices, setChoices] = useState<Array<{ id: string; label: string }> | null>(null);
-  // El error se muestra al lado del botón: el cartel de errores del panel queda arriba, fuera de la vista.
-  const [error, setError] = useState<string | null>(null);
-
-  const open = (channelId?: string) => {
-    setError(null);
-    start(async () => {
-      const result = await startBookingWhatsappChat({ bookingId, channelId: channelId ?? null });
-      if (!result.ok) {
-        setChoices(null);
-        setError(result.error);
-        return;
-      }
-      if ("pickChannel" in result) {
-        setChoices(result.pickChannel);
-        return;
-      }
-      setChoices(null);
-      router.push(`/dashboard/inbox?c=${result.conversationId}`);
-    });
-  };
-
-  return (
-    <span className="relative">
-      <Tip content="Todavía no hay un chat de WhatsApp con este contacto. Lo abre en la bandeja para que le escribas.">
-        <button type="button" onClick={() => open()} disabled={pending} aria-label="Iniciar un chat de WhatsApp con este contacto" className={`${ICON_BUTTON} disabled:opacity-60`}>
-          {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <MessageCircle className="h-3.5 w-3.5" aria-hidden />}
-        </button>
-      </Tip>
-      {error && (
-        <span role="alert" className="absolute right-0 top-7 z-10 flex w-56 items-start gap-2 rounded-lg border border-destructive/40 bg-popover p-2 text-xs text-destructive shadow-lg">
-          <span className="min-w-0 flex-1">{error}</span>
-          <button type="button" onClick={() => setError(null)} aria-label="Cerrar" className="shrink-0 text-muted-foreground hover:text-foreground">
-            <X className="h-3.5 w-3.5" aria-hidden />
-          </button>
-        </span>
-      )}
-      {choices && (
-        <span role="menu" aria-label="¿Desde qué número?" className="absolute right-0 top-7 z-10 flex w-56 flex-col rounded-lg border border-border bg-popover p-1 text-sm text-popover-foreground shadow-lg">
-          <span className="px-2 pb-0.5 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">¿Desde qué número?</span>
-          {choices.map((c) => (
-            <button key={c.id} type="button" role="menuitem" disabled={pending} onClick={() => open(c.id)} className="truncate rounded-md px-2 py-1.5 text-left hover:bg-accent disabled:opacity-60">
-              {c.label}
-            </button>
-          ))}
-          <button type="button" onClick={() => setChoices(null)} className="rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-accent">
-            Cancelar
-          </button>
-        </span>
-      )}
-    </span>
-  );
-}
 
 /**
  * Lo que se puede hacer con una respuesta de teléfono o de email: ir al chat de WhatsApp o al email de esa persona en
@@ -810,7 +751,7 @@ export function BookingDetailPanel({
 
           {booking.responses.length > 0 && (
             <section className="rounded-lg border border-border p-3">
-              <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Respuestas del formulario</h3>
+              <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Respuestas al agendar</h3>
               <dl className="flex flex-col gap-1.5">
                 {booking.responses.map((r) => (
                   <div key={r.label}>
@@ -824,6 +765,27 @@ export function BookingDetailPanel({
               </dl>
             </section>
           )}
+
+          {/* @plantilla-desde(formularios) */}
+          {booking.formAnswers && (
+            <section className="rounded-lg border border-border p-3">
+              <div className="mb-2 flex items-baseline justify-between gap-2">
+                <h3 className="min-w-0 truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">Formulario «{booking.formAnswers.formName}»</h3>
+                <Link href={booking.formAnswers.href} className="shrink-0 text-xs text-primary-ink hover:underline">
+                  Ver respuesta
+                </Link>
+              </div>
+              <dl className="flex flex-col gap-1.5">
+                {booking.formAnswers.lines.map((r, i) => (
+                  <div key={`${i}-${r.label}`}>
+                    <dt className="text-xs font-medium">{r.label}</dt>
+                    <dd className="whitespace-pre-line break-words text-muted-foreground">{r.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+          {/* @plantilla-hasta(formularios) */}
 
           {canManage && (
             <section className="rounded-lg border border-border p-3">

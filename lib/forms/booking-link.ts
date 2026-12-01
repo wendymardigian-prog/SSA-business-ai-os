@@ -6,9 +6,14 @@
  * reunión (la agenda resolvió el contacto por el email o el teléfono que llegaron precargados: es el mismo, sin crear
  * otro). Una respuesta sin contacto, de otro contacto o de otro negocio no se une. Una reunión que ya tiene respuesta
  * no se cambia. `create_booking` no se toca: esto corre después, con el cliente de servicio, y nunca lanza.
+ *
+ * Al unirla se encola `refresh_description` para el evento de Google: el `create` lo encoló `create_booking` antes de
+ * esta unión y puede haber corrido sin las respuestas. Si el evento todavía no existe, ese job no hace nada (el create
+ * ya las lee). La clave de dedupe evita dos iguales pendientes.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database";
+import { scheduleJob } from "@/lib/scheduler";
 
 type Db = SupabaseClient<Database>;
 
@@ -48,6 +53,13 @@ export async function linkBookingToSubmission(service: Db, input: { bookingId: s
     if (error) {
       console.error(`[forms] no pude unir la reunión con la respuesta (booking=${input.bookingId}, code=${error.code ?? "?"})`);
       return "error";
+    }
+    try {
+      await scheduleJob(service, "booking_google_sync", { booking_id: input.bookingId, action: "refresh_description" }, new Date(), `booking-desc:${input.bookingId}`);
+    } catch (err) {
+      // Un 23505 es un refresco igual ya pendiente; cualquier otro error no frena la unión.
+      const code = (err as { code?: string } | null)?.code;
+      if (code !== "23505") console.error(`[forms] no pude encolar la descripción de la reunión (booking=${input.bookingId}, code=${code ?? "?"})`);
     }
     return "linked";
   } catch (err) {

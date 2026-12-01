@@ -2813,6 +2813,14 @@ node scripts/verify-google-events.mjs   # RLS de la copia, «Ocupado» por rol, 
 
 `00323_meta_ads_video_transcript` (aditiva): **aplicada y registrada** el 7/11/2026 (versión `20261107224824`), después de ensayarla en una transacción que se deshizo sola. La `00324` a la `00329` son de otras sesiones: **la próxima libre es la `00330`** (confirmar con `list_migrations` y las ramas locales).
 
+# Formulario → Agenda: respuestas, WhatsApp y columna (1/12/2026, sin migración)
+
+La reunión que viene de un formulario (`bookings.form_submission_id`, 00540) muestra sus respuestas en el panel y en la descripción del evento de Google. El teléfono del evento abre WhatsApp, y la tabla de Agenda tiene la columna «WhatsApp» con los no leídos. Detalle en [docs/agendamiento.md](docs/agendamiento.md) («La descripción del evento», «La columna WhatsApp»).
+
+- **La descripción de Google es HTML escapado** (`buildDescription`); la ve también el invitado. Nada de campos ocultos ni respuestas por la URL.
+- **`refresh_description`** solo reescribe la descripción, sin avisar (`sendUpdates=none`), y nunca toca una reunión importada desde Google. Lo encola `linkBookingToSubmission` al unir.
+- **Las respuestas en la agenda pasan por `lib/forms/booking-answers.ts`** (las líneas que lo usan llevan la marca de quitar de formularios: la plantilla de estudiantes no tiene Formularios).
+
 # Horario de envío del WhatsApp y vigencia de una reunión (9/11/2026, sin migración)
 
 «Enviar WhatsApp a un número» tiene «Mandar solo en este horario» (hora del negocio) y las reuniones tienen `{{booking.days_since_end}}`. Detalle en [docs/flow-registry.md](docs/flow-registry.md) («Horario de envío del WhatsApp y vigencia de una reunión»).
