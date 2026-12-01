@@ -7,7 +7,8 @@
  * DE LA PERSONA, así que la RLS (`can_view_forms`) decide si puede.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { resolveBrand } from "@/lib/brand";
+import { brandLogoPublicUrl, resolveBrand } from "@/lib/brand";
+import { parsePresentation } from "./presentation";
 import { showsLogo } from "./show-logo";
 import type { Database } from "@/lib/types/database";
 import { SLUG_PATTERN } from "./list";
@@ -28,8 +29,30 @@ export async function loadPublicFormData(service: Db, slug: string): Promise<Pub
   const result = data as unknown as PublicFormResult;
   if (result.status !== "available") return { status: "unavailable" };
   const brand = await formBrand(service, slug);
-  const withName = { ...result, business_name: brand.name, business_logo_url: showsLogo(result.design) ? brand.logoUrl : null };
+  const withName = { ...result, design: publicDesign(result.design), business_name: brand.name, business_logo_url: showsLogo(result.design) ? brand.logoUrl : null };
   return withSignerUrl(service, withName);
+}
+
+/**
+ * El diseño que llega al navegador (00541): el formato y la pantalla de inicio con la URL PÚBLICA de su imagen (la
+ * ruta del bucket se cambia acá y no sale). Solo valores conocidos.
+ */
+function publicDesign(raw: unknown): PublicFormData["design"] {
+  const d = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const presentation = parsePresentation(d);
+  const str = (v: unknown) => (typeof v === "string" ? v : undefined);
+  return {
+    title: str(d.title),
+    intro: str(d.intro),
+    submitLabel: str(d.submitLabel),
+    showLogo: typeof d.showLogo === "boolean" ? d.showLogo : undefined,
+    layout: presentation.layout,
+    welcome: {
+      enabled: presentation.welcome.enabled,
+      buttonLabel: presentation.welcome.buttonLabel,
+      imageUrl: presentation.welcome.imagePath ? brandLogoPublicUrl(presentation.welcome.imagePath) : null,
+    },
+  };
 }
 
 /**
@@ -143,12 +166,14 @@ export async function loadPreviewFormData(userClient: Db, slug: string): Promise
     slug: form.slug,
     type: form.type as PublicFormData["type"],
     version_id: "preview",
-    design: {
+    design: publicDesign({
       title: design.title,
       intro: design.intro,
       submitLabel: design.submitLabel,
       showLogo: design.showLogo,
-    },
+      layout: (design as { layout?: unknown }).layout,
+      welcome: (design as { welcome?: unknown }).welcome,
+    }),
     fields: toPublicFields(fieldsOf(form.draft_definition)),
     contract:
       form.type === "contract"

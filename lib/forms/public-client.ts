@@ -11,7 +11,16 @@ export interface PublicFormData {
   slug: string;
   type: "custom" | "survey" | "contract";
   version_id: string;
-  design: { title?: string; intro?: string; submitLabel?: string; showLogo?: boolean };
+  design: {
+    title?: string;
+    intro?: string;
+    submitLabel?: string;
+    showLogo?: boolean;
+    /** 00541: «steps» = una pregunta por pantalla. Sin dato, todo en una página. */
+    layout?: "list" | "steps";
+    /** 00541: la pantalla de inicio. La imagen llega como URL (`imageUrl`); la ruta del bucket no sale del servidor. */
+    welcome?: { enabled?: boolean; buttonLabel?: string; imageUrl?: string | null };
+  };
   fields: PublicField[];
   contract: {
     text: string | null;
@@ -133,6 +142,8 @@ export interface PayloadInput {
   signature?: string;
   signatureStrokes?: number;
   accepted?: boolean;
+  /** 00541: la visita de las respuestas parciales, para cerrar su incompleta al enviar. */
+  partialSessionId?: string;
 }
 
 export function buildPayload(input: PayloadInput): Record<string, unknown> {
@@ -152,6 +163,7 @@ export function buildPayload(input: PayloadInput): Record<string, unknown> {
     ...(input.linkToken ? { link_token: input.linkToken } : {}),
     ...(input.signature ? { signature: input.signature, signature_strokes: input.signatureStrokes ?? 0 } : {}),
     ...(input.accepted !== undefined ? { accepted: input.accepted } : {}),
+    ...(input.partialSessionId ? { partial_session_id: input.partialSessionId } : {}),
   };
 }
 
