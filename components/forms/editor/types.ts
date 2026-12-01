@@ -33,6 +33,8 @@ export interface EditorForm {
   contractConfig: ContractConfig | null;
   /** Solo un reporte de fin de día (E1). */
   eodConfig: EodConfig | null;
+  /** 00541: minutos sin actividad para contar como «sin terminar». */
+  abandonAfterMinutes: number;
 }
 
 /** Lo que las pestañas Contacto y Automatizaciones necesitan además del formulario. */

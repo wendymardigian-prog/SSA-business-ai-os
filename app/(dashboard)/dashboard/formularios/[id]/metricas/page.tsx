@@ -8,6 +8,7 @@ import { MetricsView } from "@/components/forms/responses/metrics-view";
 import { fieldsOf } from "@/lib/forms/server-ports";
 import { calcularMetricasDelFormulario } from "@/lib/forms/field-metrics";
 import { dayInZone, resolvePeriod, type DailyRow } from "@/lib/forms/metrics";
+import { buildFunnel } from "@/lib/forms/question-funnel";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +70,20 @@ export default async function MetricasPage({
   });
   const fieldMetrics = calcularMetricasDelFormulario(fields, values);
 
+  // 00541: las que quedaron sin terminar en el período (las que esta persona puede ver).
+  const { count: incomplete } = await supabase
+    .from("form_partial_responses")
+    .select("id", { count: "exact", head: true })
+    .eq("form_id", id)
+    .eq("workspace_id", workspace.id)
+    .eq("status", "abandoned")
+    .gte("updated_at", answersRange.from ?? "")
+    .lte("updated_at", answersRange.to ?? "");
+
+  // 00541: el abandono por pregunta, con las preguntas de la versión vigente y en su orden.
+  const { data: funnelCounts } = await supabase.rpc("form_question_funnel", { p_form_id: id, p_from: answersRange.from ?? "", p_to: answersRange.to ?? "" });
+  const questionFunnel = buildFunnel(fieldsOf(definition), funnelCounts ?? []);
+
   return (
     <MetricsView
       header={
@@ -80,6 +95,9 @@ export default async function MetricasPage({
       rows={rows}
       fieldMetrics={fieldMetrics}
       hasAnyAnswers={values.length > 0}
+      incomplete={incomplete ?? null}
+      questionFunnel={questionFunnel}
+      formId={id}
       loadError={!!error}
       timeZone={timeZone}
       activePreset={one("desde") && one("hasta") ? "custom" : one("dias") ?? "30"}

@@ -5,12 +5,17 @@ import { defaultDefinition, type FormDefinition, type FormType } from "./fields"
 import type { SurveyCategory } from "./survey-categories";
 import { eodTemplate } from "@/lib/eod/templates";
 import type { EodVariant } from "@/lib/eod/types";
+import type { FormLayout, WelcomeScreen } from "./presentation";
 
 export interface FormDesign {
   title: string;
   intro: string;
   submitLabel: string;
   showLogo: boolean;
+  /** 00541: todo en una página (`list`, el de siempre) o una pregunta por pantalla (`steps`). */
+  layout?: FormLayout;
+  /** 00541: la pantalla de inicio de «Una pregunta por pantalla». */
+  welcome?: WelcomeScreen;
 }
 
 export interface SurveyConfig {

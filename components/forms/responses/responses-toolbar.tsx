@@ -95,6 +95,7 @@ export function ResponsesToolbarFilters({
                 <option value="received">Recibida</option>
                 <option value="no_contact">Sin contacto</option>
                 <option value="spam">Spam</option>
+                <option value="incompletas">Incompletas (sin enviar)</option>
               </select>
             </label>
             <label className="block">

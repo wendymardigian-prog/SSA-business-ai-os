@@ -2395,6 +2395,7 @@ Comentarios con @menciones, Slack como canal de avisos, reuniones unidas a su se
 - **Disparadores relativos y periódicos** (00372): los emite `svc_daily_run` una vez por disparador, servicio y día, con `trigger_id`; `serviceEventMatches` solo deja pasar el de ese disparador. «Termina en N días» ahora filtra (`days_before`).
 - **«El responsable del servicio»** en «Crear tarea» y «Avisar en la campana» exige un plan B al publicar. **«Enviar a Slack»** (`send_slack`, requisito `slack`) no necesita contacto.
 - **Con el módulo apagado, Grabaciones, Tareas y Automatizaciones andan como antes** (probado en `verify-services --bloque a4`).
+- **«Contar solo los videos» (00543)**: un paso «Módulo o clase» de un MÓDULO con `ref.lesson_types` (ej. `["video"]`) se completa cuando están todas las clases activas y obligatorias de esos tipos; sin la clave, espera el módulo entero. Lo completa `program_progress_hook` (bloque «00543»). La usa la variante B2B de la Academy (`it_proyb4`: ver los 16 videos del módulo 4 abre del 5 en adelante).
 
 Migraciones `00364` a `00372`, **aplicadas y registradas** el 12/11/2026 UTC, cada una ensayada antes en una transacción que se deshizo sola (la 00367 se corrigió el mismo día; el SQL registrado es el corregido). En un clon nuevo van en orden y **antes** de desplegar el código. **La próxima libre es la `00373`** (confirmar con `list_migrations` y las ramas locales).
 
@@ -2745,6 +2746,30 @@ MCP_APP_URL=http://localhost:3000 node scripts/verify-mcp.mjs --remota   # permi
 - **`lib/manual/manual-structure.test.ts`** exige las cinco secciones y que cada pantalla del menú (`lib/nav/items.ts`) tenga su capítulo: un ítem nuevo del menú trae su capítulo. Prohíbe código, rutas, fechas, números de migración y nombres propios en el texto.
 - **Un capítulo de un módulo que no viaja a la plantilla de estudiantes** lleva `modulo_plantilla` y su ruta en los `paths` de ese módulo (`scripts/plantilla/manual-modulos.test.ts`); un capítulo común que nombra uno de esos módulos lo envuelve en `<!-- @plantilla-desde(...) -->`. En la plantilla de estudiantes la prueba de huellas no corre (el export saca partes de los archivos que cubre).
 - **Lo que el manual dice tiene que salir del código**, no de `docs/` ni de este archivo, que a veces quedan viejos.
+
+# Formularios: una pregunta por pantalla, respuestas parciales y abandono (00541, 1/12/2026)
+
+«Una pregunta por pantalla» con pantalla de inicio, respuestas guardadas mientras se completan (en todos los formularios), «Formulario sin terminar» para recuperar a quien no envió y el abandono por pregunta en Métricas. Detalle en [docs/formularios.md](docs/formularios.md) («Una pregunta por pantalla, respuestas parciales y abandono por pregunta») y [docs/flow-registry.md](docs/flow-registry.md).
+
+## Lo que no se puede romper
+
+- **Las incompletas no se borran nunca** (decisión de producto): no hay limpieza automática de `form_partial_responses`.
+- **Viven aparte de `form_submissions`**: no consumen número de respuesta, no disparan los triggers de Servicios ni de puntos y no cuentan en ninguna cifra de respuestas. Escribe solo el servidor (`createPartialPorts`); se leen con `can_see_form_partial` (misma regla que una respuesta).
+- **El navegador nunca pide un parcial**: retomar sale solo de `localStorage` (`lib/forms/partial-session.ts`, siempre en `try/catch`). La vista previa no guarda ni retoma.
+- **Solo se guarda lo válido** (`partialAnswers`, misma validación que el envío), sin archivos, firma ni ocultos `fixed`. Un guardado nunca pisa una visita `completed`. La URL completa va en `attribution.entry_url` y **nunca se loguea**.
+- **«Sin terminar» se reclama** (`in_progress → abandoned`, condicional a la misma `updated_at`) y emite `form_abandoned` una sola vez, solo escalares (`partial_id`, `form_id`, `form_type`). El contacto sale de la regla única (`findOrCreateContact`), nunca del nombre solo; con el vínculo apagado no se crea ninguno; un contacto nuevo queda «Sin suscribir». Si la base falla, se devuelve el reclamo y el job lanza.
+- **Enviar cierra la visita** (`partial_session_id`, `completePartial` en `try/catch`) y cancela la recuperación en espera (`flow_sessions.source_id` = el evento, `end_reason = form_completed`). `submit_form_response` no se tocó.
+- **Una visita que solo vio preguntas** guarda `seen_fields` con 0 respuestas: no es incompleta ni agenda nada. `form_question_funnel` devuelve solo cuentas.
+- **El formato vive en `forms.design`** (`layout`, `welcome`) y lo filtra `get_public_form`; la imagen de inicio solo con la forma `<ws>/forms/<form>/cover-<uuid>.webp` (`isWelcomeImagePath`).
+- **En un embed, el alto es el del contenido marcado** (`<main data-embed-content>`, `useEmbedBridge(..., { fitContent: true })`), nunca `documentElement.scrollHeight` (el marco `min-h-dvh` lo traba), y `embed.js` llena al menos el alto mínimo del contenedor de la web (`formFrameHeight`). Entre pasos no se hace scroll desde el iframe: `form:step` y la web sube solo si hace falta. Si se toca `lib/embed/`, se regenera y commitea `public/embed/embed.js`.
+
+## Migración
+
+`00541_form_partial_responses` (aditiva: `forms.partial_settings`, la tabla, `can_see_form_partial`, `get_public_form` con la presentación —la vieja en su cabecera—, el CHECK de `triggers.type` + `form_abandoned` armado desde la base, la fusión por trigger y `form_question_funnel`) va **ANTES** de desplegar el código. Ensayada en una transacción que se deshizo sola, **aplicada y registrada** el 1/12/2026 UTC (versión `20261201151826`), con `verify-form-partials` en verde (salvo la huella vieja de `find_or_create_contact`, que viene de la 00373). **La próxima libre es la `00542`** (confirmar con el registro de la base y las ramas locales).
+
+```
+node scripts/verify-form-partials.mjs
+```
 
 # Buenas practicas de desarrollo
 

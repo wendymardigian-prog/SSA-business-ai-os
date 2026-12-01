@@ -22,6 +22,9 @@ import { VisibilityRuleBuilder } from "@/components/forms/builder/visibility-rul
  * elegidos; con varios, solo los que tienen la misma clave y tipo en todos.
  */
 
+/** «Formulario sin terminar» vale para los tres tipos públicos (no tiene uno propio). */
+const TYPES_FOR_TRIGGER: Record<string, FormType[]> = { form_abandoned: ["custom", "survey", "contract"] };
+
 const TYPE_FOR_TRIGGER: Record<string, FormType> = {
   form_submitted: "custom",
   survey_answered: "survey",
@@ -32,6 +35,7 @@ const NOUN: Record<string, string> = {
   form_submitted: "formularios",
   survey_answered: "encuestas",
   contract_signed: "contratos",
+  form_abandoned: "formularios",
 };
 
 const NPS_OPTIONS = [
@@ -65,7 +69,7 @@ function toggle(list: string[], value: string): string[] {
 export function FormTriggerPanel({ triggerType, data, onChange }: { triggerType: string; data: Record<string, unknown>; onChange: (data: Record<string, unknown>) => void }) {
   const [forms, setForms] = useState<FormOption[]>([]);
   const [loading, setLoading] = useState(true);
-  const formType = TYPE_FOR_TRIGGER[triggerType] ?? "custom";
+  const formTypes = useMemo(() => TYPES_FOR_TRIGGER[triggerType] ?? [TYPE_FOR_TRIGGER[triggerType] ?? "custom"], [triggerType]);
   const workspaceId = useActiveWorkspaceId();
 
   useEffect(() => {
@@ -76,7 +80,7 @@ export function FormTriggerPanel({ triggerType, data, onChange }: { triggerType:
       let query = supabase
         .from("forms")
         .select("id, name, status, current_version_id")
-        .eq("type", formType)
+        .in("type", formTypes)
         .neq("status", "archived");
       if (workspaceId) query = query.eq("workspace_id", workspaceId);
       const { data: rows } = await query.order("name", { ascending: true });
@@ -99,7 +103,7 @@ export function FormTriggerPanel({ triggerType, data, onChange }: { triggerType:
     return () => {
       cancelled = true;
     };
-  }, [formType, workspaceId]);
+  }, [formTypes, workspaceId]);
 
   const selectedIds = useMemo(() => ((data.form_ids as string[] | undefined) ?? []).filter(Boolean), [data.form_ids]);
   const selectedForms = useMemo(() => forms.filter((f) => selectedIds.includes(f.id)), [forms, selectedIds]);

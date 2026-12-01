@@ -196,6 +196,7 @@ export function FieldsTab({
       onOpenContact={onOpenContact}
       logoUrl={businessLogoUrl ?? null}
       isContract={type === "contract"}
+      formId={formId}
     />
   );
 

@@ -75,6 +75,7 @@ export const TRIGGER_CATALOG: readonly TriggerCatalogEntry[] = [
   { type: "form_submitted", label: "Se envió un formulario", description: "Cuando alguien envía un formulario personalizado", group: "formularios", synonyms: ["form"] }, // @plantilla-quitar(formularios)
   { type: "survey_answered", label: "Se respondió una encuesta", description: "Cuando alguien responde una encuesta, con su puntaje", group: "formularios", synonyms: ["nps"] }, // @plantilla-quitar(formularios)
   { type: "contract_signed", label: "Se firmó un contrato", description: "Cuando alguien firma un contrato", group: "formularios", synonyms: ["firma"] }, // @plantilla-quitar(formularios)
+  { type: "form_abandoned", label: "Formulario sin terminar", description: "Cuando alguien empieza un formulario, deja su email o teléfono y no lo envía", group: "formularios", synonyms: ["abandono", "incompleto", "recuperar"] }, // @plantilla-quitar(formularios)
   { type: "sale_created", label: "Venta creada", description: "Cuando se carga una venta nueva", group: "ventas" }, // @plantilla-quitar(ventas)
   { type: "sale_status_changed", label: "Cambió el estado de la venta", description: "Cuando una venta pasa a otro estado (cancelada, pagada, con mora…)", group: "ventas" }, // @plantilla-quitar(ventas)
   { type: "payment_created", label: "Pago creado", description: "Cuando se crea un pago: programado, cobrado o un reembolso", group: "ventas" }, // @plantilla-quitar(ventas)

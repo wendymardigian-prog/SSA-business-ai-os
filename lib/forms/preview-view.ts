@@ -6,6 +6,8 @@ import type { FormDesign } from "./defaults";
 import type { FormDefinition, PublicFormType } from "./fields";
 import type { PublicFormData } from "./public-client";
 import { toPublicFields } from "./public-definition";
+import { parsePresentation } from "./presentation";
+import { brandLogoPublicUrl } from "@/lib/brand";
 import { FALLBACK_ID, eventIdsOf, messageOf, validateSuccess, type EndResult, type RenderedSuccess, type SuccessConfig } from "./success";
 import { endResolver, knownPaths, resolveEnd, type EventInfo } from "./success-paths";
 import type { FormField } from "./fields";
@@ -34,7 +36,7 @@ export function buildPreviewData(input: {
     slug: input.slug,
     type,
     version_id: "preview",
-    design: input.design,
+    design: previewDesign(input.design),
     fields: toPublicFields(input.definition.fields),
     contract:
       type === "contract" && contract
@@ -52,6 +54,23 @@ export function buildPreviewData(input: {
         : null,
     signature_required: type === "contract" ? (contract?.signatureRequired ?? true) : false,
     survey: null,
+  };
+}
+
+/** El diseño como lo recibe la página pública: la imagen de inicio como URL, nunca como ruta del bucket. */
+function previewDesign(design: FormDesign): PublicFormData["design"] {
+  const presentation = parsePresentation(design);
+  return {
+    title: design.title,
+    intro: design.intro,
+    submitLabel: design.submitLabel,
+    showLogo: design.showLogo,
+    layout: presentation.layout,
+    welcome: {
+      enabled: presentation.welcome.enabled,
+      buttonLabel: presentation.welcome.buttonLabel,
+      imageUrl: presentation.welcome.imagePath ? brandLogoPublicUrl(presentation.welcome.imagePath) : null,
+    },
   };
 }
 

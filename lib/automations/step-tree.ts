@@ -532,6 +532,7 @@ const SHORT_WHEN: Record<string, string> = {
   form_submitted: "Cuando se envía", // @plantilla-quitar(formularios)
   survey_answered: "Cuando se responde", // @plantilla-quitar(formularios)
   contract_signed: "Cuando se firma", // @plantilla-quitar(formularios)
+  form_abandoned: "Cuando queda sin terminar", // @plantilla-quitar(formularios)
   booking_created: "Cuando se agenda",
   booking_rescheduled: "Cuando se reagenda",
   booking_cancelled: "Cuando se cancela",
