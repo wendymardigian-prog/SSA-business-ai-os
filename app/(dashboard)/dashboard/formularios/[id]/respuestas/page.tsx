@@ -5,6 +5,7 @@ import { resolveViewerTimezone } from "@/lib/user-timezone";
 import { EditorBar } from "@/components/forms/editor/editor-bar";
 import { loadEditorBar } from "@/lib/forms/editor-bar-load";
 import { ResponsesTable, type ResponseTableRow } from "@/components/forms/responses/responses-table";
+import { IncompleteList } from "@/components/forms/responses/incomplete-list";
 import { fieldsOf } from "@/lib/forms/server-ports";
 import { FORM_LIMITS } from "@/lib/forms/limits";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -19,6 +20,7 @@ import type { MultiFilterOption } from "@/lib/ui/multi-filter";
 export const dynamic = "force-dynamic";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const INCOMPLETE_LIMIT = 500;
 
 /**
  * Las respuestas de un formulario (F13). Lee con el cliente de la persona: la
@@ -44,6 +46,45 @@ export default async function RespuestasPage({
   if (!form) notFound();
 
   const [timeZone, barData] = await Promise.all([resolveViewerTimezone(workspace.timezone), loadEditorBar(supabase, workspace.id, id)]);
+  const header = barData ? <EditorBar form={barData.form} route="respuestas" canManage={ctx.can("forms.manage")} noContactsWarning={barData.noContactsWarning} /> : null;
+
+  // «Incompletas» (00541): lo que se completó sin enviar. Con el cliente de la persona: la RLS decide qué ve.
+  if (sp.estado === "incompletas") {
+    const { data: partials, error } = await supabase
+      .from("form_partial_responses")
+      .select("id, status, updated_at, answered_count, last_field_key, answers, attribution, contact_id, submission_id")
+      .eq("form_id", id)
+      .eq("workspace_id", workspace.id)
+      .order("updated_at", { ascending: false })
+      .limit(INCOMPLETE_LIMIT + 1);
+    const list = (partials ?? []).slice(0, INCOMPLETE_LIMIT);
+    const ids = [...new Set(list.map((p) => p.contact_id).filter((c): c is string => !!c))];
+    const { data: people } = ids.length ? await supabase.from("contacts").select("id, display_name, email").in("id", ids) : { data: [] };
+    const names = new Map((people ?? []).map((c) => [c.id, c.display_name ?? c.email ?? null]));
+    const labels = new Map(fieldsOf(form.draft_definition).map((f) => [f.key, f.label]));
+    return (
+      <IncompleteList
+        header={header}
+        formId={form.id}
+        timeZone={timeZone}
+        loadError={!!error}
+        truncated={(partials ?? []).length > INCOMPLETE_LIMIT}
+        rows={list.map((p) => ({
+          id: p.id,
+          status: p.status,
+          updatedAt: p.updated_at,
+          answeredCount: p.answered_count,
+          lastQuestion: p.last_field_key ? labels.get(p.last_field_key) ?? p.last_field_key : null,
+          answers: p.answers,
+          attribution: p.attribution,
+          contactId: p.contact_id,
+          contactName: p.contact_id ? names.get(p.contact_id) ?? null : null,
+          submissionId: p.submission_id,
+        }))}
+      />
+    );
+  }
+
   const filters = parseResponseFilters(sp);
   const pageSize = FORM_LIMITS.pageSize;
 
@@ -121,11 +162,7 @@ export default async function RespuestasPage({
 
   return (
     <ResponsesTable
-      header={
-        barData ? (
-          <EditorBar form={barData.form} route="respuestas" canManage={ctx.can("forms.manage")} noContactsWarning={barData.noContactsWarning} />
-        ) : null
-      }
+      header={header}
       formId={form.id}
       formType={form.type as "custom" | "survey" | "contract"}
       rows={tableRows}

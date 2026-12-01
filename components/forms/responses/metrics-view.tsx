@@ -29,6 +29,8 @@ export function MetricsView({
   hasAnyAnswers,
   loadError,
   activePreset,
+  incomplete,
+  formId,
 }: {
   /** La barra del editor (la arma el servidor: plano formularios-ui, F7). */
   header: React.ReactNode;
@@ -39,6 +41,9 @@ export function MetricsView({
   loadError: boolean;
   timeZone: string;
   activePreset: string;
+  /** 00541: las que quedaron sin terminar en el período. `null` = no se pudo contar. */
+  incomplete?: number | null;
+  formId?: string;
 }) {
   const url = useUrlFilters();
   const total = summarize(rows);
@@ -82,6 +87,14 @@ export function MetricsView({
           </div>
           <p className="text-xs text-muted-foreground">
             Rechazados por el campo trampa: <span className="font-medium text-foreground">{total.rejected}</span> · Marcados como spam: <span className="font-medium text-foreground">{total.spam}</span>
+            {incomplete !== null && incomplete !== undefined && formId && (
+              <>
+                {" · "}Sin terminar: <span className="font-medium text-foreground">{incomplete}</span>{" "}
+                <Link href={`/dashboard/formularios/${formId}/respuestas?estado=incompletas`} className="text-primary-ink underline hover:no-underline">
+                  ver
+                </Link>
+              </>
+            )}
           </p>
 
           {empty ? (

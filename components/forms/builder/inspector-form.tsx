@@ -5,6 +5,7 @@ import { builderSummary } from "@/lib/forms/builder-summary";
 import type { ContactConfig } from "@/lib/forms/contact-config";
 import type { FormDesign } from "@/lib/forms/defaults";
 import type { FormField } from "@/lib/forms/fields";
+import { PresentationOptions } from "./presentation-options";
 
 /**
  * El panel del formulario entero (plano formularios-ui, F11): lo que se ve cuando no hay una pregunta elegida.
@@ -22,6 +23,7 @@ export function InspectorForm({
   onOpenContact,
   logoUrl,
   isContract,
+  formId,
 }: {
   name: string;
   onName: (name: string) => void;
@@ -34,6 +36,8 @@ export function InspectorForm({
   /** El logo de la marca del negocio, o null si no cargó uno. */
   logoUrl?: string | null;
   isContract?: boolean;
+  /** Con el id, se puede elegir el formato y la pantalla de inicio (00541). Un EOD no lo pasa: no tiene página pública. */
+  formId?: string;
 }) {
   const summary = builderSummary(fields, contactConfig);
   return (
@@ -57,6 +61,7 @@ export function InspectorForm({
       <Field label="Texto del botón" hint="Vacío: “Enviar” (“Firmar y enviar” en un contrato).">
         {(id) => <input id={id} className={inputClass} disabled={disabled} maxLength={60} value={design.submitLabel} onChange={(e) => onDesign({ ...design, submitLabel: e.target.value })} />}
       </Field>
+      {formId && <PresentationOptions formId={formId} design={design} onDesign={onDesign} disabled={disabled} />}
 
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Resumen</p>

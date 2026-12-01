@@ -18,7 +18,7 @@ import { flowToLinear, linearToFlow, type LinearFlow } from "@/lib/scheduling/au
 import { prepareTreeSave } from "@/lib/automations/step-tree-save";
 import type { StepTree } from "@/lib/automations/step-tree";
 import { withAnswerConditions } from "@/lib/forms/automation/answer-conditions";
-import { blankFormFlowGraph, formFlowName, formTemplateByKey, formTemplateGraph, nextAutomationName, templateQuestions, type FormTemplateKey } from "@/lib/forms/automation/templates";
+import { blankAbandonedFlowGraph, blankFormFlowGraph, formFlowName, formTemplateByKey, formTemplateGraph, nextAutomationName, templateQuestions, type FormTemplateKey } from "@/lib/forms/automation/templates";
 import { loadFormsWithFields } from "@/lib/flow-engine/registry/form-triggers";
 import { emptyFormVariables } from "@/lib/forms/automation/variables";
 import { formFlowGraph } from "@/lib/forms/data/form-flows";
@@ -88,20 +88,26 @@ async function audit(ctx: PermissionContext, formId: string, metadata: Record<st
 }
 
 /** "+ Nueva automatización": un flow en borrador con solo el trigger del tipo del formulario. */
-export async function createFormFlow(input: { formId: string }): Promise<FormFlowResult<{ flowId: string }>> {
+export async function createFormFlow(input: { formId: string; trigger?: "abandoned" }): Promise<FormFlowResult<{ flowId: string }>> {
   const ctx = await context();
   if (!ctx) return { ok: false, error: NO_PERMISSION };
   const form = await loadForm(ctx, input.formId);
   if (!form) return { ok: false, error: "No encontré ese formulario." };
   if (form.status === "archived") return { ok: false, error: "El formulario está archivado: restauralo para sumarle automatizaciones." };
 
-  // Un reporte de fin de día arranca con su propio disparador (sin contacto, E16).
-  const graph = isPublicFormType(form.type) ? blankFormFlowGraph({ id: form.id, type: form.type }) : blankEodFlowGraph(form.id);
+  // Un reporte de fin de día arranca con su propio disparador (sin contacto, E16). «Formulario sin terminar» (00541)
+  // es solo de los formularios públicos.
+  if (input.trigger === "abandoned" && !isPublicFormType(form.type)) return { ok: false, error: "Un reporte de fin de día no tiene «sin terminar»." };
+  const graph = !isPublicFormType(form.type)
+    ? blankEodFlowGraph(form.id)
+    : input.trigger === "abandoned"
+      ? blankAbandonedFlowGraph({ id: form.id })
+      : blankFormFlowGraph({ id: form.id, type: form.type });
   const { data, error } = await ctx.supabase
     .from("flows")
     .insert({
       workspace_id: ctx.workspace.id,
-      name: nextAutomationName(form.name, await namesTaken(ctx, form.id)),
+      name: input.trigger === "abandoned" ? formFlowName(form.name, "Recuperar a quien no terminó") : nextAutomationName(form.name, await namesTaken(ctx, form.id)),
       description: null,
       status: "draft",
       nodes: graph.nodes as unknown as Json,
