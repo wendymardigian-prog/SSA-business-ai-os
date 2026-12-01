@@ -63,6 +63,8 @@ export interface JourneyRefs {
   eventTypes: NamedOption[];
   /** Plantillas del Diseñador IA de tipo Certificado (F66). */
   certificates?: NamedOption[];
+  /** Los módulos del programa del producto (00543: «Contar solo los videos»). */
+  modules?: NamedOption[];
 }
 
 type DragData = { kind: "phase"; key: string } | { kind: "item"; key: string };
@@ -599,6 +601,36 @@ function ItemDrawer({
             <CertificateConditions refValue={ref} items={items.filter((i) => i.id !== item.key)} certificates={refs.certificates ?? []} onRef={(next) => onChange({ ref: next })} />
           </div>
         )}
+
+        {item.kind === "program_item" && (() => {
+          // 00543: un paso de un MÓDULO puede contar solo los videos (no las actividades ni las páginas).
+          const mod = (refs.modules ?? []).find((m) => m.id === ref.program_item_id);
+          if (!mod) return null;
+          const onlyVideos = Array.isArray(ref.lesson_types) && ref.lesson_types.length === 1 && ref.lesson_types[0] === "video";
+          return (
+            <div className="space-y-1">
+              <p className="text-sm">
+                Módulo: <span className="font-medium">{mod.name}</span>
+              </p>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={onlyVideos}
+                  onChange={(e) => {
+                    const next = { ...ref };
+                    if (e.target.checked) next.lesson_types = ["video"];
+                    else delete next.lesson_types;
+                    onChange({ ref: next });
+                  }}
+                />
+                Contar solo los videos
+              </label>
+              <p className="text-[11px] text-muted-foreground">
+                Se completa cuando la persona marca como vistos todos los videos activos del módulo. Las actividades y las páginas no cuentan.
+              </p>
+            </div>
+          );
+        })()}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div>

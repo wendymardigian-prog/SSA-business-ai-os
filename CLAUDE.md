@@ -2395,6 +2395,7 @@ Comentarios con @menciones, Slack como canal de avisos, reuniones unidas a su se
 - **Disparadores relativos y periódicos** (00372): los emite `svc_daily_run` una vez por disparador, servicio y día, con `trigger_id`; `serviceEventMatches` solo deja pasar el de ese disparador. «Termina en N días» ahora filtra (`days_before`).
 - **«El responsable del servicio»** en «Crear tarea» y «Avisar en la campana» exige un plan B al publicar. **«Enviar a Slack»** (`send_slack`, requisito `slack`) no necesita contacto.
 - **Con el módulo apagado, Grabaciones, Tareas y Automatizaciones andan como antes** (probado en `verify-services --bloque a4`).
+- **«Contar solo los videos» (00543)**: un paso «Módulo o clase» de un MÓDULO con `ref.lesson_types` (ej. `["video"]`) se completa cuando están todas las clases activas y obligatorias de esos tipos; sin la clave, espera el módulo entero. Lo completa `program_progress_hook` (bloque «00543»). La usa la variante B2B de la Academy (`it_proyb4`: ver los 16 videos del módulo 4 abre del 5 en adelante).
 
 Migraciones `00364` a `00372`, **aplicadas y registradas** el 12/11/2026 UTC, cada una ensayada antes en una transacción que se deshizo sola (la 00367 se corrigió el mismo día; el SQL registrado es el corregido). En un clon nuevo van en orden y **antes** de desplegar el código. **La próxima libre es la `00373`** (confirmar con `list_migrations` y las ramas locales).
 

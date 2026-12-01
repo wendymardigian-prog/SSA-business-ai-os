@@ -84,7 +84,12 @@ export interface JourneyContext {
   certificateTemplates?: string[];
   /** Modulos y clases del programa. */
   programItems?: string[];
+  /** Los modulos del programa (los que pueden llevar `ref.lesson_types`). */
+  programModules?: string[];
 }
+
+/** Tipos de clase que puede contar un paso «Módulo o clase» de un modulo (00543; el CHECK de program_items). */
+export const LESSON_TYPES = ["video", "html", "document", "quiz", "activity"] as const;
 
 const PHASE_KEYS = ["key", "name", "duration_days", "yellow_day", "red_day", "advance", "challenge", "late_light", "points", "items"];
 const ITEM_KEYS = [
@@ -143,6 +148,16 @@ function refProblems(item: JourneyItem, ctx: JourneyContext, nm: string): string
   } else if (item.kind === "program_item" || item.kind === "open_module") {
     if (!(typeof ref.program_item_id === "string" && UUID.test(ref.program_item_id))) p.push(`«${nm}»: elegí el módulo o la clase`);
     else if (ctx.programItems && !ctx.programItems.includes(ref.program_item_id)) p.push(`«${nm}»: el módulo o la clase no es de este programa`);
+    // 00543: `ref.lesson_types` = qué clases del modulo cuentan para completar el paso (ej. solo los videos).
+    if (has(ref, "lesson_types")) {
+      const lt = ref.lesson_types;
+      if (item.kind !== "program_item") p.push(`«${nm}»: «qué clases cuentan» es solo para pasos Módulo o clase`);
+      else if (!Array.isArray(lt) || lt.length === 0 || lt.some((k) => !(LESSON_TYPES as readonly unknown[]).includes(k)) || new Set(lt).size !== lt.length) {
+        p.push(`«${nm}»: elegí qué clases cuentan`);
+      } else if (ctx.programModules && typeof ref.program_item_id === "string" && UUID.test(ref.program_item_id) && !ctx.programModules.includes(ref.program_item_id)) {
+        p.push(`«${nm}»: «qué clases cuentan» es solo para un módulo`);
+      }
+    }
   } else if (item.kind === "certificate") {
     if (has(ref, "templates")) {
       // F127.7: [{if: "on_time", item_key, template_id}, …, {else: true, template_id}].
