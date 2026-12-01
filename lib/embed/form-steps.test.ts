@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { FORM_STEP_TOP_MARGIN, isFormUrl, scrollFrameIntoView } from "./embed-source";
+import { FORM_STEP_TOP_MARGIN, containerMinHeight, formFrameHeight, isFormUrl, scrollFrameIntoView } from "./embed-source";
 import { EMBED_INTERNAL_EVENTS } from "./events";
 import { embedHeight } from "@/components/scheduling/booker/use-embed-bridge";
 
@@ -37,6 +37,28 @@ describe("form:step: la página sube hasta el recuadro solo si hace falta", () =
   });
 });
 
+describe("el alto del recuadro de un formulario", () => {
+  it("llena al menos el mínimo del contenedor y crece si la pregunta no entra", () => {
+    expect(formFrameHeight(260, 640)).toBe(640);
+    expect(formFrameHeight(812.2, 640)).toBe(813);
+    expect(formFrameHeight(260, 0)).toBe(260);
+  });
+
+  it("lee el mínimo del contenedor; sin poder saberlo, 0", () => {
+    const container = { style: {} } as never;
+    expect(containerMinHeight(container, { getComputedStyle: () => ({ minHeight: "640px" }) })).toBe(640);
+    expect(containerMinHeight({ style: { minHeight: "500px" } } as never, {})).toBe(500);
+    expect(containerMinHeight(container, { getComputedStyle: () => ({ minHeight: "auto" }) })).toBe(0);
+    expect(
+      containerMinHeight(container, {
+        getComputedStyle: () => {
+          throw new Error("x");
+        },
+      }),
+    ).toBe(0);
+  });
+});
+
 describe("qué recuadro es un formulario", () => {
   it("un /f/<slug> sí; la Agenda no", () => {
     expect(isFormUrl("https://app.test/f/llamada-plan-90-dias?embed=1")).toBe(true);
@@ -47,8 +69,12 @@ describe("qué recuadro es un formulario", () => {
 
 describe("el alto que se avisa", () => {
   const doc = { documentElement: { scrollHeight: 978 }, body: { scrollHeight: 412 } };
-  it("un formulario avisa el alto de su contenido (así el recuadro achica)", () => {
-    expect(embedHeight(doc, true)).toBe(412);
+  it("un formulario avisa hasta dónde termina su contenido marcado, aunque el marco ocupe toda la pantalla", () => {
+    const framed = { ...doc, body: { scrollHeight: 978 }, querySelector: () => ({ getBoundingClientRect: () => ({ bottom: 411.4 }) }), defaultView: { scrollY: 0 } };
+    expect(embedHeight(framed, true)).toBe(412);
+  });
+  it("sin bloque marcado, el contenido de body", () => {
+    expect(embedHeight({ ...doc, querySelector: () => null }, true)).toBe(412);
   });
   it("la Agenda sigue midiendo como siempre", () => {
     expect(embedHeight(doc, false)).toBe(978);

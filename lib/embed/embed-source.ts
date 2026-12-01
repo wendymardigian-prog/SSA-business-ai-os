@@ -64,6 +64,23 @@ export function isFormUrl(url: string): boolean {
   return /\/f\/[a-z0-9-]{3,60}(?:[?#]|$)/.test(url);
 }
 
+/** El alto del recuadro de un formulario: lo que mide su contenido, pero nunca menos que el mínimo del contenedor. */
+export function formFrameHeight(contentHeight: number, containerMin: number): number {
+  return Math.max(Math.ceil(contentHeight), Math.max(0, Math.floor(containerMin) || 0));
+}
+
+/** El alto mínimo (en px) que la web le dio al contenedor del recuadro. 0 si no se puede saber. Nunca lanza. */
+export function containerMinHeight(container: EmbedElement, win: Pick<EmbedWindow, "getComputedStyle">): number {
+  try {
+    const computed = win.getComputedStyle?.(container)?.minHeight;
+    const inline = (container.style as Record<string, string> | undefined)?.minHeight;
+    const value = Number.parseFloat(String(computed ?? inline ?? ""));
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
 /** Margen que se deja arriba del recuadro al subir hasta él (`form:step`). */
 export const FORM_STEP_TOP_MARGIN = 16;
 
@@ -93,6 +110,8 @@ export interface EmbedWindow {
   setTimeout(cb: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
   location: { href: string; search: string; hostname?: string; assign?(url: string): void };
+  /** Para el alto de un formulario: el mínimo que la web le dio al contenedor. Opcional en las pruebas. */
+  getComputedStyle?(el: EmbedElement): { minHeight?: string } | null;
   /** Para `form:step`: subir hasta el recuadro. Opcional: los entornos de prueba no lo tienen. */
   scrollBy?(options: { top: number; behavior?: "smooth" | "auto" }): void;
   /** El `localStorage` de la web que contiene el script: ahí se guarda la atribución (`ssa_attr`). Puede lanzar o faltar. */
@@ -474,9 +493,14 @@ export class EmbedRuntime {
     if (msg.type === "agenda:height") {
       const h = typeof msg.payload === "number" ? msg.payload : Number((msg.payload as { height?: number })?.height);
       if (frame && Number.isFinite(h) && h > 0 && frame.container === this.inlineContainer) {
-        // Un formulario avisa su alto real (también para achicar): el mínimo de 480 px de la carga deja de servir.
-        // La Agenda conserva el mínimo, como siempre.
-        style(frame.iframe, isFormUrl(frame.openUrl) ? { height: `${Math.ceil(h)}px`, minHeight: "0" } : { height: `${Math.ceil(h)}px` });
+        // Un formulario avisa el alto de su contenido (también para achicar): el recuadro llena al menos el alto mínimo
+        // que la web le dio a su contenedor (así la tarjeta no cambia de tamaño en cada paso ni queda una franja vacía)
+        // y crece si una pregunta no entra. La Agenda conserva lo de siempre.
+        if (isFormUrl(frame.openUrl)) {
+          style(frame.iframe, { height: `${formFrameHeight(h, containerMinHeight(frame.container, this.env.window))}px`, minHeight: "0" });
+        } else {
+          style(frame.iframe, { height: `${Math.ceil(h)}px` });
+        }
       }
       return;
     }

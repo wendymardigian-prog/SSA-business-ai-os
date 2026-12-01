@@ -26,9 +26,29 @@ export interface EmbedBridgeOptions {
   fitContent?: boolean;
 }
 
-/** El alto que se le avisa a la página que contiene el iframe. Puro. */
-export function embedHeight(doc: { documentElement: { scrollHeight: number }; body: { scrollHeight: number } | null }, fitContent: boolean): number {
-  if (fitContent && doc.body) return doc.body.scrollHeight;
+/** El bloque que marca dónde termina el contenido de verdad (la página de un formulario lo pone en su `<main>`). */
+export const EMBED_CONTENT_SELECTOR = "[data-embed-content]";
+
+interface MeasurableDoc {
+  documentElement: { scrollHeight: number };
+  body: { scrollHeight: number } | null;
+  querySelector?(selector: string): { getBoundingClientRect(): { bottom: number } } | null;
+  defaultView?: { scrollY: number } | null;
+}
+
+/**
+ * El alto que se le avisa a la página que contiene el iframe. Puro.
+ *
+ * Con `fitContent`, hasta dónde termina el bloque marcado (`data-embed-content`). No sirve medir `body`: el marco de
+ * la página del formulario tiene alto mínimo de pantalla (`min-h-dvh`), y dentro de un iframe «la pantalla» es el
+ * propio iframe, así que el recuadro nunca podía achicarse. Sin bloque marcado, `body`; sin `fitContent`, lo de siempre.
+ */
+export function embedHeight(doc: MeasurableDoc, fitContent: boolean): number {
+  if (fitContent) {
+    const root = doc.querySelector?.(EMBED_CONTENT_SELECTOR);
+    if (root) return Math.ceil(root.getBoundingClientRect().bottom + (doc.defaultView?.scrollY ?? 0));
+    if (doc.body) return doc.body.scrollHeight;
+  }
   return doc.documentElement.scrollHeight;
 }
 
@@ -59,7 +79,11 @@ export function useEmbedBridge(enabled: boolean, onUi?: (ui: { theme?: string; b
     const send = () => connection.sendHeight(embedHeight(document, fitContent));
     const observer = new ResizeObserver(send);
     observer.observe(document.documentElement);
-    if (fitContent) observer.observe(document.body);
+    if (fitContent) {
+      observer.observe(document.body);
+      const root = document.querySelector(EMBED_CONTENT_SELECTOR);
+      if (root) observer.observe(root);
+    }
     send();
 
     return () => {
