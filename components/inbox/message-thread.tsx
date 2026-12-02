@@ -82,6 +82,8 @@ import { formatBytes } from "@/lib/inbox/media-render";
 import { headBase64Of } from "@/lib/content/media";
 import { accountToShow, type InboxAccountsInfo } from "@/lib/inbox/accounts";
 import { MessageText } from "@/components/inbox/message-text";
+import { SaveContactDetail } from "@/components/inbox/save-contact-detail";
+import type { ContactDetail } from "@/lib/messages/text-contacts";
 import { linkPreviewCapability } from "@/lib/channels/link-preview";
 import { messageLinkCardUrl } from "@/lib/inbox/message-link-card";
 import { ComposerLinkPreview } from "./composer-link-preview";
@@ -144,8 +146,17 @@ function MessageBubble({
   canDelete = false,
   deleting = false,
   onDelete,
+  saveDetailsContactId = null,
+  onContactUpdated,
 }: {
   message: Message;
+  /**
+   * El contacto donde se pueden guardar los emails y telefonos que escribio en este mensaje («Guardar en el
+   * contacto»); null = no se ofrece (sin `contacts.edit`, sin contacto). Solo aplica a mensajes entrantes de chat.
+   */
+  saveDetailsContactId?: string | null;
+  /** Se guardo un dato en el contacto: la bandeja recarga su panel. */
+  onContactUpdated?: () => void;
   /** Se ofrece «Eliminar para todos» (00356: WhatsApp, nuestro, dentro de los dos dias). */
   canDelete?: boolean;
   deleting?: boolean;
@@ -185,6 +196,14 @@ function MessageBubble({
   const deleted = deletedBubbleView(message);
   const stickerOnly = !deleted && isStickerOnlyMessage(message, failed);
   const linkCardUrl = deleted ? null : messageLinkCardUrl(message, { outbound: !isInbound, failed, channelShowsCards: linkCards });
+  const detailsContactId = isInbound && !message.email_from && !deleted ? saveDetailsContactId : null;
+  const renderDetail = useMemo(
+    () =>
+      detailsContactId
+        ? (detail: ContactDetail) => <SaveContactDetail detail={detail} contactId={detailsContactId} onSaved={onContactUpdated} />
+        : undefined,
+    [detailsContactId, onContactUpdated],
+  );
 
   return (
     <div
@@ -241,7 +260,7 @@ function MessageBubble({
           {/* El adjunto va ARRIBA del texto, como en WhatsApp: el texto suele
               ser el pie de la foto, no lo principal. */}
           <MessageAttachments message={message} />
-          {message.text && (isInbound && message.email_from ? <EmailMessageBody message={message} /> : <p className="whitespace-pre-wrap break-words"><MessageText text={message.text} outbound={!isInbound} /></p>)}
+          {message.text && (isInbound && message.email_from ? <EmailMessageBody message={message} /> : <p className="whitespace-pre-wrap break-words"><MessageText text={message.text} outbound={!isInbound} renderDetail={renderDetail} /></p>)}
           {linkCardUrl && <MessageLinkCard url={linkCardUrl} />}
           {/* 00262: el motivo va aparte del texto, con que hacer y como
               reintentar. Una fila vieja no lo tiene: su texto ya es el motivo. */}
@@ -496,6 +515,7 @@ export function MessageThread({
   canAssignConversations = false,
   canEditContacts = false,
   canDeleteContacts = false,
+  onContactUpdated,
   onBack,
   onOpenContact,
   contactButtonClassName = "flex md:hidden",
@@ -532,6 +552,8 @@ export function MessageThread({
   canEditContacts?: boolean;
   /** `contacts.delete`: puede quitar la marca de conocido aunque no la haya puesto. */
   canDeleteContacts?: boolean;
+  /** Se guardo en el contacto un email o telefono desde un mensaje: la bandeja recarga el panel «Datos». */
+  onContactUpdated?: () => void;
   /** Telefono (Bloque 2d): el hilo ocupa la pantalla y se vuelve a la lista. */
   onBack?: () => void;
   /** Abre los datos del contacto: hoja en el telefono, columna en la computadora. */
@@ -1688,6 +1710,8 @@ export function MessageThread({
                 }
                 deleting={deletingId === message.id}
                 onDelete={() => setConfirmDelete(message)}
+                saveDetailsContactId={canEditContacts ? conversation.contact_id : null}
+                onContactUpdated={onContactUpdated}
               />
             </div>
           ))}

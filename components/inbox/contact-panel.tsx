@@ -105,6 +105,7 @@ export function ContactPanel({
   canAssign = false,
   canMerge = false,
   accounts,
+  refreshKey = 0,
 }: {
   contactId: string | null;
   workspaceId: string;
@@ -121,6 +122,8 @@ export function ContactPanel({
   canMerge?: boolean;
   /** Las cuentas por canal: "Canales" dice por cual cuenta nuestra se habla cuando una red tiene varias. */
   accounts?: InboxAccountsInfo;
+  /** Cambia cuando algo de afuera del panel editó el contacto (guardar un dato desde un mensaje): vuelve a leer. */
+  refreshKey?: number;
 }) {
   const [loadedDetails, setDetails] = useState<ContactDetails | null>(null);
   const [loading, setLoading] = useState(false);
@@ -186,7 +189,7 @@ export function ContactPanel({
     loadContact();
     // loadedDetails no va en las dependencias: solo decide si mostrar el spinner.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contactId, workspaceId, attempt]);
+  }, [contactId, workspaceId, attempt, refreshKey]);
 
   if (!contactId) return null;
 
