@@ -1867,6 +1867,17 @@ La tarjeta de cada numero en Canales tiene "Historial": **Revisar historial** (`
 - **Los archivos no se traen**: el adjunto queda en `none`, nunca en `pending` (dejaria el spinner girando para siempre).
 - **Es un boton y no algo automatico a proposito**: cada chat pasa a ser un contacto, tambien los personales, y puede entrar en un broadcast por WhatsApp.
 
+# Reconectar WhatsApp sin repetir ni perder (00544, 2/12/2026)
+
+Al reconectar un número, WhatsApp vuelve a mandar mensajes viejos y lo que llegó mientras estaba caído queda en la base de Evolution. Detalle en [docs/flujo-de-mensajes.md](docs/flujo-de-mensajes.md) («Reconectar un número de WhatsApp sin repetir ni perder»).
+
+- **Un mensaje privado que ya tenemos no hace nada** (`whatsappMessageAlreadyStored`, antes de tocar contacto o conversación): el registro `webhook_events` se purga a las 48 h, así que no alcanza. El eco EN VIVO de un envío nuestro sigue el camino de siempre.
+- **Uno tardío (más de 10 min, `classifyInboundTiming`) es historia**: se guarda por `saveHistoricChat` (el camino de la importación), sin bots, toques, secuencias ni «no contactar». El no leído lo decide la base: `note_late_inbound` (00544, solo `service_role`, bloquea la conversación) suma solo si el último mensaje real es uno de esos entrantes, y reabre una cerrada. **Nunca `increment_unread` para algo viejo**: pone `last_message_at = now()` y pisa el preview.
+- **Al volver a conectarse se trae solo lo que falta** (`whatsapp_gap_sync`, `lib/whatsapp-history/gap-sync.ts`): lo encola quien vea primero el paso a conectado (webhook, QR, «Actualizar», control de salud), con `since` fijado en ese momento (último mensaje del canal − 1 h, tope 14 días). Dos pasadas (2 y 15 min), idempotentes; un fallo de Evolution reagenda a 1, 5 y 15 min. Un paso nuevo a «conectado» en otro lugar tiene que llamar a `scheduleWhatsappGapSync`.
+- **«Desconectar» conserva todo** (`logoutInstance`, sin borrar la instancia ni el canal); **«Eliminar» borra el historial** (cascada desde `channels`) y pide escribir el nombre (`ConfirmDialog.requireText`).
+
+`00544_whatsapp_late_inbound` (aditiva, una función) va **ANTES** de desplegar el código. **La próxima libre es la `00545`** (confirmar con `list_migrations` y las ramas locales).
+
 # WhatsApp sin telefono (@lid) y el buscador (30/10/2026)
 
 WhatsApp a veces identifica a la persona con un `@lid` (un id interno) en vez de su numero. Evolution 2.3.7 lo cambia por el telefono antes de avisarnos SOLO cuando lo sabe (`key.remoteJidAlt`), asi que un `@lid` nos llega cuando nadie sabe el numero. Hasta esta fecha el receptor lo descartaba ("sin telefono utilizable") y esa conversacion nunca entraba. Detalle en [docs/flujo-de-mensajes.md](docs/flujo-de-mensajes.md).

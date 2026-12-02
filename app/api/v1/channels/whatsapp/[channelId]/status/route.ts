@@ -5,6 +5,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { getConnectionState } from "@/lib/evolution-client";
 import { getEvolutionConfig } from "@/lib/evolution-config";
 import { refreshWhatsappIdentity } from "@/lib/whatsapp-identity";
+import { scheduleWhatsappGapSync } from "@/lib/whatsapp-history/gap-sync";
 
 /**
  * GET /api/v1/channels/whatsapp/[channelId]/status
@@ -33,7 +34,7 @@ export async function GET(
 
   const { data: channel } = await ctx.supabase
     .from("channels")
-    .select("id, evolution_instance, connection_status, display_name")
+    .select("id, workspace_id, evolution_instance, connection_status, display_name")
     .eq("id", channelId)
     .eq("workspace_id", ctx.workspace.id)
     .eq("provider", "evolution")
@@ -49,6 +50,10 @@ export async function GET(
       state === "open" ? "connected" : state === "connecting" ? "connecting" : "disconnected";
 
     if (connectionStatus !== channel.connection_status) {
+      // Volvio despues de estar caido: se busca lo que falto mientras tanto (00544).
+      if (connectionStatus === "connected") {
+        await scheduleWhatsappGapSync(await createServiceClient(), channel);
+      }
       await ctx.supabase
         .from("channels")
         .update({

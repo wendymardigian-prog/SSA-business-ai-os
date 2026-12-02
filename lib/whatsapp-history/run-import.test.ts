@@ -148,7 +148,7 @@ describe("runWhatsappImportStep", () => {
 
   it("vuelve a apagar los eventos despues de guardar los mensajes: uno entrante puede volver visible al contacto (00298)", () => {
     const source = readFileSync(resolve(__dirname, "run-import.ts"), "utf8");
-    const save = source.slice(source.indexOf("async function saveChat"), source.indexOf("async function silenceContactSideEffects"));
+    const save = source.slice(source.indexOf("export async function saveHistoricChat"), source.indexOf("async function silenceContactSideEffects"));
     expect(save.indexOf("silenceContactSideEffects", save.indexOf("insertHistoricMessages"))).toBeGreaterThan(-1);
   });
 

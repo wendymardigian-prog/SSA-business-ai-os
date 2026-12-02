@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { refreshWhatsappIdentity } from "@/lib/whatsapp-identity";
+import { scheduleWhatsappGapSync } from "@/lib/whatsapp-history/gap-sync";
 import { logAudit } from "@/lib/audit";
 import { getPermissionAction } from "@/lib/auth/guards";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -37,7 +38,7 @@ export async function GET(
 
   const { data: channel } = await ctx.supabase
     .from("channels")
-    .select("id, evolution_instance, display_name")
+    .select("id, workspace_id, evolution_instance, display_name, connection_status")
     .eq("id", channelId)
     .eq("workspace_id", ctx.workspace.id)
     .eq("provider", "evolution")
@@ -50,6 +51,12 @@ export async function GET(
   try {
     const state = await getConnectionState(config, channel.evolution_instance);
     if (state === "open") {
+      // Volvio despues de estar caido: se busca lo que falto mientras tanto (00544).
+      // Antes de marcarlo conectado, asi el webhook y esta pantalla no dependen de
+      // quien llega primero (la cola descarta la pasada repetida).
+      if (channel.connection_status !== "connected") {
+        await scheduleWhatsappGapSync(await createServiceClient(), channel);
+      }
       await ctx.supabase
         .from("channels")
         .update({

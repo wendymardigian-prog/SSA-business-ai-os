@@ -68,6 +68,9 @@ import { discardPendingDrafts, supersedePendingDrafts } from "@/lib/agent/drafts
 import { AUTO_DISCARD } from "@/lib/agent/drafts/types";
 import { UNKNOWN_WHATSAPP_NAME } from "@/lib/contacts/anonymous";
 import { readTextCapped } from "@/lib/http/read-capped";
+import { classifyInboundTiming } from "@/lib/whatsapp-history/late-message";
+import { saveLateWhatsappMessage, whatsappMessageAlreadyStored } from "@/lib/whatsapp-history/late-inbound";
+import { scheduleWhatsappGapSync } from "@/lib/whatsapp-history/gap-sync";
 
 interface EvolutionPayload {
   event?: string;
@@ -380,6 +383,11 @@ async function handleConnectionUpdate(
   const now = new Date().toISOString();
 
   if (state === "open") {
+    // Volvio despues de estar caido: se busca lo que falto (00544). Se fija desde
+    // cuando ANTES de marcarlo conectado y de que entren los mensajes nuevos.
+    if (channel.connection_status !== "connected") {
+      await scheduleWhatsappGapSync(supabase, channel);
+    }
     await supabase
       .from("channels")
       .update({
@@ -449,6 +457,32 @@ async function processMessage(
     describeAttachment(data?.messageType) ||
     "";
   const at = messageTimestamp(data?.messageTimestamp);
+
+  // ── Reconectar sin repetir (00544) ────────────────────────────────────────
+  // Al reconectar, WhatsApp vuelve a mandar mensajes viejos. El registro de eventos
+  // solo recuerda 48 horas, asi que un mensaje que ya tenemos puede volver a pasar:
+  // antes sumaba un no leido, reabria el chat y volvia a disparar los bots aunque no
+  // se guardara dos veces. Ahora uno que ya esta no hace nada. El eco EN VIVO de un
+  // envio nuestro sigue el camino de siempre (descarta los borradores pendientes).
+  const timing = classifyInboundTiming(at, new Date());
+  if (messageId && (timing === "late" || !fromMe)) {
+    if (await whatsappMessageAlreadyStored(supabase, channel, messageId)) return;
+  }
+  // Uno viejo que no teniamos (llego mientras el numero estaba desconectado) es
+  // historia: se guarda con su fecha, sin bots, y solo queda «no leido» si es el
+  // ultimo del chat y nadie le contesto.
+  if (timing === "late" && messageId) {
+    await processLateMessage(supabase, channel, payload, sender, {
+      messageId,
+      fromMe,
+      text,
+      attachments,
+      attachmentsColumn,
+      preview,
+      at,
+    });
+    return;
+  }
 
   const contact = await upsertContactForSender({
     supabase,
@@ -560,40 +594,14 @@ async function processMessage(
   // ahora y no en la cola. Va en el after() que ya respondio 200, y
   // storeEvolutionMedia nunca lanza: un archivo que no se pudo traer queda con
   // su motivo en la burbuja.
-  if (inserted.stored && inserted.id && hasDownloadableMedia(attachments)) {
-    const config = await getEvolutionConfig(supabase, channel.workspace_id);
-    if (config && channel.evolution_instance) {
-      const media = await storeEvolutionMedia({
-        supabase,
-        config,
-        instance: channel.evolution_instance,
-        workspaceId: channel.workspace_id,
-        conversationId: conversation.id,
-        messageId: inserted.id,
-        // `{ key, message }`, no `data.message` solo: con el contenido suelto
-        // Evolution contesta 400 (whatsappWebMessage explica por que).
-        webMessage: whatsappWebMessage(data),
-        items: attachments,
-      });
-
-      // Con el archivo adentro: transcribir la nota de voz o encolar la
-      // descripcion de la imagen (F7, F8). Va ANTES de agendar el turno del
-      // agente: asi el turno arranca con la transcripcion ya hecha.
-      await afterMediaStored({ supabase, messageId: inserted.id, items: media.items });
-
-      // Un sticker que mandamos nosotros (desde el celular o desde aca) entra
-      // solo a la biblioteca (00257): WhatsApp no deja leer los guardados en el
-      // telefono, asi que la biblioteca se arma con el uso. Nunca lanza.
-      if (fromMe) {
-        for (const item of media.items) {
-          if (item.kind === "sticker" && item.storagePath) {
-            await collectSentSticker(supabase, { workspaceId: channel.workspace_id, storagePath: item.storagePath });
-          }
-        }
-      }
-    } else {
-      console.error("[evolution] sin configuracion o sin instancia: no puedo traer la media");
-    }
+  if (inserted.stored && inserted.id) {
+    await storeMessageMedia(supabase, channel, {
+      conversationId: conversation.id,
+      messageId: inserted.id,
+      data,
+      attachments,
+      fromMe,
+    });
   }
 
   // Modo borrador (Bloque 2c). Un mensaje del lead deja viejo al borrador
@@ -608,6 +616,10 @@ async function processMessage(
 
   // Lo que escribimos nosotros no se evalua: ni marca opt-out ni dispara flows.
   if (fromMe) return;
+
+  // Ese mensaje ya estaba (otra entrega le gano por milisegundos): no se vuelve a
+  // evaluar ni a darle turno a los bots.
+  if (inserted.duplicate) return;
 
   // El lead contesto: se frena el seguimiento automatico de este canal (F11).
   // Los de otros canales siguen corriendo, que es lo que hace conviviles a
@@ -673,4 +685,109 @@ async function processMessage(
   }
 }
 
+type WhatsappAttachments = ReturnType<typeof describeWhatsappMessage>;
 
+/**
+ * La media de un mensaje ya guardado, adentro (F4). WhatsApp borra la media de su
+ * servidor pasado un tiempo, asi que se pide ahora y no en la cola. Va en el after()
+ * que ya respondio 200, y storeEvolutionMedia nunca lanza: un archivo que no se pudo
+ * traer queda con su motivo en la burbuja.
+ */
+async function storeMessageMedia(
+  supabase: Db,
+  channel: ChannelRow,
+  input: {
+    conversationId: string;
+    messageId: string;
+    data: EvolutionPayload["data"];
+    attachments: WhatsappAttachments;
+    fromMe: boolean;
+  },
+) {
+  if (!hasDownloadableMedia(input.attachments)) return;
+  const config = await getEvolutionConfig(supabase, channel.workspace_id);
+  if (!config || !channel.evolution_instance) {
+    console.error("[evolution] sin configuracion o sin instancia: no puedo traer la media");
+    return;
+  }
+  const media = await storeEvolutionMedia({
+    supabase,
+    config,
+    instance: channel.evolution_instance,
+    workspaceId: channel.workspace_id,
+    conversationId: input.conversationId,
+    messageId: input.messageId,
+    // `{ key, message }`, no `data.message` solo: con el contenido suelto
+    // Evolution contesta 400 (whatsappWebMessage explica por que).
+    webMessage: whatsappWebMessage(input.data),
+    items: input.attachments,
+  });
+
+  // Con el archivo adentro: transcribir la nota de voz o encolar la
+  // descripcion de la imagen (F7, F8). Va ANTES de agendar el turno del
+  // agente: asi el turno arranca con la transcripcion ya hecha.
+  await afterMediaStored({ supabase, messageId: input.messageId, items: media.items });
+
+  // Un sticker que mandamos nosotros (desde el celular o desde aca) entra
+  // solo a la biblioteca (00257): WhatsApp no deja leer los guardados en el
+  // telefono, asi que la biblioteca se arma con el uso. Nunca lanza.
+  if (input.fromMe) {
+    for (const item of media.items) {
+      if (item.kind === "sticker" && item.storagePath) {
+        await collectSentSticker(supabase, { workspaceId: channel.workspace_id, storagePath: item.storagePath });
+      }
+    }
+  }
+}
+
+/**
+ * Un mensaje que llego TARDE y no teniamos (00544): historia. Se guarda con su fecha
+ * por el camino de la importacion, el chat queda «no leido» solo si es el ultimo y
+ * nadie le contesto, y la media se trae igual. Nada de toques, borradores,
+ * secuencias, «no contactar», automatizaciones ni agente.
+ */
+async function processLateMessage(
+  supabase: Db,
+  channel: ChannelRow,
+  payload: EvolutionPayload,
+  sender: WhatsappSender,
+  message: {
+    messageId: string;
+    fromMe: boolean;
+    text: string | null;
+    attachments: WhatsappAttachments;
+    attachmentsColumn: unknown;
+    preview: string;
+    at: string;
+  },
+) {
+  const data = payload.data;
+  const saved = await saveLateWhatsappMessage(supabase, {
+    channel,
+    sender,
+    // Igual que en vivo: en un mensaje nuestro pushName es NUESTRO nombre.
+    name: (!message.fromMe && data?.pushName) || sender.phone || UNKNOWN_WHATSAPP_NAME,
+    message: {
+      platformMessageId: message.messageId,
+      direction: message.fromMe ? "outbound" : "inbound",
+      text: message.text || null,
+      attachments: message.attachmentsColumn,
+      createdAt: message.at,
+    },
+    preview: message.preview,
+    now: new Date(),
+  });
+  if (!saved) {
+    console.error("[evolution] no pude resolver el contacto del mensaje tardio");
+    return;
+  }
+  if (saved.messageId) {
+    await storeMessageMedia(supabase, channel, {
+      conversationId: saved.conversationId,
+      messageId: saved.messageId,
+      data,
+      attachments: message.attachments,
+      fromMe: message.fromMe,
+    });
+  }
+}

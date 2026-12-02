@@ -78,6 +78,17 @@ vi.mock("@/lib/agent/drafts/lifecycle", () => ({ discardPendingDrafts, supersede
 const markMessageDeletedForEveryone = vi.fn();
 vi.mock("@/lib/messages/revoke-inbound", () => ({ markMessageDeletedForEveryone }));
 
+// Reconectar sin repetir (00544): lo de la base tiene sus propios tests; aca se prueba
+// que la ruta elija el camino correcto.
+const whatsappMessageAlreadyStored = vi.fn();
+const saveLateWhatsappMessage = vi.fn();
+vi.mock("@/lib/whatsapp-history/late-inbound", () => ({ whatsappMessageAlreadyStored, saveLateWhatsappMessage }));
+const scheduleWhatsappGapSync = vi.fn();
+vi.mock("@/lib/whatsapp-history/gap-sync", () => ({ scheduleWhatsappGapSync }));
+
+/** El reloj de los tests: unos segundos despues de la fecha de los mensajes de ejemplo. */
+const FIXTURE_NOW = new Date(1_760_000_000 * 1000 + 5_000);
+
 const TOKEN = "token-de-prueba";
 const WS = "ws-1";
 const CHANNEL_ID = "ch-1";
@@ -139,6 +150,12 @@ const message = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Solo la fecha: los mensajes de ejemplo tienen que llegar «en vivo».
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(FIXTURE_NOW);
+  whatsappMessageAlreadyStored.mockResolvedValue(false);
+  saveLateWhatsappMessage.mockResolvedValue({ conversationId: "conv-1", contactId: "contact-1", messageId: "row-late", unreadAdded: 0 });
+  scheduleWhatsappGapSync.mockResolvedValue("scheduled");
   afterTasks.length = 0;
   process.env.EVOLUTION_WEBHOOK_TOKEN = TOKEN;
   claimWebhookEvent.mockResolvedValue(true);
@@ -155,6 +172,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.resetModules();
 });
 
@@ -958,5 +976,117 @@ describe("webhook de Evolution: mensajes borrados para todos (00356)", () => {
     );
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, handled: "revoke", marked: 0 });
+  });
+});
+
+describe("webhook de Evolution: reconectar sin repetir ni perder (00544)", () => {
+  it("un mensaje que ya teniamos no hace nada: ni no leido, ni guardar, ni bots", async () => {
+    db();
+    whatsappMessageAlreadyStored.mockResolvedValue(true);
+    vi.setSystemTime(new Date(1_760_000_000 * 1000 + 3 * 24 * 60 * 60_000));
+
+    await callRoute(post(message()));
+    await runAfter();
+
+    expect(whatsappMessageAlreadyStored).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: CHANNEL_ID }), "msg-1");
+    expect(upsertContactForSender).not.toHaveBeenCalled();
+    expect(upsertConversation).not.toHaveBeenCalled();
+    expect(insertMessage).not.toHaveBeenCalled();
+    expect(saveLateWhatsappMessage).not.toHaveBeenCalled();
+    expect(runInboundAutomation).not.toHaveBeenCalled();
+    expect(maybeScheduleAgentTurn).not.toHaveBeenCalled();
+    expect(recordInboundTouch).not.toHaveBeenCalled();
+  });
+
+  it("un entrante en vivo que ya estaba tampoco vuelve a disparar nada", async () => {
+    db();
+    whatsappMessageAlreadyStored.mockResolvedValue(true);
+
+    await callRoute(post(message()));
+    await runAfter();
+
+    expect(upsertConversation).not.toHaveBeenCalled();
+    expect(runInboundAutomation).not.toHaveBeenCalled();
+  });
+
+  it("un mensaje viejo que no teniamos se guarda como historia, sin no leido de vivo ni bots", async () => {
+    db();
+    vi.setSystemTime(new Date(1_760_000_000 * 1000 + 2 * 60 * 60_000));
+
+    await callRoute(post(message()));
+    await runAfter();
+
+    expect(saveLateWhatsappMessage).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        name: "Lead de prueba",
+        message: expect.objectContaining({
+          platformMessageId: "msg-1",
+          direction: "inbound",
+          text: "hola, me interesa",
+          createdAt: new Date(1_760_000_000 * 1000).toISOString(),
+        }),
+      }),
+    );
+    expect(upsertConversation).not.toHaveBeenCalled();
+    expect(insertMessage).not.toHaveBeenCalled();
+    expect(applyOptOut).not.toHaveBeenCalled();
+    expect(pauseSequencesOnReply).not.toHaveBeenCalled();
+    expect(runInboundAutomation).not.toHaveBeenCalled();
+    expect(maybeScheduleAgentTurn).not.toHaveBeenCalled();
+    expect(recordInboundTouch).not.toHaveBeenCalled();
+    expect(supersedePendingDrafts).not.toHaveBeenCalled();
+  });
+
+  it("el eco viejo de un mensaje nuestro se guarda como saliente, con nuestro nombre afuera", async () => {
+    db();
+    vi.setSystemTime(new Date(1_760_000_000 * 1000 + 2 * 60 * 60_000));
+
+    await callRoute(post(message({ key: { remoteJid: "5491122223333@s.whatsapp.net", fromMe: true, id: "eco-1" } })));
+    await runAfter();
+
+    expect(saveLateWhatsappMessage).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        name: "+5491122223333",
+        message: expect.objectContaining({ platformMessageId: "eco-1", direction: "outbound" }),
+      }),
+    );
+    expect(discardPendingDrafts).not.toHaveBeenCalled();
+  });
+
+  it("el eco EN VIVO de un envio nuestro sigue el camino de siempre (no se mira si ya estaba)", async () => {
+    db();
+    await callRoute(post(message({ key: { remoteJid: "5491122223333@s.whatsapp.net", fromMe: true, id: "eco-2" } })));
+    await runAfter();
+
+    expect(whatsappMessageAlreadyStored).not.toHaveBeenCalled();
+    expect(insertMessage).toHaveBeenCalled();
+    expect(discardPendingDrafts).toHaveBeenCalled();
+  });
+
+  it("si otra entrega gano por milisegundos (duplicado), el entrante no dispara los bots", async () => {
+    db();
+    insertMessage.mockResolvedValue({ stored: false, id: null, duplicate: true });
+
+    await callRoute(post(message()));
+    await runAfter();
+
+    expect(insertMessage).toHaveBeenCalled();
+    expect(applyOptOut).not.toHaveBeenCalled();
+    expect(runInboundAutomation).not.toHaveBeenCalled();
+    expect(maybeScheduleAgentTurn).not.toHaveBeenCalled();
+  });
+
+  it("al volver a conectarse busca lo que falto; si ya estaba conectado, no", async () => {
+    db([channelRow({ connection_status: "disconnected" })]);
+    await callRoute(post({ event: "connection.update", instance: INSTANCE, data: { state: "open" } }));
+    expect(scheduleWhatsappGapSync).toHaveBeenCalledTimes(1);
+    expect(scheduleWhatsappGapSync).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: CHANNEL_ID }));
+
+    scheduleWhatsappGapSync.mockClear();
+    db([channelRow({ connection_status: "connected" })]);
+    await callRoute(post({ event: "connection.update", instance: INSTANCE, data: { state: "open" } }));
+    expect(scheduleWhatsappGapSync).not.toHaveBeenCalled();
   });
 });
