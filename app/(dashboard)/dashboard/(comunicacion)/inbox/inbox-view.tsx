@@ -151,6 +151,9 @@ export function InboxView({
   // En el telefono el panel del contacto es una hoja que se abre a pedido:
   // abierto por defecto taparia el hilo entero.
   const [contactSheetOpen, setContactSheetOpen] = useState(false);
+  // Sube cuando se guarda en el contacto un dato desde un mensaje: el panel «Datos» vuelve a leer (no tiene realtime).
+  const [contactVersion, setContactVersion] = useState(0);
+  const bumpContactVersion = useCallback(() => setContactVersion((v) => v + 1), []);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
 
@@ -438,6 +441,7 @@ export function InboxView({
               canAssignConversations={canAssignConversations}
               canEditContacts={canEditContacts}
               canDeleteContacts={canDeleteContacts}
+              onContactUpdated={bumpContactVersion}
               onBack={selected ? handleBack : undefined}
               onOpenContact={selected?.contact_id ? openContact : undefined}
               contactButtonClassName={layout.contactButton}
@@ -469,6 +473,7 @@ export function InboxView({
             canAssign={canAssignConversations}
             canMerge={canMergeContacts}
             accounts={accounts}
+            refreshKey={contactVersion}
           />
         </div>
       )}
