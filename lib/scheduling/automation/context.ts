@@ -19,6 +19,7 @@ import { bookingVariables, emptyBookingVariables } from "./variables";
 import { eventPublicUrl, publicBaseUrl } from "../public-url";
 import { eventOwnerUsername } from "../data/public-booking";
 import { guestEmailsSuppressed } from "../booking/guest-email-limit";
+import { profileWhatsapp } from "@/lib/account/whatsapp";
 
 type Db = SupabaseClient<Database>;
 
@@ -36,10 +37,11 @@ export async function bookingContextVariables(supabase: Db, booking: Record<stri
   const hostUserId = String(booking.host_user_id ?? "");
   if (!workspaceId || !eventTypeId) return {};
 
-  const [{ data: event }, { data: profile }, { data: workspace }] = await Promise.all([
+  const [{ data: event }, { data: profile }, { data: workspace }, hostWhatsapp] = await Promise.all([
     supabase.from("event_types").select("title, duration_minutes, slug, is_internal, owner_user_id").eq("id", eventTypeId).maybeSingle(),
     supabase.from("scheduling_profiles").select("display_name, timezone").eq("workspace_id", workspaceId).eq("user_id", hostUserId).maybeSingle(),
     supabase.from("workspaces").select("scheduling_public_base_url, timezone").eq("id", workspaceId).maybeSingle(),
+    hostWhatsappOf(supabase, hostUserId),
   ]);
   if (!event) return {};
 
@@ -50,6 +52,7 @@ export async function bookingContextVariables(supabase: Db, booking: Record<stri
     {
       name: profile?.display_name ?? "El equipo",
       timezone: profile?.timezone ?? (workspace as { timezone?: string } | null)?.timezone ?? "UTC",
+      whatsapp: hostWhatsapp,
     },
     { baseUrl },
   );
@@ -68,6 +71,30 @@ export async function bookingContextVariables(supabase: Db, booking: Record<stri
     // no le manda nada al contacto.
     ...(guestEmailsSuppressed(booking.metadata) ? { booking_guest_emails_suppressed: true } : {}),
   };
+}
+
+/**
+ * `{{booking.host_whatsapp}}`: el WhatsApp que quien atiende cargó en Mi cuenta → Perfil. Lo lee el cliente de servicio
+ * de la cola de eventos (la RLS de `user_profiles` deja ver solo la fila propia: con otra sesión queda vacío). Un error o
+ * una persona sin número dejan `null`: el paso que le escribe se saltea con su motivo, y nunca tumba el flujo.
+ */
+async function hostWhatsappOf(supabase: Db, hostUserId: string): Promise<string | null> {
+  if (!hostUserId) return null;
+  try {
+    const { data, error } = await supabase
+      .from("user_profiles")
+      .select("phone, whatsapp_phone, whatsapp_same_as_phone")
+      .eq("user_id", hostUserId)
+      .maybeSingle();
+    if (error) {
+      console.error("[booking-context] no pude leer el WhatsApp de quien atiende:", error.message);
+      return null;
+    }
+    return profileWhatsapp(data);
+  } catch (err) {
+    console.error("[booking-context] no pude leer el WhatsApp de quien atiende:", err instanceof Error ? err.message : String(err));
+    return null;
+  }
 }
 
 /** Las variables vacías, para que un flujo sin agenda no muestre `{{…}}`. */

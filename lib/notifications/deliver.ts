@@ -33,6 +33,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/types/database";
 import { eventForType, parseStoredPrefs, resolveEventPrefs, type NotificationChannel } from "./preferences";
 import { linkFor } from "./types";
+import { profileWhatsapp } from "@/lib/account/whatsapp";
 
 type Db = SupabaseClient<Database>;
 
@@ -230,8 +231,7 @@ export function dbDeliverDeps(db: Db) {
       const prefsOf = new Map((prefs ?? []).map((p) => [p.user_id, p.notification_prefs]));
       return userIds.map((userId) => {
         const p = profileOf.get(userId);
-        const whatsapp = p ? (p.whatsapp_same_as_phone ? p.phone : p.whatsapp_phone) : null;
-        return { userId, email: emailOf.get(userId) ?? null, whatsapp: whatsapp ?? null, slack: p?.slack_user_id ?? null, prefs: prefsOf.get(userId) ?? {} };
+        return { userId, email: emailOf.get(userId) ?? null, whatsapp: profileWhatsapp(p), slack: p?.slack_user_id ?? null, prefs: prefsOf.get(userId) ?? {} };
       });
     },
     async recentDeliveries(n: DeliveryNotification, types: readonly string[], since: Date): Promise<Array<Record<string, unknown>>> {

@@ -57,6 +57,14 @@ describe("bookingVariables (F47)", () => {
     });
   });
 
+  it("host_whatsapp: el WhatsApp de quien atiende, o vacío si no lo cargó", () => {
+    expect(v.host_whatsapp).toBe("");
+    expect(bookingVariables(booking, eventType, { ...host, whatsapp: "+50600000000" }, opts).host_whatsapp).toBe("+50600000000");
+    expect(bookingVariables(booking, eventType, { ...host, whatsapp: null }, opts).host_whatsapp).toBe("");
+    const text = interpolateVariables("{{booking.host_whatsapp}}", { booking: bookingVariables(booking, eventType, { ...host, whatsapp: "+50600000000" }, opts) });
+    expect(text).toBe("+50600000000");
+  });
+
   it("days_since_end: días enteros desde que terminó la reunión (0 si no terminó o la fecha no se lee)", () => {
     const at = (iso: string) => bookingVariables(booking, eventType, host, { ...opts, now: new Date(iso) }).days_since_end;
     // La reunión termina el 6/10 a las 20:30Z.

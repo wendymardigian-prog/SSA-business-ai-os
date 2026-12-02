@@ -2852,6 +2852,7 @@ La reunión que viene de un formulario (`bookings.form_submission_id`, 00540) mu
 
 - **Fuera del horario el paso se deja para después, no falla** (`deferFlowNode`, `reason: "send_window"`), antes de la reserva `flow_send_claims` y del tope por hora. Reglas puras en `lib/flow-engine/send-window.ts`. Un horario al revés (21:00 a 08:00) no se publica; un paso sin horario prendido sale igual que siempre.
 - **`booking.days_since_end` es el único dato de la reunión que se compara como número**, y se cuenta al armar el contexto del evento (no cambia mientras el flujo espera).
+- **`booking.host_whatsapp`** (2/12/2026) es el WhatsApp de quien atiende (Mi cuenta → Perfil), con la misma regla que los avisos (`profileWhatsapp`, `lib/account/whatsapp.ts`); vacío si no lo cargó o no se pudo leer.
 
 # Disparadores: productos y variantes, estado de pago y «Solo si…» (20/11/2026)
 
