@@ -938,6 +938,11 @@ Dos cosas que hicieron falta para las series de Admisión (confirmación, record
 - `contact.whatsapp_link` es `https://wa.me/<dígitos>`, armado con el WhatsApp del contacto o, si no tiene, con su teléfono (`getDmLink`). Un `@lid` o un contacto sin teléfono dejan la variable vacía.
 - Para que el texto varíe, se usa un paso A/B con un «Enviar WhatsApp a un número» en cada camino. Ejemplo: la automatización «Aviso a Wendy · nueva agenda».
 
+**`{{booking.host_whatsapp}}` (2/12/2026).** El WhatsApp de quien atiende, como lo cargó en Mi cuenta → Perfil, o vacío si no lo cargó.
+- La regla es la misma de los avisos por WhatsApp: «es el mismo teléfono» usa el teléfono; si no, el WhatsApp aparte (`profileWhatsapp`, `lib/account/whatsapp.ts`). La lee la cola de eventos con el cliente de servicio; un error deja la variable vacía y nunca tumba el flujo.
+- Sirve como destino de «Enviar WhatsApp a un número» (`to: variable`): con la variable vacía, el paso se saltea con su motivo.
+- En «Condiciones» se compara como texto. Ejemplo: «Aviso a Wendy · nueva agenda» pregunta si es igual al número de la dueña. Si lo es, le avisa una sola vez. Si no, le avisa con quién agendaron y además le escribe a quien atiende.
+
 El selector «Cuánto antes / después de la reunión» suma **10 minutos**.
 
 ## Filtros de los disparadores y «Solo si…» (20/11/2026, 00507)
