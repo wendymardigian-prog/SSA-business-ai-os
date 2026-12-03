@@ -32,14 +32,54 @@ export function isHtmlTemplate(template: string): boolean {
   return /<(p|br|strong|b|em|i|u|s|h[1-6]|ul|ol|li|a|span|div|blockquote|hr)\b[^>]*>/i.test(template);
 }
 
-/** Como `interpolateVariables`, pero cada valor se escapa: el resultado es HTML seguro. */
+const HREF_ATTR = /(\bhref\s*=\s*)(?:"([^"]*)"|'([^']*)')/gi;
+const ONLY_VARIABLE = /^\s*\{\{[^{}]*\}\}\s*$/;
+const HTML_TOKEN = /\{\{([\w-]+(?:\.[\w-]+)*)(?:\s*\|([^{}]*))?\}\}/g;
+
+/**
+ * Aplica `replace` a cada variable que va DENTRO de la dirección de un link (`href="https://…?email={{contact.email}}"`).
+ * Un href que es SOLO una variable (`{{design.link}}`, `{{form_link.x}}`, `{{unsubscribe_url}}`) no se toca: es una
+ * dirección entera y se completa como siempre. Lo de fuera de los `href` tampoco.
+ */
+export function mapHrefVariables(template: string, replace: (token: string, path: string, fallback: string | undefined) => string, token: RegExp = HTML_TOKEN): string {
+  return template.replace(HREF_ATTR, (whole, prefix: string, dq: string | undefined, sq: string | undefined) => {
+    const value = dq ?? sq ?? "";
+    if (!value.includes("{{") || ONLY_VARIABLE.test(value)) return whole;
+    const quote = dq !== undefined ? '"' : "'";
+    const pattern = new RegExp(token.source, token.flags.includes("g") ? token.flags : `${token.flags}g`);
+    return `${prefix}${quote}${value.replace(pattern, (t: string, path: string, fallback?: string) => replace(t, path, fallback))}${quote}`;
+  });
+}
+
+/**
+ * El valor de una variable adaptado para ir dentro de una URL (un nombre con espacios o acentos, un email con «+» o
+ * «&») y escapado para el atributo HTML.
+ */
+export function urlParamValue(raw: string): string {
+  return escapeHtml(encodeURIComponent(raw).replace(/'/g, "%27"));
+}
+
+/**
+ * Como `interpolateVariables`, pero cada valor se escapa: el resultado es HTML seguro. Dentro de la dirección de un link,
+ * además, el valor se adapta para la URL (`mapHrefVariables`).
+ */
 export function interpolateHtml(template: string, variables: Record<string, unknown>): string {
-  return template.replace(/\{\{([\w-]+(?:\.[\w-]+)*)(?:\s*\|([^{}]*))?\}\}/g, (token, path: string, fallback?: string) => {
+  // null = la variable no existe: queda el token literal (puede completarla otro pase, como la banca de recursos).
+  const valueOf = (path: string, fallback: string | undefined): { text: string; fromFallback: boolean } | null => {
     const value = resolveVariablePath(variables, path);
     // El respaldo es parte de la plantilla, no un dato de la persona: lo limpia `sanitizeEmailHtml` como el resto.
-    if (fallback !== undefined && needsFallback(path, value)) return fallbackText(fallback);
-    if (value === null || value === undefined) return token;
-    return escapeHtml(typeof value === "object" ? JSON.stringify(value) : String(value));
+    if (fallback !== undefined && needsFallback(path, value)) return { text: fallbackText(fallback), fromFallback: true };
+    if (value === null || value === undefined) return null;
+    return { text: typeof value === "object" ? JSON.stringify(value) : String(value), fromFallback: false };
+  };
+  const inLinks = mapHrefVariables(template, (token, path, fallback) => {
+    const v = valueOf(path, fallback);
+    return v === null ? token : urlParamValue(v.text);
+  });
+  return inLinks.replace(HTML_TOKEN, (token, path: string, fallback?: string) => {
+    const v = valueOf(path, fallback);
+    if (v === null) return token;
+    return v.fromFallback ? v.text : escapeHtml(v.text);
   });
 }
 

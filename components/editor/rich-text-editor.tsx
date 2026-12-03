@@ -7,6 +7,7 @@ import { Bold, Heading1, Heading2, Heading3, Italic, Link2, List, ListOrdered, U
 import { EmojiButton } from "@/components/ui/emoji-picker";
 import { VariableMenu, variableName, type VariableOption } from "./variable-menu";
 import { bodyToEditorHtml, editorHtmlToBody, normalizeLink } from "@/lib/editor/email-body";
+import { appendQueryParam, cleanParamName, insertAt } from "@/lib/editor/link-params";
 import { Tip } from "@/components/ui/tooltip";
 
 /**
@@ -237,6 +238,12 @@ function Toolbar({
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkValue, setLinkValue] = useState("");
   const [linkError, setLinkError] = useState(false);
+  const [paramOpen, setParamOpen] = useState(false);
+  const [paramName, setParamName] = useState("");
+  const [paramVariable, setParamVariable] = useState("");
+  const linkInput = useRef<HTMLInputElement | null>(null);
+  // Dónde estaba el cursor en el campo del enlace (el menú de variables le saca el foco al elegir).
+  const linkCaret = useRef<{ start: number | null; end: number | null }>({ start: null, end: null });
   const [, force] = useState(0);
 
   // Que la barra refleje donde esta el cursor (negrita activa, etc.).
@@ -257,7 +264,39 @@ function Toolbar({
   const openLink = () => {
     setLinkValue((editor.getAttributes("link").href as string | undefined) ?? "");
     setLinkError(false);
+    setParamOpen(false);
+    linkCaret.current = { start: null, end: null };
     setLinkOpen(true);
+  };
+
+  const rememberCaret = () => {
+    const el = linkInput.current;
+    if (el) linkCaret.current = { start: el.selectionStart, end: el.selectionEnd };
+  };
+
+  /** Suma la variable donde estaba el cursor (sin cursor, al final), sin borrar la dirección. */
+  const insertLinkVariable = (name: string) => {
+    const { value, caret } = insertAt(linkValue, `{{${name}}}`, linkCaret.current.start, linkCaret.current.end);
+    setLinkValue(value);
+    setLinkError(false);
+    linkCaret.current = { start: caret, end: caret };
+    requestAnimationFrame(() => {
+      const el = linkInput.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(caret, caret);
+    });
+  };
+
+  const addParam = () => {
+    const name = cleanParamName(paramName);
+    if (!name || !paramVariable) return;
+    setLinkValue(appendQueryParam(linkValue, name, `{{${paramVariable}}}`));
+    setLinkError(false);
+    setParamOpen(false);
+    setParamName("");
+    setParamVariable("");
+    linkCaret.current = { start: null, end: null };
   };
 
   const applyLink = () => {
@@ -331,9 +370,13 @@ function Toolbar({
       {linkOpen && (
         <div className="mt-1 flex flex-wrap items-center gap-1.5 px-1 pb-1">
           <input
+            ref={linkInput}
             autoFocus
             type="text"
             value={linkValue}
+            onSelect={rememberCaret}
+            onKeyUp={rememberCaret}
+            onClick={rememberCaret}
             aria-label="Dirección del enlace"
             aria-invalid={linkError}
             placeholder={variables && variables.length > 0 ? "https://…, ana@correo.com o una variable" : "https://… o ana@correo.com"}
@@ -360,8 +403,7 @@ function Toolbar({
               value=""
               onChange={(event) => {
                 if (!event.target.value) return;
-                setLinkValue(`{{${event.target.value}}}`);
-                setLinkError(false);
+                insertLinkVariable(event.target.value);
               }}
               className="h-8 max-w-[12rem] rounded-md border border-input bg-background px-2 text-xs"
             >
@@ -379,6 +421,56 @@ function Toolbar({
           <button type="button" onClick={() => setLinkOpen(false)} className="h-8 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent">
             Cancelar
           </button>
+          {variables && variables.length > 0 && !paramOpen && (
+            <button type="button" onClick={() => setParamOpen(true)} className="h-8 rounded-md px-2 text-xs text-primary-ink hover:bg-accent">
+              Agregar parámetro
+            </button>
+          )}
+          {paramOpen && variables && variables.length > 0 && (
+            <div className="flex w-full flex-col gap-1.5 rounded-md border border-border p-2 sm:flex-row sm:items-center">
+              <input
+                type="text"
+                value={paramName}
+                aria-label="Nombre del parámetro"
+                placeholder="Nombre (ej.: email)"
+                onChange={(event) => setParamName(cleanParamName(event.target.value))}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    addParam();
+                  }
+                }}
+                className="h-8 min-w-0 rounded-md border border-input bg-background px-2 text-xs sm:w-36"
+              />
+              <span className="hidden text-xs text-muted-foreground sm:inline" aria-hidden>
+                =
+              </span>
+              <select
+                aria-label="Variable del parámetro"
+                value={paramVariable}
+                onChange={(event) => setParamVariable(event.target.value)}
+                className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-xs"
+              >
+                <option value="">Elegí una variable…</option>
+                {variables.map((v) => (
+                  <option key={variableName(v)} value={variableName(v)}>
+                    {typeof v === "string" ? v : v.label}
+                  </option>
+                ))}
+              </select>
+              <div className="flex gap-1.5">
+                <button type="button" onClick={addParam} disabled={!paramName || !paramVariable} className="h-8 rounded-md border border-border px-3 text-xs font-medium hover:bg-accent disabled:opacity-50">
+                  Sumar
+                </button>
+                <button type="button" onClick={() => setParamOpen(false)} className="h-8 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent">
+                  Cancelar
+                </button>
+              </div>
+              <p className="w-full text-[11px] text-muted-foreground sm:order-last">
+                Se suma al final de la dirección (por ejemplo <span className="font-mono">?email=…</span>). Al mandar, el valor se adapta para que la página lo reciba bien.
+              </p>
+            </div>
+          )}
           {linkError && <p role="alert" className="w-full text-xs text-destructive">Ese enlace no es válido. Probá con https://…, un email o una variable.</p>}
         </div>
       )}
