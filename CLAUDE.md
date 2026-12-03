@@ -2782,6 +2782,14 @@ MCP_APP_URL=http://localhost:3000 node scripts/verify-mcp.mjs --remota   # permi
 node scripts/verify-form-partials.mjs
 ```
 
+# Datos de la venta en Servicios y links con variables (3/12/2026, sin migracion)
+
+Los disparadores de Servicios filtran por «Estado de pago de la venta» y «Financiamiento» y sus flujos reciben `{{sale.*}}`; en los emails, una variable dentro de un link se adapta para la URL. Detalle en [docs/flow-registry.md](docs/flow-registry.md) y [docs/servicios.md](docs/servicios.md).
+
+- **Con un filtro de venta elegido, un servicio sin venta (o con un error al leerla) NO arranca la automatizacion**; sin esos filtros no se lee nada de mas (`serviceSaleMatches`, `saleFiltersMatch` en `lib/flow-engine/registry/service-triggers.ts`).
+- **Las variables de una venta se leen en UN lugar**: `loadSaleFlowVariables` (`lib/sales/automation/load-variables.ts`), para Ventas y Servicios. En Servicios no pisa `sale.id`: lo usa `{{form_link.*}}`.
+- **Un `href` que es SOLO una variable no se codifica** (es una direccion entera: `{{design.link}}`, `{{form_link.x}}`, `{{unsubscribe_url}}`); una variable DENTRO de una direccion si (`mapHrefVariables`, `urlParamValue`). La lista blanca de `sanitizeEmailHtml` sigue corriendo despues.
+
 # Buenas practicas de desarrollo
 
 Un trabajo no esta terminado hasta cumplir la "Definicion de terminado" de `.claude/rules/00-protocolo-de-trabajo.md` (compila, lint, tests, pantalla mirada, `.env.example` al dia, migracion idempotente, sin secretos). No se dice "listo" si algo fallo.
