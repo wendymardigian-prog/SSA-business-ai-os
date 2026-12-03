@@ -1876,7 +1876,7 @@ Al reconectar un número, WhatsApp vuelve a mandar mensajes viejos y lo que lleg
 - **Al volver a conectarse se trae solo lo que falta** (`whatsapp_gap_sync`, `lib/whatsapp-history/gap-sync.ts`): lo encola quien vea primero el paso a conectado (webhook, QR, «Actualizar», control de salud), con `since` fijado en ese momento (último mensaje del canal − 1 h, tope 14 días). Dos pasadas (2 y 15 min), idempotentes; un fallo de Evolution reagenda a 1, 5 y 15 min. Un paso nuevo a «conectado» en otro lugar tiene que llamar a `scheduleWhatsappGapSync`.
 - **«Desconectar» conserva todo** (`logoutInstance`, sin borrar la instancia ni el canal); **«Eliminar» borra el historial** (cascada desde `channels`) y pide escribir el nombre (`ConfirmDialog.requireText`).
 
-`00544_whatsapp_late_inbound` (aditiva, una función) va **ANTES** de desplegar el código. **La próxima libre es la `00545`** (confirmar con `list_migrations` y las ramas locales).
+`00544_whatsapp_late_inbound` (aditiva, una función) va **ANTES** de desplegar el código: **aplicada y registrada** el 3/12/2026 UTC (versión `20261203000801`), después de ensayarla en una transacción que se deshizo sola. **La próxima libre es la `00545`** (confirmar con `list_migrations` y las ramas locales).
 
 # WhatsApp sin telefono (@lid) y el buscador (30/10/2026)
 
