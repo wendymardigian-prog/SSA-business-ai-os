@@ -15,12 +15,49 @@ import {
   SERVICE_TRIGGER_LABELS,
   SERVICE_TRIGGER_TYPES,
   SERVICE_VARIABLE_FIELDS,
+  hasServiceSaleFilters,
   serviceDedupeKey,
   serviceEventMatches,
   serviceFlowVariables,
+  serviceSaleMatches,
   type ServiceForVariables,
 } from "@/lib/services/automation";
+import { loadSaleFlowVariables } from "@/lib/sales/automation/load-variables";
+import { salesVariableSchema } from "@/lib/sales/automation/variable-schema";
+import type { TriggerEventArgs } from "./types";
 import { METRIC_TRIGGER, METRIC_VARIABLE_FIELDS, metricFlowVariables } from "@/lib/services/metric-trigger";
+
+/**
+ * «Estado de pago de la venta» y «Financiamiento» (filtros de la venta del servicio). Solo lee la base si la regla los
+ * usa. Ante cualquier error, o sin venta, no pasa: con un filtro de venta elegido, la duda no dispara.
+ */
+async function saleFiltersMatch(args: TriggerEventArgs): Promise<boolean> {
+  if (!hasServiceSaleFilters(args.config)) return true;
+  const serviceId = (args.event.payload as { service_id?: unknown } | null)?.service_id;
+  if (typeof serviceId !== "string") return false;
+  try {
+    const { data: service, error: serviceError } = await svcSchema(args.supabase)
+      .from("services")
+      .select("sale_id")
+      .eq("id", serviceId)
+      .eq("workspace_id", args.event.workspace_id)
+      .maybeSingle();
+    if (serviceError) throw serviceError;
+    const saleId = (service as { sale_id?: string | null } | null)?.sale_id;
+    if (!saleId) return serviceSaleMatches(args.config, null);
+    const { data: sale, error: saleError } = await args.supabase
+      .from("sales")
+      .select("status, financing_type")
+      .eq("id", saleId)
+      .eq("workspace_id", args.event.workspace_id)
+      .maybeSingle();
+    if (saleError) throw saleError;
+    return serviceSaleMatches(args.config, sale ?? null);
+  } catch (error) {
+    console.error("[servicios] no pude leer la venta para los filtros del disparador:", error instanceof Error ? error.message : "error");
+    return false;
+  }
+}
 
 for (const type of SERVICE_TRIGGER_TYPES) {
   registerTrigger({
@@ -32,12 +69,14 @@ for (const type of SERVICE_TRIGGER_TYPES) {
     sourceType: "contact",
     eventTypes: [type],
 
-    eventMatches: (args) => serviceEventMatches(args.config, args.event.payload, args.trigger.id, args.trigger.flow_id),
+    eventMatches: async (args) => serviceEventMatches(args.config, args.event.payload, args.trigger.id, args.trigger.flow_id) && (await saleFiltersMatch(args)),
 
     dedupeKeyFor: (args) => serviceDedupeKey(type, args.event.id),
 
     variableSchema: () => [
       ...SERVICE_VARIABLE_FIELDS.map((f) => ({ path: f.path, label: f.label, type: "text" as const, group: "Del servicio" })),
+      // La venta de la que nació el servicio (estado, financiamiento, vendedor, origen…): solo los `sale.*`.
+      ...salesVariableSchema("sale_created"),
       // «Una cifra llega a…» (00460): qué cifra, el número y cuánto tenía al llegar.
       ...(type === METRIC_TRIGGER ? METRIC_VARIABLE_FIELDS.map((f) => ({ path: f.path, label: f.label, type: "text" as const, group: "De la cifra" })) : []),
     ],
@@ -61,7 +100,18 @@ for (const type of SERVICE_TRIGGER_TYPES) {
           .maybeSingle();
         const row = data as ServiceForVariables & { sale_id?: string | null };
         // Anidado y con la venta: asi `{{form_link.*}}` firma el link con el servicio y la venta (contrato con variante y monto).
-        return { ...metric, ...serviceFlowVariables({ ...row, phase_name: (phase as { name?: string } | null)?.name ?? null }, row.sale_id) };
+        const vars = serviceFlowVariables({ ...row, phase_name: (phase as { name?: string } | null)?.name ?? null }, row.sale_id);
+        // Los datos de la venta (`{{sale.*}}`), sin pisar el `sale.id` que firma los links. Un fallo deja solo el id.
+        if (row.sale_id) {
+          try {
+            const sale = await loadSaleFlowVariables(args.supabase, { workspaceId: args.event.workspace_id, saleId: row.sale_id });
+            const saleVars = "sale" in sale ? sale.sale : null;
+            if (saleVars) vars.sale = { ...saleVars, id: row.sale_id };
+          } catch (error) {
+            console.error("[servicios] no pude leer la venta para las variables:", error instanceof Error ? error.message : "error");
+          }
+        }
+        return { ...metric, ...vars };
       } catch (error) {
         console.error("[servicios] no pude leer el servicio para las variables:", error instanceof Error ? error.message : "error");
         return metric;

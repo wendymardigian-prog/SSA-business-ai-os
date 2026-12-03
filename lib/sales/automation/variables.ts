@@ -4,7 +4,7 @@
  *   {{sale.product_name}} {{sale.variant_name}} {{sale.final_amount}} {{sale.balance}}
  *   {{sale.status}} {{sale.from_status}} {{sale.vendedor_name}} {{sale.setter_name}}
  *   {{sale.utm_source}} {{sale.utm_medium}} {{sale.utm_campaign}} {{sale.utm_content}} {{sale.utm_term}}
- *   {{sale.attribution_type}}
+ *   {{sale.attribution_type}} {{sale.financing_type}}
  *   {{payment.amount}} {{payment.due_date}} {{payment.days_overdue}} {{payment.delay_days}}
  *   {{payment.method}} {{payment.from_status}} {{payment.to_status}}
  *   {{contact.first_name}} {{contact.display_name}}   (el contacto de la venta)
@@ -13,7 +13,7 @@
  * "null". Los montos salen como `$1.297,00`, los estados con su etiqueta en español y las fechas largas.
  * `sale.id` y `payment.id` también están: `{{form_link.*}}` firma el link con la venta del flujo.
  */
-import { ATTRIBUTION_TYPE_LABELS, paymentStatusLabel, saleStatusLabel, type AttributionType } from "../labels";
+import { ATTRIBUTION_TYPE_LABELS, FINANCING_TYPE_LABELS, paymentStatusLabel, saleStatusLabel, type AttributionType, type FinancingType } from "../labels";
 import { formatMoney } from "@/lib/shared/format";
 import { saleBalance } from "../sale-math";
 import { paymentMethodName } from "../payment-methods";
@@ -33,6 +33,7 @@ export const SALES_VARIABLE_KEYS = [
   "sale.utm_content",
   "sale.utm_term",
   "sale.attribution_type",
+  "sale.financing_type",
   "sale.vendedor_name",
   "sale.setter_name",
   "payment.amount",
@@ -55,6 +56,8 @@ export interface SalesVariablesInput {
     product_snapshot: unknown;
     attribution: unknown;
     attribution_type: string;
+    /** Opcional: las lecturas viejas no lo traen (queda vacío). */
+    financing_type?: string | null;
     vendedor_id: string | null;
     setter_id: string | null;
   } | null;
@@ -102,6 +105,7 @@ export function salesVariables(input: SalesVariablesInput): SalesVariables {
     utm_content: s(attribution.content),
     utm_term: s(attribution.term),
     attribution_type: sale ? ATTRIBUTION_TYPE_LABELS[sale.attribution_type as AttributionType] ?? "" : "",
+    financing_type: sale?.financing_type ? FINANCING_TYPE_LABELS[sale.financing_type as FinancingType] ?? "" : "",
     vendedor_name: sale?.vendedor_id ? names[sale.vendedor_id] ?? "" : "",
     setter_name: sale?.setter_id ? names[sale.setter_id] ?? "" : "",
   };

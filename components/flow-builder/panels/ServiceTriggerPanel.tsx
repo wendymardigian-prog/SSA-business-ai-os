@@ -8,6 +8,7 @@ import { ServiceKeySelect } from "./service-key-select";
 import { useServicePicker } from "./use-service-picker";
 import { useProductScopeCatalog } from "./use-product-scope-catalog";
 import { MultiPick, ProductScopePick } from "./multi-pick";
+import { FINANCING_TYPE_LABELS, FINANCING_TYPES, SALE_STATUS_LABELS, SALE_STATUSES } from "@/lib/sales/labels";
 import { ANCHORS_KNOWN_AHEAD, MAX_OFFSET_HOURS, PERIODIC_PRESETS, RELATIVE_ANCHORS, periodicConfigProblems, relativeConfigProblems, relativeUnit, type RelativeAnchor } from "@/lib/services/relative-triggers";
 import { MAX_THRESHOLD, METRIC_HINTS, METRIC_LABELS, METRICS, isMetric, metricConfigProblems } from "@/lib/services/metric-trigger";
 
@@ -22,6 +23,9 @@ const ANCHOR_LABELS: Record<RelativeAnchor, string> = {
 const inputClass = "w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring";
 const labelClass = "mb-2 block text-xs font-semibold text-foreground";
 const hintClass = "mt-1 text-[11px] text-muted-foreground";
+
+const SALE_STATUS_PICK = SALE_STATUSES.map((s) => ({ value: s, label: SALE_STATUS_LABELS[s] }));
+const FINANCING_PICK = FINANCING_TYPES.map((f) => ({ value: f, label: FINANCING_TYPE_LABELS[f] }));
 
 export const isServiceTrigger = (t: string) => (SERVICE_TRIGGER_TYPES as readonly string[]).includes(t);
 
@@ -66,6 +70,20 @@ export function ServiceTriggerPanel({ triggerType, data, onChange }: { triggerTy
   return (
     <div className="space-y-4">
       <ProductScopePick scope={scope} catalog={catalog} onChange={setScope} />
+      <MultiPick
+        label="Estado de pago de la venta"
+        value={listOf("sale_statuses")}
+        options={SALE_STATUS_PICK}
+        onChange={(v) => setRaw({ sale_statuses: v.length ? v : null })}
+        hint="Sin elegir nada, vale para cualquiera. Se mira la venta del servicio en el momento del evento; un servicio sin venta no entra."
+      />
+      <MultiPick
+        label="Financiamiento"
+        value={listOf("financing_types")}
+        options={FINANCING_PICK}
+        onChange={(v) => setRaw({ financing_types: v.length ? v : null })}
+        hint="Sin elegir nada, vale para cualquiera."
+      />
       {relative && (
         <div className="space-y-3">
           <div>
