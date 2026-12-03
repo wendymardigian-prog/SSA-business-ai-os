@@ -6,6 +6,7 @@
  */
 export const MEMBER_TRIGGER_TYPES = [
   "eod_submitted", // @plantilla-quitar(formularios)
+  "daily_agenda",
 ] as const;
 
 /**

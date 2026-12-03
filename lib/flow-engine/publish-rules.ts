@@ -15,6 +15,7 @@ import { chosenType } from "./trigger-catalog";
 import { periodicConfigProblems, relativeConfigProblems } from "@/lib/services/relative-triggers"; // @plantilla-quitar(servicios)
 import { metricConfigProblems } from "@/lib/services/metric-trigger"; // @plantilla-quitar(servicios)
 import { scheduleProblems, SCHEDULED_TRIGGER_TYPE } from "@/lib/scheduled-flows/schedule";
+import { dailyAgendaProblems, DAILY_AGENDA_TRIGGER_TYPE } from "@/lib/scheduled-flows/daily-agenda";
 
 type RawNode = { id?: unknown; type?: unknown; data?: unknown };
 type RawEdge = { source?: unknown };
@@ -76,6 +77,8 @@ export function triggerProblems(nodes: unknown[], edges: unknown[]): string[] {
   // «En una fecha y hora»: la fecha (si es una vez), la hora y los días. Si ya pasó lo mira `publishFlow`, que sabe la
   // zona del negocio.
   if (type === SCHEDULED_TRIGGER_TYPE) problems.push(...scheduleProblems({ ...config, ...data }));
+  // «Agenda del día de cada persona»: la hora y, si es semanal, los días.
+  if (type === DAILY_AGENDA_TRIGGER_TYPE) problems.push(...dailyAgendaProblems({ ...config, ...data }));
   // Los de Servicios que emite la base para UNA automatización no se publican a medias: a medias no salen nunca. @plantilla-quitar(servicios)
   if (type === "service_relative") problems.push(...relativeConfigProblems({ ...data, ...config })); // @plantilla-quitar(servicios)
   if (type === "service_phase_periodic") problems.push(...periodicConfigProblems({ ...data, ...config })); // @plantilla-quitar(servicios)

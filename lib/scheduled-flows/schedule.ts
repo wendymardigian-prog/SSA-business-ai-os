@@ -14,6 +14,16 @@ import { civilDate, datetimeInputToIso } from "@/lib/dates";
 
 export const SCHEDULED_TRIGGER_TYPE = "scheduled_time";
 
+/**
+ * Los disparadores que corren por la cola a una hora (no por un evento): «En una fecha y hora» y «Agenda del día de
+ * cada persona» (`daily-agenda.ts`). Comparten el trabajo `flow_scheduled_run`, su agenda al publicar y sus reclamos.
+ */
+export const SCHEDULED_TRIGGER_TYPES = [SCHEDULED_TRIGGER_TYPE, "daily_agenda"] as const;
+
+export function isScheduledTriggerType(type: unknown): boolean {
+  return typeof type === "string" && (SCHEDULED_TRIGGER_TYPES as readonly string[]).includes(type);
+}
+
 /** El trabajo de la cola que corre cada fecha y hora (`scheduled_jobs.type`). */
 export const SCHEDULED_RUN_JOB = "flow_scheduled_run";
 

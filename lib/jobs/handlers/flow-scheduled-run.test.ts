@@ -9,14 +9,18 @@ import { SCHEDULED_RUN_JOB } from "@/lib/scheduled-flows/schedule";
 type Row = Record<string, unknown>;
 function fakeDb(tables: Record<string, Row[]>) {
   const from = (table: string) => {
-    const filters: Array<[string, unknown]> = [];
+    const filters: Array<(r: Row) => boolean> = [];
     let op: "select" | "update" = "select";
     let patch: Row = {};
-    const rows = () => (tables[table] ??= []).filter((r) => filters.every(([k, v]) => r[k] === v));
+    const rows = () => (tables[table] ??= []).filter((r) => filters.every((f) => f(r)));
     const builder = {
       select: () => builder,
       eq: (k: string, v: unknown) => {
-        filters.push([k, v]);
+        filters.push((r) => r[k] === v);
+        return builder;
+      },
+      in: (k: string, vs: unknown[]) => {
+        filters.push((r) => vs.includes(r[k]));
         return builder;
       },
       limit: () => builder,
@@ -152,5 +156,97 @@ describe("flow_scheduled_run", () => {
     const execute = vi.fn(async () => undefined);
     expect(await handleFlowScheduledRun({ supabase: fakeDb(tables), job: job({ flowId: FLOW }) }, { execute })).toBe("invalid_payload");
     expect(execute).not.toHaveBeenCalled();
+  });
+});
+
+describe("flow_scheduled_run · Agenda del día de cada persona", () => {
+  const AGENDA = { repeat: "daily", time: "20:00", day: "tomorrow" };
+  // Lunes 9/11/2026 a las 20 en Buenos Aires.
+  const MONDAY_20 = "2026-11-09T23:00:00.000Z";
+  const agendaOf = (userId: string, name: string) => ({
+    member: { userId, name, email: null, whatsapp: "+5491100000000", timezone: BA },
+    bookings: [],
+    variables: { member: { name, whatsapp: "+5491100000000", email: "" }, agenda: { count: 1, list: "1. Ana — 10:00 a. m." } },
+  });
+
+  beforeEach(() => {
+    tables.triggers = [{ id: "trg-a", flow_id: FLOW, type: "daily_agenda", is_active: true, config: AGENDA }];
+  });
+
+  it("corre una vez por persona con reuniones, sobre la persona y con sus variables", async () => {
+    const execute = vi.fn(async () => undefined);
+    const loadAgendas = vi.fn(async () => [agendaOf("u-1", "Ana Test"), agendaOf("u-2", "Beto Test")]);
+    const outcome = await handleFlowScheduledRun(
+      { supabase: fakeDb(tables), job: job(payload({ occurrence: MONDAY_20 })) },
+      { execute, loadAgendas: loadAgendas as never, now: at("2026-11-09T23:00:10.000Z") },
+    );
+
+    expect(outcome).toBe("ran");
+    expect(execute).toHaveBeenCalledTimes(2);
+    const first = (execute.mock.calls[0] as unknown[])[1] as Record<string, unknown>;
+    expect(first.contactId).toBeNull();
+    expect(first.memberUserId).toBe("u-1");
+    expect(first.source).toEqual({ type: "member", id: `agenda:${MONDAY_20}:u-1` });
+    expect((first.variables as Record<string, { name?: string }>).member.name).toBe("Ana Test");
+    // Las reuniones de mañana: el martes 10/11 en la zona del negocio.
+    const args = (loadAgendas.mock.calls[0] as unknown[])[1] as { day: { iso: string } };
+    expect(args.day.iso).toBe("2026-11-10");
+    // La siguiente queda agendada (todos los días a las 20).
+    expect(tables.scheduled_jobs.map((j) => (j.payload as { occurrence: string }).occurrence)).toEqual(["2026-11-10T23:00:00.000Z"]);
+  });
+
+  it("un reintento no le repite el flujo a quien ya le corrió", async () => {
+    const execute = vi.fn(async () => undefined);
+    const loadAgendas = vi.fn(async () => [agendaOf("u-1", "Ana Test")]);
+    const ctx = { supabase: fakeDb(tables), job: job(payload({ occurrence: MONDAY_20 })) };
+    const deps = { execute, loadAgendas: loadAgendas as never, now: at("2026-11-09T23:00:10.000Z") };
+    await handleFlowScheduledRun(ctx, deps);
+    await handleFlowScheduledRun(ctx, deps);
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("si leer las reuniones falla, lanza para que la cola reintente, y el reintento completa", async () => {
+    const execute = vi.fn(async () => undefined);
+    const ctx = { supabase: fakeDb(tables), job: job(payload({ occurrence: MONDAY_20 })) };
+    const failing = vi.fn(async () => {
+      throw new Error("no pude leer las reuniones del día: timeout");
+    });
+    await expect(handleFlowScheduledRun(ctx, { execute, loadAgendas: failing as never, now: at("2026-11-09T23:00:10.000Z") })).rejects.toThrow(/reuniones/);
+    const ok = vi.fn(async () => [agendaOf("u-1", "Ana Test")]);
+    const outcome = await handleFlowScheduledRun(ctx, { execute, loadAgendas: ok as never, now: at("2026-11-09T23:00:20.000Z") });
+    expect(outcome).toBe("ran");
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("sin nadie con reuniones no corre nada", async () => {
+    const execute = vi.fn(async () => undefined);
+    const outcome = await handleFlowScheduledRun(
+      { supabase: fakeDb(tables), job: job(payload({ occurrence: MONDAY_20 })) },
+      { execute, loadAgendas: (async () => []) as never, now: at("2026-11-09T23:00:10.000Z") },
+    );
+    expect(outcome).toBe("nobody");
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("una persona que falla no frena a la siguiente", async () => {
+    const execute = vi.fn(async (_db: unknown, ctx: { memberUserId?: string }) => {
+      if (ctx.memberUserId === "u-1") throw new Error("boom");
+    });
+    const outcome = await handleFlowScheduledRun(
+      { supabase: fakeDb(tables), job: job(payload({ occurrence: MONDAY_20 })) },
+      { execute: execute as never, loadAgendas: (async () => [agendaOf("u-1", "A"), agendaOf("u-2", "B")]) as never, now: at("2026-11-09T23:00:10.000Z") },
+    );
+    expect(outcome).toBe("ran");
+    expect(execute).toHaveBeenCalledTimes(2);
+  });
+
+  it("un horario guardado como «una vez» se lee como diario (la agenda nunca es de una sola vez)", async () => {
+    tables.triggers = [{ id: "trg-a", flow_id: FLOW, type: "daily_agenda", is_active: true, config: { ...AGENDA, repeat: "once" } }];
+    const execute = vi.fn(async () => undefined);
+    const outcome = await handleFlowScheduledRun(
+      { supabase: fakeDb(tables), job: job(payload({ occurrence: MONDAY_20 })) },
+      { execute, loadAgendas: (async () => [agendaOf("u-1", "A")]) as never, now: at("2026-11-09T23:00:10.000Z") },
+    );
+    expect(outcome).toBe("ran");
   });
 });

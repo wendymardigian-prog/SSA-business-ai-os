@@ -869,6 +869,36 @@ rechaza, como en los demás flujos sin contacto.
   («09:00»), en la hora del negocio. También se comparan en Condiciones (`schedule.*`).
 - Despublicar no anula la vez pendiente: el trabajo la descarta al ver que la automatización no está publicada.
 
+## «Agenda del día de cada persona» (`daily_agenda`, 00545)
+
+Una automatización que sale a una hora, **todos los días** o **ciertos días de la semana**, y corre **una vez por cada
+persona del equipo que tiene reuniones ese día** (`subject: "member"`, `source_type = 'member'`, con `member_user_id`).
+A quien no tiene ninguna no le corre nada. Sirve para mandarle a cada closer su agenda por WhatsApp: después del
+disparador va «Enviar WhatsApp a un número» a `{{member.whatsapp}}` con `{{agenda.list}}` en el texto.
+
+- **Config** (en el nodo y en `triggers.config`, reglas puras en `lib/scheduled-flows/daily-agenda.ts`): `repeat`
+  (`daily` | `weekly`; cualquier otro valor se lee como `daily`), `time`, `weekdays`, `day` (`today` | `tomorrow`),
+  `areaIds` (vacío = todas) y `memberIds` (vacío = todas las que atienden).
+- **Misma maquinaria que «En una fecha y hora»**: el mismo trabajo `flow_scheduled_run`, la misma agenda al publicar
+  (`SCHEDULED_TRIGGER_TYPES`, `isScheduledTriggerType`) y la hora del negocio. El horario se normaliza con
+  `dailyAgendaSchedule` antes de `nextOccurrence`.
+- **El día** (hoy o mañana) se cuenta en la zona del negocio desde la vez que corre (`agendaDayRange`). **La hora de cada
+  reunión** se muestra en la zona de quien atiende: la guardada en la reunión (`host_timezone`), si no la de su perfil de
+  agenda, si no la del negocio.
+- **Qué reuniones**: `status_group = 'active'`, sin el espacio liberado (`slot_released_at is null`), del área elegida
+  (`category_snapshot.area_id`) y de una persona que sigue en el equipo. La carga es `loadDailyAgendas`
+  (`daily-agenda-load.ts`, cliente de servicio).
+- **Cada línea**: `N. <nombre> — <hora>` y debajo `wa.me/<dígitos>`. El nombre es el del contacto salvo que sea un relleno
+  (un id, un @usuario), y entonces el que escribió al agendar. Sin teléfono (o con un `@lid`) la línea va sin link.
+- **Nunca le corre dos veces a la misma persona**: cada persona se reclama aparte en `trigger_fires`
+  (`agenda:<vez>:<persona>`). El reclamo de la vez (`schedule:<vez>`) no corta un reintento: si leer las reuniones
+  falló, el trabajo lanza, la cola reintenta y termina lo que faltó. Una persona que falla no frena a las otras.
+- **Variables**: `{{member.name}}`, `{{member.whatsapp}}` (el de Mi cuenta → Perfil, `profileWhatsapp`), `{{member.email}}`,
+  `{{agenda.date}}` («viernes 4/12»), `{{agenda.count}}`, `{{agenda.list}}` y `{{agenda.first_time}}`, además de
+  `{{schedule.*}}`. Se comparan en Condiciones (`member.*`, `agenda.*`). A quien no cargó su WhatsApp, el paso de envío
+  se saltea con su motivo de siempre.
+- Es una foto del momento: una reunión que se mueve después de que salió el mensaje no se vuelve a mandar.
+
 ## Servicios (Corrida A1, noviembre 2026)
 
 - **26 disparadores de contacto** (`lib/flow-engine/registry/service-triggers.ts`, reglas en `lib/services/automation.ts`):

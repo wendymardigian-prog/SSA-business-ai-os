@@ -42,9 +42,9 @@ describe("triggers registrados", () => {
     // + los dos de Tareas (task_completed, task_overdue), los tres de grupos de WhatsApp y «En una fecha y hora».
     // + los 26 de Servicios (Servicios A1, 00336), los 3 de afiliados (00343) y los 2 relativos de Servicios A4
     // (00372), «Subió de nivel» de Servicios A3 (00379) y «Tocó la invitación para pasarse» (00404) y «Una cifra del
-    // estudiante llega a…» (00460) y «Formulario sin terminar» (00541). Este bloque entero no viaja a la plantilla (es de
-    // Llamadas).
-    expect(listTriggers()).toHaveLength(BEFORE_CALLS.length + 2 + 3 + 6 + 1 + 1 + 2 + 3 + 1 + 26 + 3 + 2 + 1 + 1 + 1 + 1);
+    // estudiante llega a…» (00460), «Formulario sin terminar» (00541) y «Agenda del día de cada persona» (00545). Este
+    // bloque entero no viaja a la plantilla (es de Llamadas).
+    expect(listTriggers()).toHaveLength(BEFORE_CALLS.length + 2 + 3 + 6 + 1 + 1 + 2 + 3 + 1 + 26 + 3 + 2 + 1 + 1 + 1 + 1 + 1);
   });
   // @plantilla-hasta(llamadas)
 
@@ -93,13 +93,14 @@ describe("triggers registrados", () => {
 
 // @plantilla-desde(formularios)
 describe("reporte de fin de día (E16)", () => {
-  it("eod_submitted es el ÚNICO disparador sin contacto; todos los demás siguen siendo sobre un contacto", () => {
+  it("eod_submitted y la agenda del día son los únicos sobre una persona; todos los demás siguen siendo sobre un contacto", () => {
     const members = listTriggers().filter((t) => t.subject === "member").map((t) => t.type);
-    expect(members).toEqual(["eod_submitted"]);
+    // «Agenda del día de cada persona» (00545) también es sobre una persona del equipo: cambio a propósito.
+    expect(members).toEqual(["eod_submitted", "daily_agenda"]);
     const t = listTriggers().find((x) => x.type === "eod_submitted")!;
     expect(t).toMatchObject({ scope: "event", priority: 45, eventTypes: ["eod_submitted"] });
     // Los demás son sobre un contacto, salvo el de webhooks y «En una fecha y hora» (sujetos propios, ver abajo).
-    expect(listTriggers().filter((x) => x.type !== "eod_submitted" && x.type !== "webhook_received" && x.type !== "scheduled_time").every((x) => (x.subject ?? "contact") === "contact")).toBe(true);
+    expect(listTriggers().filter((x) => x.type !== "eod_submitted" && x.type !== "daily_agenda" && x.type !== "webhook_received" && x.type !== "scheduled_time").every((x) => (x.subject ?? "contact") === "contact")).toBe(true);
   });
 });
 // @plantilla-hasta(formularios)

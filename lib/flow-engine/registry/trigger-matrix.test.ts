@@ -30,6 +30,7 @@ const ELSEWHERE: Record<string, string> = {
   email_received: "lo arranca el receptor de emails (lib/email/triggers.ts)",
   inactivity: "lo arranca el cron de inactividad",
   scheduled_time: "lo arranca su trabajo programado (lib/scheduled-flows)",
+  daily_agenda: "lo arranca su trabajo programado, una vez por persona: lib/jobs/handlers/flow-scheduled-run.test.ts y lib/scheduled-flows/daily-agenda.test.ts",
   webhook_received: "lo arranca el receptor de webhooks (lib/webhooks/run-flows.ts)",
   new_contact: "sin filtro: cualquier contacto nuevo",
   form_submitted: "lee la respuesta de la base: lib/forms/automation/triggers.test.ts",

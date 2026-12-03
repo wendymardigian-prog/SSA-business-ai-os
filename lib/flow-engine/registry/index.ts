@@ -27,6 +27,7 @@ import "./task-triggers"; // @plantilla-quitar(tareas)
 import "./service-triggers"; // @plantilla-quitar(servicios)
 import "./whatsapp-group-triggers";
 import "./scheduled-triggers";
+import "./daily-agenda-trigger";
 import "./guards";
 
 export * from "./registry";

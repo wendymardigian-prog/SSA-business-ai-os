@@ -8,7 +8,13 @@ import { getAnyPermissionAction } from "@/lib/auth/guards";
  * desde el evento. En un archivo `"use server"` todo lo exportado es una función asincrónica.
  */
 export async function loadBookingTriggerOptions(): Promise<
-  | { ok: true; eventTypes: Array<{ id: string; name: string }>; categories: Array<{ id: string; name: string }> }
+  | {
+      ok: true;
+      eventTypes: Array<{ id: string; name: string }>;
+      categories: Array<{ id: string; name: string }>;
+      /** Solo las áreas (sin los tipos): «Agenda del día de cada persona» filtra por área. */
+      areas: Array<{ id: string; name: string }>;
+    }
   | { ok: false; error: string }
 > {
   const ctx = await getAnyPermissionAction(["flows.edit", "flows.view"]);
@@ -28,5 +34,6 @@ export async function loadBookingTriggerOptions(): Promise<
     eventTypes: ((events.data ?? []) as Array<{ id: string; title: string; status: string }>).map((e) => ({ id: e.id, name: e.status === "inactive" ? `${e.title} (inactivo)` : e.title })),
     // El tipo se muestra con su área («Ventas › Discovery»).
     categories: cats.map((c) => ({ id: c.id, name: c.parent_id && byId.get(c.parent_id) ? `${byId.get(c.parent_id)!.name} › ${c.name}` : c.name })),
+    areas: cats.filter((c) => !c.parent_id).map((c) => ({ id: c.id, name: c.name })),
   };
 }

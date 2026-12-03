@@ -14,6 +14,7 @@ export const TRIGGERS_WITHOUT_ONLY_IF = [
   "email_received",
   "inactivity",
   "scheduled_time",
+  "daily_agenda",
   "webhook_received",
 ] as const;
 

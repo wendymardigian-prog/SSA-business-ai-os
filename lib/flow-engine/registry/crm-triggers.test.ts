@@ -246,6 +246,8 @@ describe("los tres tipos nuevos estan registrados", () => {
       "booking_after_created",
       "booking_after_end",
       "booking_before_start",
+      // «Agenda del día de cada persona»: lo agenda la cola al publicar (una vez por persona).
+      "daily_agenda",
       "inactivity",
       "payment_after_due", // @plantilla-quitar(ventas)
       "payment_before_due", // @plantilla-quitar(ventas)

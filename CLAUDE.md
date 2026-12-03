@@ -2790,6 +2790,15 @@ Los disparadores de Servicios filtran por «Estado de pago de la venta» y «Fin
 - **Las variables de una venta se leen en UN lugar**: `loadSaleFlowVariables` (`lib/sales/automation/load-variables.ts`), para Ventas y Servicios. En Servicios no pisa `sale.id`: lo usa `{{form_link.*}}`.
 - **Un `href` que es SOLO una variable no se codifica** (es una direccion entera: `{{design.link}}`, `{{form_link.x}}`, `{{unsubscribe_url}}`); una variable DENTRO de una direccion si (`mapHrefVariables`, `urlParamValue`). La lista blanca de `sanitizeEmailHtml` sigue corriendo despues.
 
+# «Agenda del día de cada persona» (00545, 3/12/2026)
+
+Disparador programado sobre una PERSONA (`daily_agenda`, `subject: "member"`): a una hora del negocio, todos los días o ciertos días, corre una vez por cada persona del equipo con reuniones ese día (hoy o mañana), con `{{member.*}}` y `{{agenda.list}}`. Detalle en [docs/flow-registry.md](docs/flow-registry.md) («Agenda del día de cada persona»).
+
+- **Reusa la maquinaria de «En una fecha y hora»**: el trabajo `flow_scheduled_run` y la agenda al publicar miran `SCHEDULED_TRIGGER_TYPES` (`isScheduledTriggerType`), nunca el literal `scheduled_time`. El horario se normaliza con `dailyAgendaSchedule` (solo diario o semanal).
+- **Una persona, un reclamo** (`agenda:<vez>:<persona>` en `trigger_fires`): un reintento no repite a nadie, una persona que falla no frena a las otras, y si leer las reuniones falla el trabajo lanza para que la cola reintente.
+- **Reglas puras en `lib/scheduled-flows/daily-agenda.ts`**, carga en `daily-agenda-load.ts` (cliente de servicio). El WhatsApp de la persona sale de `profileWhatsapp`, como `{{booking.host_whatsapp}}`.
+- `00545_daily_agenda_trigger` (aditiva: solo el CHECK de `triggers.type`, partiendo del de la base) va **ANTES** de desplegar el código. **La próxima libre es la `00546`** (confirmar con `list_migrations` y las ramas locales).
+
 # Buenas practicas de desarrollo
 
 Un trabajo no esta terminado hasta cumplir la "Definicion de terminado" de `.claude/rules/00-protocolo-de-trabajo.md` (compila, lint, tests, pantalla mirada, `.env.example` al dia, migracion idempotente, sin secretos). No se dice "listo" si algo fallo.
