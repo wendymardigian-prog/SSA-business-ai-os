@@ -341,7 +341,9 @@ function Toolbar({
           <ListOrdered className="h-4 w-4" aria-hidden />
         </ToolButton>
         <span className="mx-1 h-5 w-px bg-border" aria-hidden />
-        <ToolButton label="Enlace" active={editor.isActive("link")} disabled={disabled} onClick={run(openLink)}>
+        <ToolButton label="Enlace" active={editor.isActive("link")} disabled={disabled} onClick={() => {
+            if (!disabled) openLink();
+          }}>
           <Link2 className="h-4 w-4" aria-hidden />
         </ToolButton>
         {editor.isActive("link") && (
