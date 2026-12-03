@@ -16,6 +16,7 @@ import { WebhookTriggerPanel } from "./WebhookTriggerPanel"; // @plantilla-quita
 import { TaskTriggerPanel } from "./TaskTriggerPanel"; // @plantilla-quitar(tareas)
 import { WhatsappGroupTriggerPanel } from "./WhatsappGroupTriggerPanel";
 import { ScheduledTriggerPanel } from "./ScheduledTriggerPanel";
+import { DailyAgendaTriggerPanel } from "./DailyAgendaTriggerPanel";
 import { CommentScopePicker } from "./CommentScopePicker";
 import { SalesTriggerPanel } from "./SalesTriggerPanel"; // @plantilla-quitar(ventas)
 import { ServiceTriggerPanel, isServiceTrigger } from "./ServiceTriggerPanel"; // @plantilla-quitar(servicios)
@@ -627,6 +628,9 @@ export function TriggerPanel({ data: rawData, onChange, flowId, sendsMessages, o
 
       {/* «En una fecha y hora»: una vez o repetido, en la hora del negocio */}
       {triggerType === "scheduled_time" && <ScheduledTriggerPanel data={data as Record<string, unknown>} onChange={onChange as (d: Record<string, unknown>) => void} />}
+
+      {/* «Agenda del día de cada persona»: a una hora, una vez por cada persona con reuniones */}
+      {triggerType === "daily_agenda" && <DailyAgendaTriggerPanel data={data as Record<string, unknown>} onChange={onChange as (d: Record<string, unknown>) => void} />}
 
       {/* Cola de WhatsApp (00420): prioridad, caducidad y límite por hora de los WhatsApp que van por la cola. */}
       {triggerType && (

@@ -1119,7 +1119,8 @@ export type TriggerType =
   | "affiliate_sale_created" // @plantilla-quitar(ventas)
   | "affiliate_assignment_expired" // @plantilla-quitar(ventas)
   // «En una fecha y hora» (sin contacto): lo corre un trabajo de la cola agendado al publicar.
-  | "scheduled_time";
+  | "scheduled_time"
+  | "daily_agenda";
 export type FlowSessionStatus =
   | "active"
   | "completed"

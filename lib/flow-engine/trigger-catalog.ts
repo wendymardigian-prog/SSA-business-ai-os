@@ -125,6 +125,7 @@ export const TRIGGER_CATALOG: readonly TriggerCatalogEntry[] = [
   { type: "certificate_issued", label: "Se emitió un certificado", description: "Cuando se genera el certificado del servicio", group: "servicios", synonyms: ["certificado", "diploma"] }, // @plantilla-quitar(servicios)
   { type: "portal_access_expiring", label: "Un acceso al portal está por vencer", description: "Antes de que venza un acceso", group: "servicios", synonyms: ["portal", "acceso"] }, // @plantilla-quitar(servicios)
   { type: "portal_access_expired", label: "Venció un acceso al portal", description: "Cuando un acceso llega a su fin", group: "servicios", synonyms: ["portal", "acceso"] }, // @plantilla-quitar(servicios)
+  { type: "daily_agenda", label: "Agenda del día de cada persona", description: "A la hora que elijas, le corre una vez a cada persona del equipo que tiene reuniones ese día (hoy o mañana), con su lista armada. Para mandarle a cada closer su agenda por WhatsApp", group: "equipo", synonyms: ["agenda", "reuniones", "llamadas", "closer", "setter", "resumen", "diario", "dia", "mañana", "hoy", "equipo", "whatsapp"] },
   { type: "eod_submitted", label: "Se envió un reporte de fin de día", description: "Cuando alguien del equipo envía su reporte del día. Es sobre la persona, sin contacto", group: "equipo", synonyms: ["eod", "reporte"] }, // @plantilla-quitar(formularios)
 ];
 

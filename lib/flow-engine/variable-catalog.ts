@@ -77,6 +77,8 @@ export function staticTriggerVariables(triggerType: string | null | undefined): 
       return ["group.name", "poll.question", "poll.selected"];
     case "scheduled_time":
       return ["schedule.date", "schedule.weekday", "schedule.time"];
+    case "daily_agenda":
+      return ["member.name", "member.whatsapp", "member.email", "agenda.date", "agenda.count", "agenda.list", "agenda.first_time"];
     default:
       return [];
   }
@@ -87,6 +89,7 @@ const NO_CONTACT_AT_START = new Set<string>([
   "webhook_received", // @plantilla-quitar(webhooks)
   "eod_submitted", // @plantilla-quitar(formularios)
   "scheduled_time",
+  "daily_agenda",
 ]);
 
 export interface PickerVariablesInput {

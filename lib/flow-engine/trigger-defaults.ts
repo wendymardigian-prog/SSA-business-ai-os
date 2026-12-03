@@ -19,6 +19,8 @@ export function triggerConfigDefaults(type: string): Record<string, unknown> {
       return { ...RELATIVE_DEFAULT };
     case "scheduled_time":
       return { repeat: "once", time: "09:00" };
+    case "daily_agenda":
+      return { repeat: "daily", time: "20:00", day: "tomorrow" };
     default:
       return {};
   }

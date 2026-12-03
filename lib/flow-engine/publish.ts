@@ -27,7 +27,8 @@ import type { Database, Json } from "@/lib/types/database";
 import { checkMemberFlow } from "./member-flow-db";
 import { connectionProblemsForGraph } from "./connection-problems";
 import { chosenTriggerType, triggerNodesOf, triggerProblems } from "./publish-rules";
-import { nextOccurrence, SCHEDULE_PAST_PROBLEM, SCHEDULED_TRIGGER_TYPE, scheduleProblems } from "@/lib/scheduled-flows/schedule";
+import { isScheduledTriggerType, nextOccurrence, SCHEDULE_PAST_PROBLEM, SCHEDULED_TRIGGER_TYPE, scheduleProblems } from "@/lib/scheduled-flows/schedule";
+import { dailyAgendaSchedule, DAILY_AGENDA_TRIGGER_TYPE } from "@/lib/scheduled-flows/daily-agenda";
 import { businessTimeZone, syncScheduledRuns } from "@/lib/scheduled-flows/jobs";
 
 type Db = SupabaseClient<Database>;
@@ -173,10 +174,12 @@ export async function publishFlow(args: PublishFlowArgs): Promise<PublishFlowRes
 
   // «En una fecha y hora»: la proxima vez de ESTA version (y se anula la pendiente de la anterior). Tambien si la
   // version anterior era programada y esta ya no: su vez pendiente no tiene que correr. Nunca frena la publicacion.
-  const scheduled = desiredTriggers.find((t) => t.type === SCHEDULED_TRIGGER_TYPE);
+  // «Agenda del día de cada persona» va por el mismo camino, con su horario (solo diario o semanal).
+  const scheduled = desiredTriggers.find((t) => isScheduledTriggerType(t.type));
   if (scheduled || wasScheduled) {
+    const config = !scheduled ? null : scheduled.type === DAILY_AGENDA_TRIGGER_TYPE ? dailyAgendaSchedule(scheduled.config) : scheduled.config;
     try {
-      await syncScheduledRuns(await args.getServiceClient(), { workspaceId, flowId, version: newVersion, config: scheduled ? scheduled.config : null });
+      await syncScheduledRuns(await args.getServiceClient(), { workspaceId, flowId, version: newVersion, config });
     } catch (scheduleError) {
       console.error("[publish] no pude agendar la automatizacion programada:", scheduleError instanceof Error ? scheduleError.message : "error");
     }
@@ -197,10 +200,10 @@ export async function publishFlow(args: PublishFlowArgs): Promise<PublishFlowRes
   return { ok: true, flow: { ...(flow as FlowRow), nodes: nodes as Json, edges: edges as Json }, version: newVersion };
 }
 
-/** Si el disparador de estos nodos es «En una fecha y hora». */
+/** Si el disparador de estos nodos corre a una hora («En una fecha y hora» o «Agenda del día de cada persona»). */
 function hasScheduledTrigger(nodes: unknown[]): boolean {
   const triggers = triggerNodesOf(nodes);
-  return triggers.length > 0 && chosenTriggerType(triggers[0]) === SCHEDULED_TRIGGER_TYPE;
+  return triggers.length > 0 && isScheduledTriggerType(chosenTriggerType(triggers[0]));
 }
 
 /**
@@ -224,7 +227,9 @@ async function serviceKeyProblemsForGraph(getServiceClient: () => Promise<Db>, w
 // @plantilla-hasta(servicios)
 
 async function schedulePastProblems(db: Db, workspaceId: string, nodes: unknown[]): Promise<string[]> {
-  if (!hasScheduledTrigger(nodes)) return [];
+  // Solo «En una fecha y hora» puede quedar sin ninguna vez por delante (una sola vez que ya pasó).
+  const triggers = triggerNodesOf(nodes);
+  if (triggers.length === 0 || chosenTriggerType(triggers[0]) !== SCHEDULED_TRIGGER_TYPE) return [];
   const data = (triggerNodesOf(nodes)[0].data ?? {}) as Record<string, unknown>;
   const config = { ...((data.config ?? {}) as Record<string, unknown>), ...data };
   // Lo que falta (la fecha, la hora) ya lo dice `triggerProblems`.
