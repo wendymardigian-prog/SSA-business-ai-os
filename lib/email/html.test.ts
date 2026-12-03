@@ -181,3 +181,30 @@ describe("dropDanglingComma", () => {
     }
   });
 });
+
+describe("interpolateHtml: variables dentro de la dirección de un link", () => {
+  const vars = { contact: { display_name: "Ana María", email: "ana+promo@x.com", first_name: "" }, design: { link: "https://app.x/d/AB12" }, q: "a&b=c" };
+  const run = async (tpl: string) => (await import("./html")).interpolateHtml(tpl, vars);
+
+  it("adapta cada valor para la URL (espacios, acentos, +, &)", async () => {
+    expect(await run('<p><a href="https://x.com/?n={{contact.display_name}}&amp;e={{contact.email}}">Ir</a></p>')).toBe(
+      '<p><a href="https://x.com/?n=Ana%20Mar%C3%ADa&amp;e=ana%2Bpromo%40x.com">Ir</a></p>',
+    );
+    expect(await run('<a href="https://x.com/?q={{q}}">x</a>')).toBe('<a href="https://x.com/?q=a%26b%3Dc">x</a>');
+  });
+  it("un href que es solo una variable sale como siempre", async () => {
+    expect(await run('<a href="{{design.link}}">Ver</a>')).toBe('<a href="https://app.x/d/AB12">Ver</a>');
+    expect(await run('<a href="{{form_link.x}}">Ver</a>')).toBe('<a href="{{form_link.x}}">Ver</a>');
+  });
+  it("fuera de los links no cambia nada", async () => {
+    expect(await run("<p>Hola {{contact.display_name}} ({{contact.email}})</p>")).toBe("<p>Hola Ana María (ana+promo@x.com)</p>");
+  });
+  it("el respaldo dentro de un link también se adapta; una variable que no existe queda literal", async () => {
+    expect(await run('<a href="https://x.com/?n={{contact.first_name|amiga querida}}">x</a>')).toBe('<a href="https://x.com/?n=amiga%20querida">x</a>');
+    expect(await run('<a href="https://x.com/?n={{nada.aca}}">x</a>')).toBe('<a href="https://x.com/?n={{nada.aca}}">x</a>');
+  });
+  it("después de limpiar, un link peligroso se sigue descartando", async () => {
+    const { sanitizeEmailHtml } = await import("./html");
+    expect(sanitizeEmailHtml(await run('<a href="javascript:alert({{q}})">x</a>'))).toBe("<a>x</a>");
+  });
+});

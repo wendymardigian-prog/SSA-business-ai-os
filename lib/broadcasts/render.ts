@@ -23,7 +23,7 @@ import { firstNameOf } from "@/lib/flow-engine/variable-catalog";
 import { isGreetingPlaceholder } from "@/lib/contacts/anonymous";
 import { EMPTY_NAME_MARK, NAME_PATHS, tidyEmptyNames } from "@/lib/templates/fallback";
 import { displayCustomValue } from "@/lib/custom-fields";
-import { dropDanglingComma, escapeHtml, finalizeEmailHtml, isHtmlTemplate, withPreheader } from "@/lib/email/html";
+import { dropDanglingComma, escapeHtml, finalizeEmailHtml, isHtmlTemplate, mapHrefVariables, urlParamValue, withPreheader } from "@/lib/email/html";
 import { protectUnsubscribeVariable } from "@/lib/email/unsubscribe";
 
 export const MAX_VARIANTS = 5;
@@ -90,20 +90,27 @@ export interface Rendered {
   missing: string[];
 }
 
-/** Pega las variables. Con `escape`, cada valor se escapa como HTML (el respaldo también). */
+/**
+ * Pega las variables. Con `escape`, cada valor se escapa como HTML (el respaldo también) y, dentro de la dirección de
+ * un link, además se adapta para la URL (`mapHrefVariables`).
+ */
 export function renderTemplate(template: string, variables: Record<string, unknown>, escape = false): Rendered {
   const missing = new Set<string>();
-  const text = template.replace(TOKEN, (token, path: string, fallback: string | undefined) => {
+  const resolve = (token: string, path: string, fallback: string | undefined, inUrl: boolean): string => {
     if (!ROOTS.has(path.split(".")[0])) return token;
     const value = resolveVariablePath(variables, path);
     const str = value === null || value === undefined ? "" : typeof value === "object" ? "" : String(value).trim();
     const out = str !== "" ? str : (fallback ?? "").trim();
     if (out === "" && fallback === undefined) {
       missing.add(path);
-      if (NAME_PATHS.has(path)) return EMPTY_NAME_MARK;
+      // Un link nunca recibe la marca de nombre vacío (ver `EMPTY_NAME_MARK`).
+      if (NAME_PATHS.has(path) && !inUrl) return EMPTY_NAME_MARK;
     }
+    if (inUrl) return urlParamValue(out);
     return escape ? escapeHtml(out) : out;
-  });
+  };
+  const source = escape ? mapHrefVariables(template, (token, path, fallback) => resolve(token, path, fallback, true), TOKEN) : template;
+  const text = source.replace(TOKEN, (token, path: string, fallback: string | undefined) => resolve(token, path, fallback, false));
   return { text: tidyEmptyNames(text), missing: [...missing] };
 }
 

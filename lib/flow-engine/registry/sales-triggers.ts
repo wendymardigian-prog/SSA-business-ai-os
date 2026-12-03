@@ -28,7 +28,7 @@ import {
   type CanonicalCandidate,
   type SalesTriggerType,
 } from "@/lib/sales/automation/triggers";
-import { salesVariables } from "@/lib/sales/automation/variables";
+import { loadSaleFlowVariables } from "@/lib/sales/automation/load-variables";
 import { salesVariableSchema } from "@/lib/sales/automation/variable-schema";
 
 type Db = SupabaseClient<Database>;
@@ -75,40 +75,16 @@ async function isCanonicalPair(args: TriggerEventArgs): Promise<boolean> {
 
 /** Las variables `{{sale.*}}` y `{{payment.*}}` del evento. */
 async function loadVariables(args: TriggerEventArgs): Promise<Record<string, unknown>> {
-  const db = args.supabase as Db;
   const payload = (args.event.payload ?? {}) as Record<string, unknown>;
-  const saleId = typeof payload.sale_id === "string" ? payload.sale_id : "";
-  const paymentId = typeof payload.payment_id === "string" ? payload.payment_id : "";
-  if (!saleId && !paymentId) return {};
-
-  const [{ data: payment }] = paymentId
-    ? [await db.from("payments").select("id, sale_id, amount, due_date, payment_method, status, delay_days").eq("id", paymentId).maybeSingle()]
-    : [{ data: null }];
-  const resolvedSaleId = saleId || payment?.sale_id || "";
-  const [{ data: sale }, { data: salePayments }] = resolvedSaleId
-    ? await Promise.all([
-        db.from("sales").select("id, status, final_amount, product_snapshot, attribution, attribution_type, vendedor_id, setter_id").eq("id", resolvedSaleId).maybeSingle(),
-        db.from("payments").select("amount, status").eq("sale_id", resolvedSaleId),
-      ])
-    : [{ data: null }, { data: null }];
-
-  // Los nombres del equipo, solo si hace falta (import dinámico: usa el cliente de servicio).
-  let names: Record<string, string> = {};
-  if (sale?.vendedor_id || sale?.setter_id) {
-    try {
-      const { getWorkspaceMembers } = await import("@/lib/workspace-members");
-      names = Object.fromEntries((await getWorkspaceMembers(args.event.workspace_id)).map((m) => [m.userId, m.name]));
-    } catch (error) {
-      console.error("[ventas] no pude leer los nombres del equipo:", error instanceof Error ? error.message : "error");
-    }
-  }
-  // El contacto de la venta, para `{{contact.first_name}}` (R3).
-  let contact: { display_name: string | null } | null = null;
-  if (args.event.contact_id) {
-    const { data } = await db.from("contacts").select("display_name").eq("id", args.event.contact_id).eq("workspace_id", args.event.workspace_id).maybeSingle();
-    contact = (data as { display_name: string | null } | null) ?? null;
-  }
-  return { ...salesVariables({ sale: sale ?? null, salePayments: salePayments ?? undefined, payment: payment ?? null, event: payload, names, contact }) };
+  return {
+    ...(await loadSaleFlowVariables(args.supabase as Db, {
+      workspaceId: args.event.workspace_id,
+      saleId: typeof payload.sale_id === "string" ? payload.sale_id : null,
+      paymentId: typeof payload.payment_id === "string" ? payload.payment_id : null,
+      contactId: args.event.contact_id,
+      payload,
+    })),
+  };
 }
 
 for (const type of SALES_TRIGGER_TYPES) {

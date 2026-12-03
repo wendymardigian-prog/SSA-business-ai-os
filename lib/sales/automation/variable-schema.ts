@@ -24,6 +24,7 @@ const TEXT_FIELDS: Array<[string, string]> = [
   ["sale.utm_medium", "UTM medium"],
   ["sale.utm_campaign", "UTM campaign"],
   ["sale.attribution_type", "Tipo de atribución"],
+  ["sale.financing_type", "Financiamiento"],
   ["payment.method", "Medio de pago"],
   ["payment.from_status", "Estado anterior del pago"],
   ["payment.to_status", "Estado nuevo del pago"],

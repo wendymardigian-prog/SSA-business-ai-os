@@ -188,3 +188,18 @@ describe("renderEmail", () => {
     expect(r.html).toContain("Texto raro, . sigue igual");
   });
 });
+
+describe("renderEmail: variables dentro de la dirección de un link", () => {
+  const vars = broadcastVariables({ display_name: "Ana María", email: "ana+x@y.com", phone: null, whatsapp_phone: null } as never, { name: "Negocio" });
+  it("se adaptan para la URL; el texto no cambia", () => {
+    const r = renderEmail("Hola", '<p>{{contact.display_name}} <a href="https://x.com/?n={{contact.display_name}}&amp;e={{contact.email}}">Ir</a></p>', vars);
+    expect(r.html).toContain("https://x.com/?n=Ana%20Mar%C3%ADa&amp;e=ana%2Bx%40y.com");
+    expect(r.html).toContain("Ana María");
+  });
+  it("un nombre vacío dentro de un link queda vacío (sin la marca) y se avisa", () => {
+    const empty = broadcastVariables({ display_name: null, email: "a@b.com", phone: null, whatsapp_phone: null } as never, { name: "N" });
+    const r = renderEmail("Hola", '<p><a href="https://x.com/?n={{contact.first_name}}">Ir</a></p>', empty);
+    expect(r.html).toContain('href="https://x.com/?n="');
+    expect(r.missing).toContain("contact.first_name");
+  });
+});

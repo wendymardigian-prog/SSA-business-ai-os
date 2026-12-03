@@ -128,6 +128,9 @@ export interface ServiceTriggerConfig {
   /** service_metric_reached (00460): qué cifra y a qué número llega. */
   metric?: string | null;
   threshold?: number | null;
+  /** De la venta del servicio: su estado de pago y su financiamiento. Vacías = cualquiera. */
+  sale_statuses?: string[] | null;
+  financing_types?: string[] | null;
 }
 
 export interface ServiceEventPayload {
@@ -176,6 +179,23 @@ export function serviceEventMatches(config: unknown, payload: unknown, triggerId
   const eventDays = typeof p.days_before === "number" ? p.days_before : typeof p.days === "number" ? p.days : null;
   if (typeof c.days_before === "number" && eventDays !== null && c.days_before !== eventDays) return false;
   return true;
+}
+
+/** ¿La regla filtra por la venta del servicio? Sin estos filtros no hace falta leerla. */
+export function hasServiceSaleFilters(config: unknown): boolean {
+  const c = (config ?? {}) as ServiceTriggerConfig;
+  return (Array.isArray(c.sale_statuses) && c.sale_statuses.length > 0) || (Array.isArray(c.financing_types) && c.financing_types.length > 0);
+}
+
+/**
+ * ¿La venta del servicio pasa los filtros «Estado de pago de la venta» y «Financiamiento»? Sin filtros, sí. Con
+ * filtros y sin venta (servicio cargado a mano, venta borrada o que no se pudo leer), NO: ante la duda no se dispara.
+ */
+export function serviceSaleMatches(config: unknown, sale: { status?: unknown; financing_type?: unknown } | null): boolean {
+  if (!hasServiceSaleFilters(config)) return true;
+  if (!sale) return false;
+  const c = (config ?? {}) as ServiceTriggerConfig;
+  return listMatches(c.sale_statuses, sale.status) && listMatches(c.financing_types, sale.financing_type);
 }
 
 /** Una corrida por evento y regla: la clave es el id del evento. */
