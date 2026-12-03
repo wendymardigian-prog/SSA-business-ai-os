@@ -76,7 +76,8 @@ for (const type of SERVICE_TRIGGER_TYPES) {
     variableSchema: () => [
       ...SERVICE_VARIABLE_FIELDS.map((f) => ({ path: f.path, label: f.label, type: "text" as const, group: "Del servicio" })),
       // La venta de la que nació el servicio (estado, financiamiento, vendedor, origen…): solo los `sale.*`.
-      ...salesVariableSchema("sale_created"),
+      // Sin «Estado anterior de la venta»: en un servicio siempre está vacío.
+      ...salesVariableSchema("sale_created").filter((f) => f.path !== "sale.from_status"),
       // «Una cifra llega a…» (00460): qué cifra, el número y cuánto tenía al llegar.
       ...(type === METRIC_TRIGGER ? METRIC_VARIABLE_FIELDS.map((f) => ({ path: f.path, label: f.label, type: "text" as const, group: "De la cifra" })) : []),
     ],

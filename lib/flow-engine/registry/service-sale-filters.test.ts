@@ -68,5 +68,6 @@ describe("Servicios: variables de la venta", () => {
     expect(paths).toContain("sale.status");
     expect(paths).toContain("sale.financing_type");
     expect(paths.some((p) => p.startsWith("payment."))).toBe(false);
+    expect(paths).not.toContain("sale.from_status");
   });
 });

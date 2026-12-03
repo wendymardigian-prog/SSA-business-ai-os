@@ -427,38 +427,40 @@ function Toolbar({
             </button>
           )}
           {paramOpen && variables && variables.length > 0 && (
-            <div className="flex w-full flex-col gap-1.5 rounded-md border border-border p-2 sm:flex-row sm:items-center">
-              <input
-                type="text"
-                value={paramName}
-                aria-label="Nombre del parámetro"
-                placeholder="Nombre (ej.: email)"
-                onChange={(event) => setParamName(cleanParamName(event.target.value))}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    addParam();
-                  }
-                }}
-                className="h-8 min-w-0 rounded-md border border-input bg-background px-2 text-xs sm:w-36"
-              />
-              <span className="hidden text-xs text-muted-foreground sm:inline" aria-hidden>
-                =
-              </span>
-              <select
-                aria-label="Variable del parámetro"
-                value={paramVariable}
-                onChange={(event) => setParamVariable(event.target.value)}
-                className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-xs"
-              >
-                <option value="">Elegí una variable…</option>
-                {variables.map((v) => (
-                  <option key={variableName(v)} value={variableName(v)}>
-                    {typeof v === "string" ? v : v.label}
-                  </option>
-                ))}
-              </select>
-              <div className="flex gap-1.5">
+            <div className="w-full space-y-1.5 rounded-md border border-border p-2">
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={paramName}
+                  aria-label="Nombre del parámetro"
+                  placeholder="Nombre (ej.: email)"
+                  onChange={(event) => setParamName(cleanParamName(event.target.value))}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      addParam();
+                    }
+                  }}
+                  className="h-8 w-32 min-w-0 shrink rounded-md border border-input bg-background px-2 text-xs"
+                />
+                <span className="text-xs text-muted-foreground" aria-hidden>
+                  =
+                </span>
+                <select
+                  aria-label="Variable del parámetro"
+                  value={paramVariable}
+                  onChange={(event) => setParamVariable(event.target.value)}
+                  className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-xs"
+                >
+                  <option value="">Elegí una variable…</option>
+                  {variables.map((v) => (
+                    <option key={variableName(v)} value={variableName(v)}>
+                      {typeof v === "string" ? v : v.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-center gap-1.5">
                 <button type="button" onClick={addParam} disabled={!paramName || !paramVariable} className="h-8 rounded-md border border-border px-3 text-xs font-medium hover:bg-accent disabled:opacity-50">
                   Sumar
                 </button>
@@ -466,7 +468,7 @@ function Toolbar({
                   Cancelar
                 </button>
               </div>
-              <p className="w-full text-[11px] text-muted-foreground sm:order-last">
+              <p className="text-[11px] text-muted-foreground">
                 Se suma al final de la dirección (por ejemplo <span className="font-mono">?email=…</span>). Al mandar, el valor se adapta para que la página lo reciba bien.
               </p>
             </div>
