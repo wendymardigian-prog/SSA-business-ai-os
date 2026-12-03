@@ -1301,6 +1301,31 @@ export async function findStoredMessagesPage(
   };
 }
 
+/**
+ * Una pagina de TODOS los mensajes que Evolution tiene guardados para una instancia,
+ * los mas nuevos primero, completos para importarlos. NO le pide nada a WhatsApp. La
+ * usa la recuperacion del hueco al reconectar (`lib/whatsapp-history/gap-sync.ts`).
+ */
+export async function findRecentStoredMessagesPage(
+  config: EvolutionConfig,
+  instanceName: string,
+  page: number,
+  offset: number,
+): Promise<{ total: number; pages: number; records: EvolutionStoredMessage[] }> {
+  const raw = await request<{ messages?: { total?: number; pages?: number; records?: unknown[] } }>(
+    config,
+    "POST",
+    `/chat/findMessages/${encodeURIComponent(instanceName)}`,
+    { where: {}, page, offset },
+  );
+  const messages = raw?.messages;
+  return {
+    total: typeof messages?.total === "number" ? messages.total : 0,
+    pages: typeof messages?.pages === "number" ? messages.pages : 0,
+    records: Array.isArray(messages?.records) ? (messages!.records as EvolutionStoredMessage[]) : [],
+  };
+}
+
 /** Un mensaje guardado en Evolution, con lo que hace falta para importarlo. */
 export interface EvolutionStoredMessage {
   key?: (WhatsappMessageKey & { id?: string | null; fromMe?: boolean | null }) | null;

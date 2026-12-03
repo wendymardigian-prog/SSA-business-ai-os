@@ -25,6 +25,7 @@ import { registerMetaCapiHandler } from "@/lib/jobs/handlers/meta-capi";
 import { registerWhatsappGroupImportHandler } from "@/lib/jobs/handlers/whatsapp-group-import";
 import { registerInboxImportHandlers } from "@/lib/jobs/handlers/inbox-import";
 import { registerWhatsappHistoryImportHandler } from "@/lib/jobs/handlers/whatsapp-history-import";
+import { registerWhatsappGapSyncHandler } from "@/lib/jobs/handlers/whatsapp-gap-sync";
 import { registerBookingJobHandlers } from "@/lib/jobs/handlers/booking-sync";
 import { registerBookingRelativeHandler } from "@/lib/jobs/handlers/booking-relative";
 import { registerFlowWaitTimeoutHandler } from "@/lib/jobs/handlers/flow-wait-timeout";
@@ -122,6 +123,7 @@ export function registerPublishing(): void {
   registerInboxImportHandlers();
   // La importacion del historial de WhatsApp guardado en Evolution, por partes.
   registerWhatsappHistoryImportHandler();
+  registerWhatsappGapSyncHandler();
   // Agenda (Etapa 4): crear/mover/borrar el evento en Google y el fin de agenda.
   registerBookingJobHandlers();
   // Los avisos relativos a la hora de la reunion (F44).

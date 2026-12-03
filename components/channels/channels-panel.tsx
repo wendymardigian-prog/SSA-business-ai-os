@@ -75,6 +75,8 @@ export function ChannelsPanel({
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [channelToDelete, setChannelToDelete] = useState<Channel | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [channelToDisconnect, setChannelToDisconnect] = useState<Channel | null>(null);
+  const [disconnectingId, setDisconnectingId] = useState<string | null>(null);
   const [showPlatformPicker, setShowPlatformPicker] = useState(false);
   const [connecting, setConnecting] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -332,6 +334,35 @@ export function ChannelsPanel({
     }
   }
 
+  /**
+   * Cierra la sesion de WhatsApp pero conserva el canal y todo su historial. Es lo que
+   * se usa para volver a escanear el QR: «Eliminar» borra el historial para siempre.
+   */
+  async function handleDisconnect() {
+    if (!channelToDisconnect) return;
+    const id = channelToDisconnect.id;
+    setChannelToDisconnect(null);
+    setDisconnectingId(id);
+    try {
+      const res = await fetch(`/api/v1/channels/whatsapp/${id}/disconnect`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setSyncMessage(data.error || "No pude desconectar el número");
+        setTimeout(() => setSyncMessage(null), 6000);
+        return;
+      }
+      const channel: Channel = data.channel;
+      setChannels((prev) => prev.map((c) => (c.id === channel.id ? channel : c)));
+      setSyncMessage("Número desconectado. El historial quedó intacto: tocá Reconectar cuando quieras.");
+      setTimeout(() => setSyncMessage(null), 6000);
+    } catch {
+      setSyncMessage("No pude desconectar el número. Revisá tu conexión.");
+      setTimeout(() => setSyncMessage(null), 4000);
+    } finally {
+      setDisconnectingId(null);
+    }
+  }
+
   // Que canales se ven y que se puede conectar, segun el proveedor.
   const visibleChannels = provider ? channels.filter((c) => c.provider === provider) : channels;
   const connectablePlatforms =
@@ -584,6 +615,19 @@ export function ChannelsPanel({
                             : "Reconectar"}
                         </button>
                       </div>
+                      {/* Cerrar la sesion conservando todo: para volver a escanear el QR
+                          sin perder conversaciones (Eliminar las borra para siempre). */}
+                      {channel.connection_status === "connected" && (
+                        <div className="flex justify-end">
+                          <button
+                            onClick={() => setChannelToDisconnect(channel)}
+                            disabled={disconnectingId === channel.id}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground hover:bg-muted disabled:opacity-50"
+                          >
+                            {disconnectingId === channel.id ? "Desconectando…" : "Desconectar"}
+                          </button>
+                        </div>
+                      )}
                       {channel.connection_status === "connected" && <WhatsappCallSettings channelId={channel.id} />}
                       {channel.connection_status === "connected" && <WhatsappHistoryReview channelId={channel.id} />}
                       {channel.connection_status === "connected" && <WhatsappGroupSettings channelId={channel.id} />}
@@ -722,17 +766,34 @@ export function ChannelsPanel({
       <ConfirmDialog
         open={!!channelToDelete}
         title="¿Eliminar canal?"
-        message={`Esto desconecta a ${
-          channelToDelete?.display_name ??
-          channelToDelete?.username ??
-          (channelToDelete ? platformLabel(channelToDelete.platform) : "este canal")
-        } del proveedor y borra para siempre sus conversaciones, vínculos de contacto y estadísticas en el sistema. No se puede deshacer.`}
-        confirmLabel="Eliminar"
+        message={`Esto desconecta a ${channelName(channelToDelete)} del proveedor y borra para siempre sus conversaciones, mensajes, vínculos de contacto y estadísticas en el sistema. No se puede deshacer.${
+          channelToDelete?.provider === "evolution"
+            ? " Si solo querés volver a escanear el QR, usá «Desconectar»: conserva todo el historial."
+            : ""
+        }`}
+        confirmLabel="Eliminar para siempre"
         cancelLabel="Cancelar"
         destructive
+        requireText={channelToDelete ? channelName(channelToDelete) : undefined}
         onConfirm={handleDelete}
         onCancel={() => setChannelToDelete(null)}
       />
+
+      <ConfirmDialog
+        open={!!channelToDisconnect}
+        title="¿Desconectar este número?"
+        message={`Se cierra la sesión de WhatsApp de ${channelName(channelToDisconnect)}. Las conversaciones y los mensajes quedan como están. Para volver, tocá «Reconectar» y escaneá el QR: lo que llegue mientras tanto se recupera solo.`}
+        confirmLabel="Desconectar"
+        cancelLabel="Cancelar"
+        onConfirm={handleDisconnect}
+        onCancel={() => setChannelToDisconnect(null)}
+      />
     </div>
   );
+}
+
+/** El nombre que se muestra de un canal (y el que se escribe para confirmar que se elimina). */
+function channelName(channel: Channel | null): string {
+  if (!channel) return "este canal";
+  return channel.display_name ?? channel.username ?? platformLabel(channel.platform);
 }

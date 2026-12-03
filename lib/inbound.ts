@@ -215,6 +215,8 @@ export async function upsertConversation({
 export interface InsertedMessage {
   stored: boolean;
   id: string | null;
+  /** true si no se guardo porque ese mensaje YA estaba (indice unico), no por un error. */
+  duplicate?: boolean;
 }
 
 export async function insertMessage({
@@ -329,7 +331,7 @@ export async function insertMessage({
     }
     return { stored: true, id: data?.id ?? null };
   }
-  if (error.code === "23505") return { stored: false, id: null };
+  if (error.code === "23505") return { stored: false, id: null, duplicate: true };
 
   // Sin el texto del mensaje: el error de Postgres puede traer la fila entera.
   console.error("[inbound] no pude guardar el mensaje:", error.message);

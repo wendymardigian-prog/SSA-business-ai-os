@@ -6,6 +6,7 @@ import { getConnectionState, type EvolutionConfig } from "@/lib/evolution-client
 import { getEvolutionConfig } from "@/lib/evolution-config";
 import { refreshWhatsappIdentity } from "@/lib/whatsapp-identity";
 import { notifyWorkspaceAdmins } from "@/lib/notifications";
+import { scheduleWhatsappGapSync } from "@/lib/whatsapp-history/gap-sync";
 
 /**
  * GET /api/cron/whatsapp-health
@@ -73,6 +74,8 @@ export async function GET(request: NextRequest) {
 
     if (state === "open") {
       if (channel.connection_status !== "connected") {
+        // Volvio despues de estar caido: se busca lo que falto mientras tanto (00544). Nunca lanza.
+        await scheduleWhatsappGapSync(supabase, channel);
         await supabase
           .from("channels")
           .update({

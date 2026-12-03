@@ -60,6 +60,7 @@ export const JOB_LABELS: Readonly<Record<string, string>> = {
   inbox_import: "La importación de conversaciones de Instagram",
   inbox_import_pass: "Una pasada de la importación de Instagram",
   whatsapp_history_import: "La importación del historial de WhatsApp",
+  whatsapp_gap_sync: "La recuperación de los mensajes de WhatsApp al reconectar",
   whatsapp_group_import: "La importación de miembros de un grupo de WhatsApp",
   whatsapp_media_retry: "La descarga de un archivo de WhatsApp",
   transcribe_audio: "La transcripción de un audio",

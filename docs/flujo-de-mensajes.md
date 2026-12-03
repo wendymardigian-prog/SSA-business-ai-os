@@ -140,6 +140,49 @@ La tarjeta del número → "Historial" → **Importar**, con confirmación. Pide
   un broadcast por WhatsApp (que va a quien ya le escribió al número). Por eso es un
   botón con confirmación y no algo automático.
 
+## Reconectar un número de WhatsApp sin repetir ni perder (00544, 2/12/2026)
+
+Al reconectar un número, WhatsApp vuelve a mandar mensajes viejos, y el registro de
+eventos (`webhook_events`) solo recuerda 48 horas. Antes, un mensaje viejo repetido no
+se guardaba dos veces pero pasaba por el camino de uno en vivo: `increment_unread`
+(un no leído, `last_message_at = now()`, el preview pisado con el texto viejo y el chat
+reabierto), y después automatizaciones, «no contactar», secuencias y el agente. Por
+eso todo quedaba «no leído» y la lista se desordenaba. Y lo que llegaba mientras el
+número estaba caído quedaba en la base de Evolution (WhatsApp lo manda al escanear el
+QR, pero no por el webhook) y solo entraba con «Importar historial».
+
+- **Uno que ya tenemos no hace nada** (`whatsappMessageAlreadyStored`,
+  `lib/whatsapp-history/late-inbound.ts`): se mira por `platform_message_id` en las
+  conversaciones del canal antes de tocar el contacto. El eco EN VIVO de un envío
+  nuestro sigue el camino de siempre (descarta los borradores pendientes). Si dos
+  entregas del mismo entrante chocan en el insert (`InsertedMessage.duplicate`), la
+  segunda no dispara los bots.
+- **Uno tardío que no teníamos** (`classifyInboundTiming`: su fecha es de más de 10
+  minutos antes de llegar, `lib/whatsapp-history/late-message.ts`) se guarda como
+  historia por el camino de la importación (`saveHistoricChat`): con su fecha real, sin
+  automatizaciones, agente, toques, secuencias ni «no contactar». La media se trae igual.
+- **El no leído lo decide la base** (`note_late_inbound`, 00544, solo `service_role`):
+  bloquea la conversación y, si el último mensaje real es uno de los entrantes recién
+  guardados, suma uno por cada uno posterior a nuestra última respuesta y reabre una
+  cerrada (una pospuesta no se toca). Fecha y preview los sigue poniendo el trigger del
+  último mensaje (00265/00356). Una conversación NUEVA que queda esperando respuesta
+  pasa por las reglas de asignación.
+- **Al volver a conectarse se trae solo lo que falta** (`whatsapp_gap_sync`,
+  `lib/whatsapp-history/gap-sync.ts`). Lo encola el que ve primero que el número volvió:
+  el webhook `connection.update` `open`, la pantalla del QR, «Actualizar» o el control
+  de salud, siempre que antes no estuviera `connected`. Desde cuándo (`since`) se fija
+  en ese momento: el último `last_message_at` del canal menos una hora, con tope de 14
+  días (`gapWindowStart`); un canal sin mensajes no recupera nada (eso es «Importar
+  historial»). Dos pasadas, a los 2 y a los 15 minutos (WhatsApp manda el historial de a
+  poco); lee la base de Evolution de lo más nuevo hacia atrás (`findRecentStoredMessagesPage`,
+  hasta 50 páginas de 200) y guarda por chat con `saveLateChat`. No corre si hay una
+  importación completa en curso. Un fallo de Evolution reagenda a 1, 5 y 15 minutos.
+- **«Desconectar»** (`POST /api/v1/channels/whatsapp/[channelId]/disconnect`,
+  `channels.manage`) cierra la sesión (`logoutInstance`) y conserva el canal, la
+  instancia y todo el historial; marca `disconnected_notified_at` para que el control de
+  salud no avise una caída a propósito. **«Eliminar»** sigue borrando todo (cascada
+  desde `channels`) y ahora pide escribir el nombre del canal.
+
 ## WhatsApp sin teléfono (`@lid`, 30/10/2026)
 
 WhatsApp ya no siempre comparte el número de la persona: a veces la identifica con

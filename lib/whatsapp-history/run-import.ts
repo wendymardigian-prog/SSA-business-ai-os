@@ -250,7 +250,7 @@ async function importBatch(
       const { records, truncated } = await readChatMessages(config, instance, chat.remoteJid!, deps);
       const plan = planChatImport(chat, records);
       if (plan) {
-        const saved = await saveChat(service, channel, plan, clock());
+        const saved = await saveHistoricChat(service, channel, plan, clock());
         if (!saved) batch.failed += 1;
         else {
           batch.conversations += saved.createdConversation ? 1 : 0;
@@ -291,13 +291,30 @@ async function readChatMessages(
   }
 }
 
-/** Contacto, conversacion y mensajes de un chat. null si no se pudo resolver el contacto. */
-async function saveChat(
+/** Lo que necesita el guardado de un chat de historial del canal. */
+export type HistoricChannel = Pick<ChannelRow, "id" | "workspace_id" | "platform">;
+
+/** Lo que dejo guardar un chat de historial. */
+export interface SavedHistoricChat {
+  conversationId: string;
+  contactId: string;
+  createdConversation: boolean;
+  messages: number;
+  /** Los ids de WhatsApp de los entrantes que no estaban (para `note_late_inbound`, 00544). */
+  newInboundIds: string[];
+}
+
+/**
+ * Contacto, conversacion y mensajes de un chat. null si no se pudo resolver el contacto.
+ * Lo usan la importacion, la recuperacion del hueco al reconectar (`./gap-sync.ts`) y el
+ * receptor con un mensaje que llego tarde (`./late-inbound.ts`). No toca los no leidos.
+ */
+export async function saveHistoricChat(
   service: Db,
-  channel: ChannelRow,
+  channel: HistoricChannel,
   plan: ChatImportPlan,
   now: Date,
-): Promise<{ createdConversation: boolean; messages: number } | null> {
+): Promise<SavedHistoricChat | null> {
   const db = service as unknown as SupabaseClient;
   const sender = await withKnownLid(db, channel, plan.sender);
   // Con un margen: la fecha del evento la pone la base, y su reloj no es este.
@@ -342,7 +359,13 @@ async function saveChat(
   // Otra vez: el primer mensaje entrante puede volver visible a un contacto oculto
   // (00298), y eso emite `contact_created`. Un chat viejo no es un contacto nuevo.
   if (rows.some((row) => row.direction === "inbound")) await silenceContactSideEffects(service, contact, startedAt);
-  return { createdConversation: conversation.created, messages };
+  return {
+    conversationId: conversation.id,
+    contactId: contact.contactId,
+    createdConversation: conversation.created,
+    messages,
+    newInboundIds: rows.filter((row) => row.direction === "inbound").map((row) => row.platform_message_id),
+  };
 }
 
 /**
@@ -377,7 +400,7 @@ async function silenceContactSideEffects(
 
 async function findOrCreateConversation(
   service: Db,
-  channel: ChannelRow,
+  channel: HistoricChannel,
   contactId: string,
   plan: ChatImportPlan,
   now: Date,

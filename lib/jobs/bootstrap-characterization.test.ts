@@ -99,6 +99,8 @@ describe("registro de jobs (caracterizacion previa a la etapa 4)", () => {
       // Tareas (Extra A, F18): el barrido de vencimientos. // @plantilla-quitar(tareas)
       "tasks_due_sweep", // @plantilla-quitar(tareas)
       "transcribe_audio",
+      // Reconectar WhatsApp (00544): lo que falto mientras el numero estaba desconectado.
+      "whatsapp_gap_sync",
       // Grupos de WhatsApp (00280): «Importar miembros».
       "whatsapp_group_import",
       // La importacion del historial de WhatsApp guardado en Evolution.

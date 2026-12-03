@@ -8032,6 +8032,13 @@ export interface Database {
         };
         Returns: number;
       };
+      note_late_inbound: {
+        Args: {
+          p_conversation_id: string;
+          p_platform_message_ids: string[];
+        };
+        Returns: number;
+      };
       record_whatsapp_call: {
         Args: {
           p_workspace_id: string;

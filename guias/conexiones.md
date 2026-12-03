@@ -255,7 +255,8 @@ No hace falta configurar el aviso de mensajes nuevos (el *webhook*) en Evolution
 
 - **«Probar y guardar» falla:** revisá que la dirección empiece con `https://`, sea la pública de Railway y que el servicio de Evolution esté *Active*. Si cambiaste la dirección, volvé a pegar la API key en el mismo guardado.
 - **El QR no aparece o vence:** tocá de nuevo Conectar WhatsApp. El QR dura unos segundos: tené el celular listo.
-- **Los mensajes no entran:** desconectá y volvé a conectar el número: así se vuelve a registrar el aviso con la dirección actual del sistema.
+- **Los mensajes no entran:** en la tarjeta del número tocá **Desconectar** y después **Reconectar** (escaneá el QR otra vez): así se vuelve a registrar el aviso con la dirección actual del sistema.
+- **Para volver a escanear el QR usá siempre «Desconectar» y «Reconectar», nunca «Eliminar».** Desconectar conserva todas las conversaciones; al reconectar, el sistema trae solo los mensajes que llegaron mientras tanto. «Eliminar» borra para siempre las conversaciones y los mensajes de ese número.
 
 ---
 
@@ -389,7 +390,7 @@ Cuando el sistema pasa de la dirección de Railway a un dominio propio (o de un 
 5. **Google Cloud:** sumá el dominio nuevo a los orígenes y a las direcciones de retorno de la llave ([paso 6 de Google](#6-creá-la-llave)) y al dominio autorizado. Dejá las viejas hasta comprobar que todo anda.
 6. **Instagram (Zernio):** en **Ajustes → Integraciones → Zernio**, pestaña **Cuentas**, tocá **Sincronizar**. Mueve el aviso de Zernio a la dirección nueva.
 7. **Resend:** en la tarjeta, **Actualizar webhook**. Crea un aviso nuevo con la dirección nueva; el viejo queda en Resend y conviene borrarlo a mano en **Webhooks**.
-8. **WhatsApp:** no hace falta mientras la dirección de Railway siga activa. Para pasarlo al dominio nuevo, desconectá y volvé a conectar el número.
+8. **WhatsApp:** no hace falta mientras la dirección de Railway siga activa. Para pasarlo al dominio nuevo, en la tarjeta del número tocá **Desconectar** y después **Reconectar** (no **Eliminar**: borra el historial).
 
 La dirección de Railway sigue funcionando después del cambio: lleva al dominio nuevo, salvo los avisos de los proveedores, que entran igual. Por eso nada se corta mientras actualizás.
 
