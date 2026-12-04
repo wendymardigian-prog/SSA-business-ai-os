@@ -146,6 +146,15 @@ calendario y el handler (`lib/jobs/handlers/google-calendar-inbound.ts`) lee los
 - **Solo toca reuniones que terminaron hace menos de 24 h** (`withinReconcileHorizon`, desde la 00510). El 19/11 una
   primera lectura canceló una reunión vieja cuyo evento se había borrado y disparó sus flujos.
 
+## La pantalla de confirmación no cancela (4/12/2026, sin migración)
+
+Tres leads cancelaron sin querer a los 25-30 s de agendar, desde la pantalla de confirmación. Ahora el booker, al
+terminar de agendar o reagendar, abre `/calendario/agenda/<uid>?recien=1`. Con esa marca no se dibuja «Cancelar» y aparece
+un aviso: el link de la invitación por correo (si Google la manda) y el WhatsApp de quien atiende (Mi cuenta,
+`hostWhatsappFor` + `profileWhatsapp`), con el pedido ya escrito (`confirmationCancelHint`, `lib/scheduling/booking-page.ts`).
+El mismo link sin `?recien=1` (el del correo, `{{booking.cancel_url}}`) sigue con «Cancelar». La marca no es una credencial:
+solo cambia qué se ve. El número solo se lee en esa pantalla.
+
 ## Reabrir una reunión cancelada (4/12/2026, sin migración)
 
 El 3/12 se borró en Google el evento de una reunión que seguía en pie (la persona la había rehecho en otro calendario),

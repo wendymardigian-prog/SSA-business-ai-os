@@ -10,7 +10,9 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { createServiceClient } from "@/lib/supabase/server";
-import { findBookingByUid, toPublicBooking } from "@/lib/scheduling/data/public-booking";
+import { findBookingByUid, hostWhatsappFor, toPublicBooking } from "@/lib/scheduling/data/public-booking";
+import { confirmationCancelHint } from "@/lib/scheduling/booking-page";
+import { formatDateTimeWithZone } from "@/lib/scheduling/booker/format";
 import { BookingView } from "@/components/scheduling/booker/booking-view";
 import { googleCalendarLink, outlookLink } from "@/lib/scheduling/ics";
 
@@ -30,6 +32,18 @@ export default async function AgendaPage({
   if (!found) notFound();
 
   const booking = toPublicBooking(found);
+  // `?recien=1` lo pone el booker al terminar de agendar o reagendar: esa pantalla no ofrece «Cancelar» (se cancelaba
+  // sin querer); el link del correo, sí. No es una credencial: solo cambia qué botón se ve.
+  const fromBooking = query.recien === "1";
+  const sendsGoogleInvite = found.booking.google_sync_status !== "not_applicable" && found.booking.google_sync_status !== "failed";
+  const cancelHint = confirmationCancelHint({
+    fromBooking,
+    canCancel: booking.actions.canCancel,
+    sendsGoogleInvite,
+    hostWhatsapp: fromBooking ? await hostWhatsappFor(service, found.booking.host_user_id) : null,
+    hostName: booking.hostName,
+    when: formatDateTimeWithZone(booking.startUtc, booking.inviteeTimezone, booking.timeFormat),
+  });
   const theme = typeof query.theme === "string" && (query.theme === "light" || query.theme === "dark") ? query.theme : undefined;
 
   return (
@@ -39,7 +53,8 @@ export default async function AgendaPage({
       justBooked={found.booking.google_sync_status === "pending" && booking.actions.state === "upcoming"}
       // Si no hay calendario conectado no sale ninguna invitación de Google:
       // decirlo igual sería prometerle al invitado algo que no va a llegar.
-      sendsGoogleInvite={found.booking.google_sync_status !== "not_applicable" && found.booking.google_sync_status !== "failed"}
+      sendsGoogleInvite={sendsGoogleInvite}
+      cancelHint={cancelHint}
       calendarLinks={{
         google: googleCalendarLink(found.booking),
         outlook: outlookLink(found.booking),

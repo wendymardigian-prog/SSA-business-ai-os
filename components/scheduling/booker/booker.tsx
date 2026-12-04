@@ -307,7 +307,8 @@ export function Booker({
         window.location.href = body.redirectUrl;
         return;
       }
-      router.push(`/calendario/agenda/${body.uid ?? rescheduleUid}`);
+      // `?recien=1`: la pantalla de confirmación no ofrece «Cancelar» (se cancelaba sin querer). El link del correo, sí.
+      router.push(`/calendario/agenda/${body.uid ?? rescheduleUid}?recien=1`);
     } catch {
       dispatch({ type: "failed", message: "No pude agendar. Probá de nuevo en un momento." });
     }

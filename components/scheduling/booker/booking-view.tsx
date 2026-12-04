@@ -3,7 +3,8 @@
 /**
  * La pagina de la agenda del invitado (F27, F28): que quedo agendado, con
  * quien, cuando y donde, y los botones de agregar al calendario, reagendar y
- * cancelar.
+ * cancelar. Justo después de agendar (`cancelHint`) no hay «Cancelar»: se
+ * cancelaba sin querer. En su lugar dice cómo cancelar después.
  *
  * El link de Meet lo crea un job unos segundos despues, asi que si la agenda
  * es recien hecha la pagina pregunta por el hasta 8 segundos y despues muestra
@@ -16,7 +17,7 @@ import Link from "next/link";
 import { CalendarPlus, Check, Clock, MapPin, Video, X } from "lucide-react";
 import type { PublicBooking } from "@/lib/scheduling/data/public-booking";
 import { capitalize, formatDateTimeWithZone } from "@/lib/scheduling/booker/format";
-import { cancelledByText } from "@/lib/scheduling/booking-page";
+import { cancelledByText, type ConfirmationCancelHint } from "@/lib/scheduling/booking-page";
 
 /** Cuanto se espera el link de Meet antes de avisar (F27). */
 const MEET_WAIT_MS = 8000;
@@ -27,6 +28,7 @@ export function BookingView({
   justBooked,
   sendsGoogleInvite,
   calendarLinks,
+  cancelHint = null,
   theme,
 }: {
   booking: PublicBooking;
@@ -34,6 +36,8 @@ export function BookingView({
   /** false cuando no hay calendario conectado: no hay invitación que prometer. */
   sendsGoogleInvite: boolean;
   calendarLinks: { google: string; outlook: string; ics: string };
+  /** Pantalla de confirmación: sin «Cancelar», con cómo cancelar después. `null` = la página de siempre. */
+  cancelHint?: ConfirmationCancelHint | null;
   theme?: "light" | "dark";
 }) {
   const router = useRouter();
@@ -236,7 +240,7 @@ export function BookingView({
                 Cambiar la fecha
               </Link>
             )}
-            {booking.actions.canCancel && (
+            {booking.actions.canCancel && !cancelHint && (
               <button type="button" onClick={() => setAskCancel(true)} className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted">
                 Cancelar
               </button>
@@ -250,6 +254,33 @@ export function BookingView({
               </Link>
             )}
           </div>
+        )}
+
+        {cancelHint && !cancelled && (
+          <p className="text-xs text-muted-foreground">
+            ¿Necesitás cancelar?{" "}
+            {cancelHint.email && cancelHint.whatsappHref ? (
+              <>
+                Podés hacerlo desde el link de la invitación que te llegó por correo, o escribirle a {cancelHint.hostName} por{" "}
+                <a href={cancelHint.whatsappHref} target="_blank" rel="noopener noreferrer" className="font-medium text-primary-ink underline">
+                  WhatsApp
+                </a>
+                .
+              </>
+            ) : cancelHint.email ? (
+              <>Podés hacerlo desde el link de la invitación que te llegó por correo.</>
+            ) : cancelHint.whatsappHref ? (
+              <>
+                Escribile a {cancelHint.hostName} por{" "}
+                <a href={cancelHint.whatsappHref} target="_blank" rel="noopener noreferrer" className="font-medium text-primary-ink underline">
+                  WhatsApp
+                </a>
+                .
+              </>
+            ) : (
+              <>Usá el link que te mandamos para gestionar tu reunión.</>
+            )}
+          </p>
         )}
       </div>
       </div>

@@ -79,3 +79,36 @@ export const LATE_ACTION_MESSAGE: Record<"cancel" | "reschedule", string> = {
   cancel: "Ya no se puede cancelar desde acá: la reunión empezó o está cancelada.",
   reschedule: "Ya no se puede reagendar desde acá: la reunión empezó o está cancelada.",
 };
+
+/**
+ * La pantalla de confirmación (recién agendada o recién reagendada) no muestra «Cancelar»: tres leads cancelaron sin
+ * querer a los 25 s de agendar (4/12/2026). En su lugar, cómo cancelar después: el link de la invitación que llega por
+ * correo y el WhatsApp de quien atiende (Mi cuenta). `null` = la página de siempre, con el botón «Cancelar».
+ */
+export interface ConfirmationCancelHint {
+  /** A la persona le llega la invitación de Google por correo, con el link para gestionar la reunión. */
+  email: boolean;
+  /** `https://wa.me/<dígitos>?text=…` con el pedido ya escrito, o `null` sin un número válido. */
+  whatsappHref: string | null;
+  hostName: string;
+}
+
+export function confirmationCancelHint(input: {
+  fromBooking: boolean;
+  canCancel: boolean;
+  sendsGoogleInvite: boolean;
+  hostWhatsapp: string | null;
+  hostName: string;
+  /** La fecha y hora ya escritas para la persona («lunes 7 de diciembre, 15:15»). */
+  when: string;
+}): ConfirmationCancelHint | null {
+  if (!input.fromBooking || !input.canCancel) return null;
+  const digits = (input.hostWhatsapp ?? "").replace(/\D/g, "");
+  const text = `Hola, necesito cancelar mi reunión del ${input.when}`;
+  return {
+    email: input.sendsGoogleInvite,
+    // Menos de 8 dígitos no es un número de WhatsApp con código de país.
+    whatsappHref: digits.length >= 8 ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}` : null,
+    hostName: input.hostName,
+  };
+}
