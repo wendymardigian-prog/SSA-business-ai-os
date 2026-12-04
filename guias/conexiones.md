@@ -351,7 +351,11 @@ Un servicio aparte que convierte los diseños en PDF e imágenes para exportarlo
 
 ## Claude por MCP
 
-Cada persona del equipo con el permiso **«Usar el MCP»** (Owner y Admin lo tienen) puede conectar Claude al sistema y pedirle, en una conversación, todo lo que su rol le permite: consultar datos, agendar, mandar mensajes, subir documentos a Conocimiento. Lo delicado le pide confirmación antes.
+**Todo el equipo** puede conectar Claude (u otra app que acepte conectores MCP) al sistema, sin instalar nada más:
+
+- **Centro de ayuda (todos):** le preguntás cómo funciona o cómo se hace algo y responde con el manual del sistema y esta guía, con el link a la pantalla.
+- **Que lo haga por vos (con el permiso «Usar el MCP»; Owner y Admin lo tienen):** consultar datos, agendar, mandar mensajes, subir documentos a Conocimiento… con tus mismos permisos. Lo delicado te pide confirmación antes.
+- **Que te lo muestre en pantalla:** te da el link y los pasos. Si usás la extensión **Claude in Chrome**, Claude puede abrir la pantalla y hacerlo a la vista (vos iniciás sesión; nunca escribe tu contraseña).
 
 **Una sola vez, en Supabase** (lo hace el Owner):
 
@@ -363,9 +367,9 @@ Cada persona del equipo con el permiso **«Usar el MCP»** (Owner y Admin lo tie
 
 1. En el sistema: **Mi cuenta → Conexiones → «Conectar Claude (MCP)»** → **Copiar** la dirección (por ejemplo `https://app.tunegocio.com/api/mcp`; es la misma para todo el equipo).
 2. En Claude: **Configuración → Conectores → Agregar conector personalizado** → pegá la dirección → **Conectar**. En Claude Code, el comando que muestra la tarjeta.
-3. Se abre una página del sistema: entrá con tu usuario, elegí el negocio y tocá **Permitir**.
+3. Se abre una página del sistema: entrá con tu usuario, elegí el negocio y tocá **Permitir**. Si tu rol no tiene «Usar el MCP», el negocio aparece como «solo ayuda».
 
-**Si algo sale mal:** si Claude dice que no puede iniciar sesión, revisá los tres pasos de Supabase. Si dice que tu rol no tiene permiso, pedile a un Owner o Admin «Usar el MCP» en **Ajustes → Roles**. Para cortar el acceso: **Mi cuenta → Conexiones → Desconectar**.
+**Si algo sale mal:** si Claude dice que no puede iniciar sesión, revisá los tres pasos de Supabase. Si dice que la conexión es «solo ayuda» y querés que haga cosas por vos, pedile a un Owner o Admin «Usar el MCP» en **Ajustes → Equipo y roles**. Para cortar el acceso: **Mi cuenta → Conexiones → Desconectar**.
 
 ---
 

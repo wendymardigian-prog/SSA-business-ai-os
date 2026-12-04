@@ -2,18 +2,20 @@
 
 import { useState, useTransition } from "react";
 import { approveMcpAuthorization, denyMcpAuthorization } from "@/lib/actions/mcp-connections";
+import type { McpWorkspaceOption } from "@/lib/mcp/connection-types";
 
 export function ConsentForm(props: {
   authorizationId: string;
   clientName: string;
   clientUri: string | null;
   email: string;
-  workspaces: { id: string; name: string }[];
+  workspaces: McpWorkspaceOption[];
   defaultWorkspaceId: string;
 }) {
   const [workspaceId, setWorkspaceId] = useState(props.defaultWorkspaceId);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const fullAccess = props.workspaces.find((w) => w.id === workspaceId)?.fullAccess === true;
 
   function decide(allow: boolean) {
     setError(null);
@@ -39,9 +41,17 @@ export function ConsentForm(props: {
       </div>
 
       <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-        <li>Podrá ver y hacer todo lo que tu rol te permite en este negocio: consultar, crear, editar y configurar.</li>
-        <li>Lo delicado (borrar, enviar mensajes, invitar, cambiar permisos, publicar) te pide confirmación antes.</li>
-        <li>Todo queda en el historial con la marca «MCP». La desconectás cuando quieras en Mi cuenta → Conexiones.</li>
+        <li>Podrá responder cómo funciona el sistema y cómo se hace cada cosa, con el link a cada pantalla.</li>
+        {fullAccess ? (
+          <>
+            <li>Podrá ver y hacer todo lo que tu rol te permite en este negocio: consultar, crear, editar y configurar.</li>
+            <li>Lo delicado (borrar, enviar mensajes, invitar, cambiar permisos, publicar) te pide confirmación antes.</li>
+            <li>Todo queda en el historial con la marca «MCP».</li>
+          </>
+        ) : (
+          <li>En este negocio es solo ayuda: no ve datos ni hace cambios. Para eso tu rol necesita el permiso «Usar el MCP».</li>
+        )}
+        <li>La desconectás cuando quieras en Mi cuenta → Conexiones.</li>
       </ul>
 
       {props.workspaces.length > 1 ? (
@@ -57,7 +67,7 @@ export function ConsentForm(props: {
           >
             {props.workspaces.map((w) => (
               <option key={w.id} value={w.id}>
-                {w.name}
+                {w.fullAccess ? w.name : `${w.name} (solo ayuda)`}
               </option>
             ))}
           </select>

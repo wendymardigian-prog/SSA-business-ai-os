@@ -8,7 +8,8 @@ import { runWithIdentity } from "@/lib/request-identity";
 /**
  * El conector MCP del sistema (docs/mcp.md): Streamable HTTP sin estado. Cada pedido trae el token OAuth de la persona;
  * se verifica, se resuelve el negocio de su conexión y TODO corre con su identidad (`runWithIdentity`): las acciones
- * de siempre, con sus guards y la RLS. «Usar el MCP» (`mcp.usar`) se mira en cada pedido: quitarlo corta al instante.
+ * de siempre, con sus guards y la RLS. «Usar el MCP» (`mcp.usar`) se mira en cada pedido: sin él, la persona tiene solo
+ * el centro de ayuda (modo `help`: el manual y las pantallas, ningún dato ni acción); quitarlo cambia el modo al instante.
  */
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -33,11 +34,13 @@ async function handle(req: Request): Promise<Response> {
       return mcpAuthError({ ok: false, status: 403, error: "insufficient_scope", description: "Ya no pertenecés al negocio de esta conexión. Cambialo desde el sistema (Mi cuenta → Conexiones) o volvé a conectar." });
     }
     const ctx = await getPermissionContext();
-    if (!ctx.can("mcp.usar")) {
-      return mcpAuthError({ ok: false, status: 403, error: "insufficient_scope", description: "Tu rol no tiene el permiso «Usar el MCP». Pedíselo a un Owner o Admin." });
-    }
+    // Sin «Usar el MCP», solo la ayuda: la lista cerrada de `HELP_MODE_TOOLS` (ningún dato del negocio, ninguna acción).
+    const mode = ctx.can("mcp.usar") ? "full" : "help";
 
-    const server = buildMcpServer({ ctx, actor: { userId: ctx.user.id, workspaceId: ctx.workspace.id }, connectionId: caller.connectionId, clientName: caller.clientName });
+    const server = buildMcpServer(
+      { ctx, actor: { userId: ctx.user.id, workspaceId: ctx.workspace.id }, connectionId: caller.connectionId, clientName: caller.clientName },
+      mode,
+    );
     // Sin estado y con respuesta JSON: cada herramienta termina ANTES de responder, dentro de esta identidad.
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     await server.connect(transport);

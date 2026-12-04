@@ -1,6 +1,6 @@
 # Manual del sistema
 
-Un capítulo por módulo, en lenguaje simple. Lo lee el «Asistente del equipo» (Agentes IA → Asistente del equipo) para contestar cómo funciona y cómo se usa el sistema, con la herramienta «Consultar el manual». También se puede leer directo.
+Un capítulo por módulo, en lenguaje simple. Lo lee el «Asistente del equipo» (Agentes IA → Asistente del equipo) para contestar cómo funciona y cómo se usa el sistema, con la herramienta «Consultar el manual», y Claude (u otra IA) conectado por MCP, como centro de ayuda. También se puede leer directo.
 
 Cada capítulo tiene las mismas cinco partes: para qué sirve, cómo se usa, cómo decide por dentro, preguntas frecuentes y qué no hace.
 
@@ -18,6 +18,7 @@ Cada capítulo tiene las mismas cinco partes: para qué sirve, cómo se usa, có
 - [Broadcasts, secuencias y envíos](envios.md)
 - [Automatizaciones](automatizaciones.md)
 - [Agentes IA](agentes-ia.md)
+- [Usar Claude con el sistema (MCP)](claude-y-otras-ias.md): conectar Claude u otra IA, usarlo como centro de ayuda, para que haga cosas o para que te las muestre en pantalla.
 
 ## Contenido y métricas
 

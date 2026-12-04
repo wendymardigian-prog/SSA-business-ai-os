@@ -154,7 +154,7 @@ export const PERMISSION_KEYS: PermissionDefinition[] = [
   // Conector MCP (traído de RER, 25/11/2026): conectar Claude u otra app y hacer desde ahí todo lo que el rol permite
   // (docs/mcp.md). Se comprueba en cada pedido a /api/mcp y en el consentimiento. Owner y Admin lo tienen; el Member
   // de sistema no (se le puede dar a un rol personalizado).
-  { key: "mcp.usar", module: "agents", label: "Usar el MCP", description: "Conectar Claude u otra app por MCP y hacer desde ahí todo lo que tu rol permite: consultar, crear, editar y configurar." },
+  { key: "mcp.usar", module: "agents", label: "Usar el MCP", description: "Que Claude u otra app conectada por MCP vea datos y haga desde ahí todo lo que tu rol permite: consultar, crear, editar y configurar. La ayuda del conector (cómo funciona el sistema) la tiene todo el equipo." },
   { key: "ai_limits.manage", module: "agents", label: "Administrar topes y precios de IA", description: "Los topes de gasto, los avisos y los precios de cada modelo." },
 
   // ── Conocimiento ────────────────────────────────────────────────────────
