@@ -7,6 +7,7 @@ import { archivedAtFor, checkName, isProductStatus } from "@/lib/content/taxonom
 import { normalizeProductType, productInputSchema } from "@/lib/catalog/products";
 import { checkPrice } from "@/lib/catalog/price";
 import { parseVariantInput } from "@/lib/catalog/variants";
+import { variantLabelOptions } from "@/lib/catalog/variant-labels";
 import type { CatalogResult } from "@/lib/catalog/result";
 import { svcRpc } from "@/lib/services/db"; // @plantilla-quitar(servicios)
 import { COPY_SETUP_WARNING, missingCopyPermission, variantSetupParts } from "@/lib/services/variant-copy"; // @plantilla-quitar(servicios)
@@ -273,6 +274,18 @@ export async function createVariant(input: {
 
   refresh(product.id);
   return { ok: true, data: { id: variant.id } };
+}
+
+/** Las etiquetas que ya usan las variantes del negocio (00546), para sugerirlas en el diálogo. Ante un error, ninguna. */
+export async function listVariantLabels(): Promise<Array<{ name: string; count: number }>> {
+  const ctx = await manage();
+  if (!ctx) return [];
+  const { data, error } = await ctx.supabase.from("product_variants").select("id, labels").eq("workspace_id", ctx.workspace.id);
+  if (error) {
+    console.error("[products] no pude leer las etiquetas de las variantes:", error.message);
+    return [];
+  }
+  return variantLabelOptions(data ?? []);
 }
 
 export async function updateVariant(input: { id: string; [field: string]: unknown }): Promise<CatalogResult> {

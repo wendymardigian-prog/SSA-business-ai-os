@@ -80,6 +80,16 @@ El link firmado del contrato lleva el `sale_id` **adentro del token**. Uno suelt
 
 Los seis disparadores de Ventas filtran por productos y variantes, uno, varios o todos. «Venta creada», «Pago creado» y «Cambió el estado del pago» filtran también por **estado de pago de la venta**: Reservada, Con pago pendiente, Pagada, Con mora, Suscripción activa… Los eventos llevan `variant_id` y `sale_status` desde la 00507. Detalle en [flow-registry.md](flow-registry.md) («Filtros de los disparadores y «Solo si…»»).
 
+## Etiquetas de variante (00546, 4/12/2026)
+
+Cada variante puede llevar etiquetas libres (hasta 10), para juntar las métricas de varias variantes bajo un mismo rótulo. Se escriben o se eligen de las que ya usan otras variantes en el diálogo de la variante (Ajustes → Productos y la página de la variante en Servicios), con el mismo campo que las categorías de Automatizaciones y Formularios (`components/ui/category-input.tsx`, reglas en `lib/categories.ts`).
+
+- **Sin tabla nueva**: viven en `product_variants.labels text[]` (índice GIN). El historial lo escribe solo `catalog_audit` (00170). Escribe quien tiene `products.manage`, como el resto de la variante.
+- **Se agrupa con las etiquetas de HOY**: no se copian al snapshot de la venta. Reetiquetar una variante reagrupa también las ventas viejas.
+- **Ventas y Pagos** tienen el filtro «Etiqueta de variante» (`?etiqueta=`) y «Agrupar → Etiqueta» (`?agrupar=etiqueta`). La etiqueta se resuelve a las variantes que la tienen (`variantIdsWithLabel`, sin tildes ni mayúsculas) y se filtra por `product_snapshot->>variant_id`. Si ninguna variante la tiene, no entra ninguna venta (nunca «sin filtro»).
+- **El resumen por etiqueta** (`groupByLabel`, `lib/catalog/variant-labels.ts`; `components/sales/label-groups.tsx`) sale de la misma pasada completa que los totales del pie: en Ventas, vendido, cobrado y pendiente; en Pagos, cobrado, por cobrar, en mora y comisión. **Una venta con varias etiquetas cuenta en cada una**, así que la suma de las filas puede pasar el total (la pantalla lo avisa). Lo que no tiene etiqueta o no tiene variante va a «Sin etiqueta», al final.
+- Comisiones, Finanzas y el dashboard de anuncios todavía no agrupan por etiqueta.
+
 ## Permisos
 
 `sales.view`, `sales.manage`, `payments.manage`, y el alcance `sales` (`own` / `all`). El Member de sistema carga y cobra lo suyo (alcance `own`); Owner y Admin ven todo. Ajustes > Actividad es de Owner/Admin.

@@ -35,6 +35,9 @@ import { nextSort } from "@/lib/ui/data-table/sort";
 import { SALES_SORT_DEFAULT_DIR, type SalesSortKey } from "@/lib/sales/sort";
 import type { OpenPayment } from "@/lib/sales/next-payment";
 import { Tip } from "@/components/ui/tooltip";
+import { GroupMenu } from "@/components/ui/topbar-controls";
+import { LabelGroups } from "@/components/sales/label-groups";
+import type { LabelGroup } from "@/lib/catalog/variant-labels";
 import { PersonAvatar } from "@/components/ui/person-avatar";
 
 export type SalesListRowView = SaleListRow & { contactName: string; vendedorName: string | null };
@@ -54,6 +57,10 @@ export interface SalesListData {
   canDelete?: boolean;
   products: Array<{ id: string; name: string }>;
   variants: Array<{ id: string; product_id: string; name: string }>;
+  /** Las etiquetas de variante en uso (00546), para el filtro «Etiqueta». */
+  labelOptions: Array<{ name: string; count: number }>;
+  /** El resumen por etiqueta (`?agrupar=etiqueta`); null sin agrupar o si no se pudo calcular. */
+  labelGroups: Array<LabelGroup<{ amount: number | null; paid: number | null; pending: number | null }>> | null;
   members: Array<{ id: string; name: string }>;
   timeZone: string;
   /** El titulo de la pieza del filtro `?pieza=` (null si no hay filtro o la pieza no se ve). */
@@ -75,6 +82,13 @@ export interface SalesListData {
     isAdmin: boolean;
   };
 }
+
+type SalesGroupTotals = { amount: number | null; paid: number | null; pending: number | null };
+const SALES_GROUP_COLUMNS = [
+  { key: "amount", label: "Vendido", value: (t: SalesGroupTotals) => t.amount },
+  { key: "paid", label: "Cobrado", value: (t: SalesGroupTotals) => t.paid, tone: "text-emerald-700 dark:text-emerald-400" },
+  { key: "pending", label: "Pendiente", value: (t: SalesGroupTotals) => t.pending },
+] as const;
 
 const selectClass = "h-8 w-full rounded-lg border border-input bg-background px-2 text-sm";
 
@@ -171,6 +185,13 @@ export function SalesList({ data, wizard, moduleColumns = [] }: { data: SalesLis
                 {variantsOfProduct.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
             </Field>
+            <Field label="Etiqueta de variante">
+              <select className={selectClass} value={filters.label ?? ""} onChange={(e) => go({ label: e.target.value || null })} disabled={data.labelOptions.length === 0 && !filters.label}>
+                <option value="">{data.labelOptions.length === 0 && !filters.label ? "Ninguna todavía" : "Todas"}</option>
+                {filters.label && !data.labelOptions.some((o) => o.name === filters.label) && <option value={filters.label}>{filters.label}</option>}
+                {data.labelOptions.map((o) => <option key={o.name} value={o.name}>{o.name}</option>)}
+              </select>
+            </Field>
             <Field label="Vendedor">
               <select className={selectClass} value={filters.vendedorId ?? ""} onChange={(e) => go({ vendedorId: e.target.value || null })}>
                 <option value="">Todos</option>
@@ -240,7 +261,7 @@ export function SalesList({ data, wizard, moduleColumns = [] }: { data: SalesLis
               <span className="text-xs text-muted-foreground">{menuActive === 1 ? "1 filtro activo" : `${menuActive} filtros activos`}</span>
               <button
                 type="button"
-                onClick={() => go({ ...parseSalesFilters({}), q: filters.q, sort: filters.sort })}
+                onClick={() => go({ ...parseSalesFilters({}), q: filters.q, sort: filters.sort, groupBy: filters.groupBy })}
                 className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
               >
                 <X className="h-3 w-3" aria-hidden />
@@ -250,6 +271,15 @@ export function SalesList({ data, wizard, moduleColumns = [] }: { data: SalesLis
           )}
         </div>
       </FilterMenu>
+      <GroupMenu
+        value={filters.groupBy ?? "none"}
+        noneKey="none"
+        options={[
+          { key: "none", label: "Sin agrupar" },
+          { key: "etiqueta", label: "Etiqueta" },
+        ]}
+        onSelect={(key) => go({ groupBy: key === "etiqueta" ? "etiqueta" : null, page: filters.page })}
+      />
       <ViewsMenu
         tableKey={SALES_TABLE_KEY}
         views={data.views.items}
@@ -303,6 +333,20 @@ export function SalesList({ data, wizard, moduleColumns = [] }: { data: SalesLis
               </div>
             ) : (
               <>
+                {filters.groupBy === "etiqueta" && data.labelGroups && (
+                  <LabelGroups
+                    tableKey="sales_label_groups"
+                    groups={data.labelGroups}
+                    total={data.totals?.count ?? total}
+                    truncated={data.totals?.truncated}
+                    noun={["venta", "ventas"]}
+                    columns={SALES_GROUP_COLUMNS}
+                    onPick={(label) => go({ label })}
+                  />
+                )}
+                {filters.groupBy === "etiqueta" && !data.labelGroups && (
+                  <p className="mb-3 text-xs text-muted-foreground">No pude armar el resumen por etiqueta. Recargá la página para intentarlo de nuevo.</p>
+                )}
                 <DataTable
                   className="hidden md:block"
                   columns={columns}
