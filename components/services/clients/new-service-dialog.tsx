@@ -8,6 +8,7 @@ import { Loader2, Plus, Search } from "lucide-react";
 import { checkSaleRule, contactSalesWithoutService, createContactForService, createService, searchContactsForService } from "@/lib/actions/services";
 import { RULE_REASON_LABELS, defaultServiceStartsOn, newServiceFormIssues, serviceStartsOnHint, type NewServiceForm } from "@/lib/services/screens/service";
 import { todayIn } from "@/lib/services/screens/today";
+import { civilDateLabel, eventStartFor } from "@/lib/services/service-start";
 import { ActionError } from "@/components/contacts/ui";
 import { ContentDialog, DialogField, fieldInput } from "@/components/content/dialog";
 import { QuickCreateContact } from "@/components/contacts/quick-create-contact";
@@ -84,6 +85,8 @@ export function NewServiceDialog({
     };
   }, [form.origin, form.saleId]);
 
+  // Un Evento con fecha empieza siempre en ella (la base la impone, 00547): no se elige.
+  const fixedStart = eventStartFor(eventDateOf(form.variantId) ? "evento" : null, eventDateOf(form.variantId));
   const offRule = form.origin === "sale" && rule !== null && !rule.met;
   const issues = [...newServiceFormIssues(form), ...(offRule && !form.reason.trim() ? ["La venta no cumple la regla: escribí el motivo."] : [])];
 
@@ -104,7 +107,7 @@ export function NewServiceDialog({
         saleId: form.origin === "sale" ? form.saleId : null,
         origin: form.origin,
         reason: form.reason.trim() || null,
-        startsOn: form.startsOn || null,
+        startsOn: fixedStart ? null : form.startsOn || null,
         ownerUserId: form.ownerId || null,
         offRule,
       });
@@ -238,17 +241,23 @@ export function NewServiceDialog({
           </select>
         </DialogField>
         <div className="grid grid-cols-2 gap-3">
-          <DialogField label="Fecha de inicio" hint={serviceStartsOnHint(eventDateOf(form.variantId))}>
-            <input
-              type="date"
-              value={form.startsOn}
-              onChange={(e) => {
-                setStartsTouched(true);
-                set({ startsOn: e.target.value });
-              }}
-              className={fieldInput}
-            />
-          </DialogField>
+          {fixedStart ? (
+            <DialogField label="Fecha de inicio" hint="Es un Evento: el servicio empieza el día del evento.">
+              <p className={`${fieldInput} flex items-center bg-muted/40`}>La fecha del evento ({civilDateLabel(fixedStart)})</p>
+            </DialogField>
+          ) : (
+            <DialogField label="Fecha de inicio" hint={serviceStartsOnHint(eventDateOf(form.variantId))}>
+              <input
+                type="date"
+                value={form.startsOn}
+                onChange={(e) => {
+                  setStartsTouched(true);
+                  set({ startsOn: e.target.value });
+                }}
+                className={fieldInput}
+              />
+            </DialogField>
+          )}
           <DialogField label="Responsable" hint="Vacío: el que da la variante.">
             <select value={form.ownerId} onChange={(e) => set({ ownerId: e.target.value })} className={fieldInput}>
               <option value="">Automático</option>

@@ -34,6 +34,13 @@ pedir la clave con la sesión; las tablas no tienen políticas de escritura.
   (`lib/contacts/quick-create.ts`, regla única; si ya existía, usa ese y avisa).
 - **Importar**: `/dashboard/clientes/importar` (CSV).
 - La única entrada es `app_servicio.svc_create_service`. Dos pagos a la vez crean uno solo.
+- **Fecha de inicio de un Evento (00547, 4/12/2026)**: una variante de un producto tipo Evento con `event_date`
+  cargada arranca su servicio SIEMPRE ese día, se cree como se cree (al cobrarse, a mano, por respaldo, renovación
+  o al confirmar uno pendiente), aunque llegue otra fecha y aunque el evento ya haya pasado. Lo decide la base
+  (`svc_create_service` y `svc_confirm_service`); la pestaña Servicio y el modal «Nuevo servicio» la muestran fija
+  (`lib/services/service-start.ts`). Un Evento sin fecha y los demás tipos no cambian. Los servicios creados antes
+  con otra fecha se corrigen con `node scripts/fix-event-service-starts.mjs --dry-run` (lista) y `--aplicar` (por
+  el camino de «Editar fechas», con el OK de quien administra el negocio). `verify-services --bloque evt`.
 - **Duplicar una variante** (`duplicateVariant`) copia también su servicio, su camino y su portal con
   `svc_copy_variant_setup` (la misma función de «Copiar de otra variante»; qué partes, `lib/services/variant-copy.ts`).
   Sin `services.configure` (o `portal.sections` + `portal.access_rules` si tiene portal) no se crea la copia; si la
@@ -279,7 +286,7 @@ otra se suspende con sus sesiones revocadas. Dos servicios activos del mismo pro
 
 ```
 node scripts/verify-servicios-migracion.mjs --todas   # cada migración S01-S16: objetos, RLS, permisos, CHECK y triggers
-node scripts/verify-services.mjs                      # sv1, sv2, prd, ac, a2, a4, pc, rp (00522), rls (00523) y ms (00524)
+node scripts/verify-services.mjs                      # sv1, sv2, prd, ac, a2, a4, pc, rp (00522), rls (00523), ms (00524) y evt (00547)
 node scripts/verify-comments.mjs                      # comentarios del equipo con @menciones (A4)
 node scripts/verify-program.mjs                       # pr, ev, ca, ce (vite-node, render simulado), co, ia, x
 node scripts/verify-affiliates.mjs

@@ -154,7 +154,7 @@ export function VariantPage({
                 </p>
               ))}
             {tab === "servicio" && (
-              <ServiceSettingsPanel variantId={variant.id} productId={product.id} settings={variant.serviceSettings} rev={variant.serviceSettingsRev} members={members} siblings={siblings} />
+              <ServiceSettingsPanel variantId={variant.id} productId={product.id} productType={product.type} eventDate={variant.eventDate} settings={variant.serviceSettings} rev={variant.serviceSettingsRev} members={members} siblings={siblings} />
             )}
             {tab === "portal" && (
               <VariantPortalPanel
