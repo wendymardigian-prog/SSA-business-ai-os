@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookingPageState, inviteeActions, cancelledByText } from "./booking-page";
+import { bookingPageState, inviteeActions, cancelledByText, confirmationCancelHint } from "./booking-page";
 
 const NOW = new Date("2026-10-01T12:00:00.000Z");
 const bk = (over: Partial<Parameters<typeof inviteeActions>[0]> = {}) => ({
@@ -69,5 +69,39 @@ describe("cancelledByText", () => {
     expect(cancelledByText({ cancelled_by_type: "host" }, "Ana")).toBe("La canceló Ana.");
     expect(cancelledByText({ cancelled_by_type: "system" }, "Ana")).toBe("La canceló el sistema.");
     expect(cancelledByText({ cancelled_by_type: null }, "Ana")).toBe("Está cancelada.");
+  });
+});
+
+describe("confirmationCancelHint", () => {
+  const base = { fromBooking: true, canCancel: true, sendsGoogleInvite: true, hostWhatsapp: "+506 8888-0000", hostName: "Ana", when: "lunes 7 de diciembre, 15:15" };
+
+  it("fuera de la confirmación, la página de siempre (con «Cancelar»)", () => {
+    expect(confirmationCancelHint({ ...base, fromBooking: false })).toBeNull();
+  });
+
+  it("si ya no se puede cancelar, no hay aviso", () => {
+    expect(confirmationCancelHint({ ...base, canCancel: false })).toBeNull();
+  });
+
+  it("con correo y WhatsApp: el link abre el chat con el pedido ya escrito y solo dígitos", () => {
+    const hint = confirmationCancelHint(base);
+    expect(hint).toEqual({
+      email: true,
+      whatsappHref: `https://wa.me/50688880000?text=${encodeURIComponent("Hola, necesito cancelar mi reunión del lunes 7 de diciembre, 15:15")}`,
+      hostName: "Ana",
+    });
+  });
+
+  it("sin invitación por correo, solo WhatsApp", () => {
+    expect(confirmationCancelHint({ ...base, sendsGoogleInvite: false })).toMatchObject({ email: false, whatsappHref: expect.stringContaining("wa.me/50688880000") });
+  });
+
+  it("sin WhatsApp cargado (o un número que no sirve), solo el correo", () => {
+    expect(confirmationCancelHint({ ...base, hostWhatsapp: null })).toMatchObject({ email: true, whatsappHref: null });
+    expect(confirmationCancelHint({ ...base, hostWhatsapp: "123" })).toMatchObject({ whatsappHref: null });
+  });
+
+  it("sin correo ni WhatsApp sigue sin «Cancelar»: el aviso queda sin canales", () => {
+    expect(confirmationCancelHint({ ...base, sendsGoogleInvite: false, hostWhatsapp: null })).toEqual({ email: false, whatsappHref: null, hostName: "Ana" });
   });
 });

@@ -11,6 +11,7 @@ import type { Database } from "@/lib/types/database";
 import type { BookingStatus } from "@/lib/scheduling/types";
 import { inviteeActions, type InviteeActions } from "@/lib/scheduling/booking-page";
 import { hostAvatarUrl } from "@/lib/account/host-avatar";
+import { profileWhatsapp } from "@/lib/account/whatsapp";
 import { eventPublicUrl } from "@/lib/scheduling/public-url";
 
 type Db = SupabaseClient<Database>;
@@ -59,6 +60,20 @@ export interface PublicBookingContext {
 export async function eventOwnerUsername(supabase: Db, workspaceId: string, ownerUserId: string): Promise<string | null> {
   const { data } = await supabase.from("scheduling_profiles").select("username").eq("workspace_id", workspaceId).eq("user_id", ownerUserId).maybeSingle();
   return data?.username ?? null;
+}
+
+/**
+ * El WhatsApp de quien atiende (Mi cuenta), para el aviso de la pantalla de confirmación. Solo lo pide esa pantalla:
+ * el link del correo no lo muestra. Un error de lectura no frena la página (sin número, el aviso menciona el correo).
+ */
+export async function hostWhatsappFor(service: Db, hostUserId: string): Promise<string | null> {
+  const { data, error } = await service
+    .from("user_profiles")
+    .select("phone, whatsapp_phone, whatsapp_same_as_phone")
+    .eq("user_id", hostUserId)
+    .maybeSingle();
+  if (error) return null;
+  return profileWhatsapp(data);
 }
 
 export async function findBookingByUid(service: Db, uid: string): Promise<PublicBookingContext | null> {
