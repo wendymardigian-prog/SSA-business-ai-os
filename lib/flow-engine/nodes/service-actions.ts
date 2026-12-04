@@ -7,6 +7,7 @@
  *   - «Extender servicio»               (svc_extend_service)
  *   - «Pausar servicio»                 (svc_pause_service)
  *   - «Emitir certificado»              (svc_issue_certificate, bloque CE: con la plantilla del paso Certificado)
+ *   - «Dar acceso al portal»            (svc_portal_invite: la invitación al portal del contacto, `portal-invite-core.ts`)
  * Las de accesos, modulos e invitacion las suman los bloques AC y PR.
  *
  * Sobre que servicio: el del evento que disparo el flujo (`service_id` en el payload, que llega como
@@ -21,6 +22,8 @@ import { SERVICE_ACTION_LABELS as LABELS, SERVICE_ACTION_TYPES, type ServiceActi
 export { SERVICE_ACTION_TYPES, serviceActionDetail, type ServiceActionData, type ServiceActionType } from "./service-action-detail";
 import { issueCertificateCore } from "@/lib/services/certificate-core";
 import { loadModuleDesignExtensions } from "@/lib/designer/module-extensions";
+import { sendPortalInvite, type PortalInviteOutcome } from "@/lib/services/portal-invite-core";
+import { createNotificationOnce } from "@/lib/notifications/create";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -55,6 +58,8 @@ function makeExecute(type: ServiceActionType) {
       console.warn(`[flow-engine] el nodo ${node.id} (${type}) ${status === "failed" ? "fallo" : "se saltea"}: ${reason}`);
       context.noteStep?.({ status, reason });
     };
+    // La invitación es del CONTACTO (su cuenta del portal), no de un servicio: no hace falta resolver uno.
+    if (type === "svc_portal_invite") return portalInvite(supabase, context.workspaceId, context.contactId ?? null, note);
     const serviceId = await resolveServiceForFlow(supabase, context.workspaceId, context.contactId ?? null, vars, data.productId);
     if (!serviceId) return note("skipped", "El contacto no tiene un servicio activo.");
     const reason = interpolateVariables(String(data.reason ?? ""), vars).trim() || "Automatización";
@@ -114,6 +119,54 @@ function makeExecute(type: ServiceActionType) {
 }
 
 
+
+/** Lo que dice el historial de ejecuciones de cada resultado de la invitación, y si es un fallo (avisa) o se saltea. */
+export const PORTAL_INVITE_NOTES: Record<Exclude<PortalInviteOutcome, "sent">, { status: "skipped" | "failed"; reason: string }> = {
+  already_active: { status: "skipped", reason: "Ya tiene su cuenta del portal activa: no se le mandó otra invitación." },
+  no_host: { status: "skipped", reason: "Falta cargar la dirección del portal (Ajustes del portal)." },
+  suspended: { status: "skipped", reason: "Su cuenta del portal está suspendida: no se la invitó." },
+  rate_limited: { status: "skipped", reason: "Se le mandó una invitación hace muy poco: no se mandó otra." },
+  no_email: { status: "failed", reason: "El contacto no tiene email: no se le pudo dar el acceso al portal." },
+  email_conflict: { status: "failed", reason: "Su email ya es de otra cuenta del portal: no se le pudo dar el acceso." },
+  email_failed: { status: "failed", reason: "No salió el email de la invitación al portal." },
+  email_not_configured: { status: "failed", reason: "El email del negocio no está configurado: no salió la invitación al portal." },
+};
+
+async function portalInvite(
+  supabase: unknown,
+  workspaceId: string,
+  contactId: string | null,
+  note: (status: "skipped" | "failed", reason: string) => void,
+): Promise<void> {
+  if (!contactId || !UUID.test(contactId)) return note("skipped", "Esta ejecución no tiene un contacto.");
+  const db = supabase as { from: (t: string) => any };
+  try {
+    const { data: workspace } = await db.from("workspaces").select("id, name, brand_name, brand_logo_path, brand_color").eq("id", workspaceId).maybeSingle();
+    if (!workspace) return note("failed", "No encontré el negocio.");
+    const res = await sendPortalInvite({ service: supabase as never, workspace, contactId, actorUserId: null, skipIfActive: true });
+    const outcome: PortalInviteOutcome = res.ok ? res.data.outcome : "email_failed";
+    if (!res.ok) console.error("[flow-engine] la invitación al portal falló en la base:", res.error.code ?? "?");
+    if (outcome === "sent") return;
+    const n = PORTAL_INVITE_NOTES[outcome];
+    note(n.status, n.reason);
+    if (n.status === "failed") {
+      await createNotificationOnce({
+        supabase: supabase as never,
+        workspaceId,
+        type: "svc_hook_failed",
+        title: "No se pudo dar el acceso al portal",
+        body: `${n.reason} Revisalo en la ficha del cliente y mandale la invitación a mano.`,
+        entityType: "contact",
+        entityId: contactId,
+        metadata: { reason: outcome },
+        withinMinutes: 60,
+      });
+    }
+  } catch (err) {
+    console.error("[flow-engine] la invitación al portal falló:", err instanceof Error ? err.message.slice(0, 200) : "error");
+    note("failed", "Algo falló al dar el acceso al portal.");
+  }
+}
 
 export const serviceActionNodes: Array<NodeDefinition<ServiceActionData>> = SERVICE_ACTION_TYPES.map((type) => ({
   needsContact: true,

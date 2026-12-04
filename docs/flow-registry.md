@@ -908,10 +908,15 @@ disparador va «Enviar WhatsApp a un número» a `{{member.whatsapp}}` con `{{ag
   Reto terminado; certificado emitido; acceso por vencer y vencido. Los emite la base (`app_servicio.emit` /
   `emit_service`), viajan por `automation_events` con solo escalares (nunca `booking_id`) y con el módulo apagado no
   se emiten. Los de tiempo los emite el barrido diario (`svc_daily_run`) una sola vez.
-- **6 acciones** (`lib/flow-engine/nodes/service-actions.ts`, panel `ServiceActionPanel`): «Completar un paso del
-  servicio», «Cambiar de fase», «Empezar la fase Reto», «Extender servicio», «Pausar servicio» y «Emitir certificado»
-  (con la plantilla del paso Certificado; uno vigente por servicio). Actúan sobre el servicio del evento o, si no trae
-  uno, el activo más reciente del contacto. Nunca frenan el flujo: un problema se anota en el paso.
+- **7 acciones** (`lib/flow-engine/nodes/service-actions.ts`, panel `ServiceActionPanel`): «Completar un paso del
+  servicio», «Cambiar de fase», «Empezar la fase Reto», «Extender servicio», «Pausar servicio», «Emitir certificado»
+  (con la plantilla del paso Certificado; uno vigente por servicio) y «Dar acceso al portal». Actúan sobre el servicio
+  del evento o, si no trae uno, el activo más reciente del contacto. Nunca frenan el flujo: un problema se anota en el paso.
+- **«Dar acceso al portal»** (`svc_portal_invite`, 4/12/2026): manda la invitación al portal del contacto por el mismo
+  camino que el botón de la ficha (`lib/services/portal-invite-core.ts`), como sistema (`portal_admin_invite`, solo
+  `service_role`). No tiene configuración. A una cuenta ya **activa** no le manda nada (se saltea); sin dirección del
+  portal, cuenta suspendida o una invitación de hace menos de un minuto, se saltea. Sin email, email de otra cuenta o
+  un email que no sale: falla y avisa en la campana (`svc_hook_failed`, «Algo de Servicios necesita una mirada»).
 - **Afiliados:** `affiliate_lead_created`, `affiliate_sale_created`, `affiliate_assignment_expired` (ver
   [afiliados.md](afiliados.md)).
 

@@ -5,10 +5,8 @@ import { revalidatePath } from "next/cache";
 import { getPermissionAction } from "@/lib/auth/guards";
 import { createServiceClient } from "@/lib/supabase/server";
 import { svcRpc, type SvcResult } from "@/lib/services/db";
+import { sendPortalInvite } from "@/lib/services/portal-invite-core";
 import { loadPortalHost, portalUrl } from "@/lib/portal-admin/load";
-import { sendTransactionalEmail } from "@/lib/email/send";
-import { portalInviteEmail } from "@/lib/email/templates";
-import { resolveBrand } from "@/lib/brand";
 import { workspaceResendDomains } from "@/lib/email/resend-domains";
 import { portalSenderProblem, verifiedSenderDomains } from "@/lib/portal-admin/sender";
 
@@ -77,49 +75,16 @@ export type InviteOutcome = "sent" | "no_host" | "no_email" | "email_conflict" |
 export async function inviteToPortal(contactId: string): Promise<SvcResult<{ outcome: InviteOutcome; retryAfterSeconds?: number }>> {
   const ctx = await getPermissionAction("portal.accounts");
   if (!ctx || !UUID.test(contactId)) return NOT_ALLOWED;
-  const service = await createServiceClient();
-  const { host, welcome, fromEmail } = await loadPortalHost(service, ctx.workspace.id);
-  if (!host) return { ok: true, data: { outcome: "no_host" } };
   // El alcance se mira con la sesión; el token lo pide el servidor (00500): con la sesión, cualquiera con el permiso
   // podía llevarse el link sin que saliera el email y entrar al portal como el estudiante.
   const scope = await svcRpc<boolean>(ctx.supabase, "can_view_as_student", { p_workspace_id: ctx.workspace.id, p_contact_id: contactId });
   if (!scope.ok || scope.data !== true) return NOT_ALLOWED;
-  const res = await svcRpc<{ status: string; token?: string; email?: string; account_id?: string; retry_after_seconds?: number }>(service, "portal_admin_invite_issue", {
-    p_workspace_id: ctx.workspace.id,
-    p_contact_id: contactId,
-    p_actor_user_id: ctx.user.id,
-  });
+  // La invitación en sí (token, email desde el remitente del portal) vive en el núcleo: la comparte el paso
+  // «Dar acceso al portal» de Automatizaciones.
+  const res = await sendPortalInvite({ service: await createServiceClient(), workspace: ctx.workspace, contactId, actorUserId: ctx.user.id });
   if (!res.ok) return res;
-  const d = res.data;
-  if (d.status !== "ok" || !d.token || !d.email) {
-    return { ok: true, data: { outcome: (d.status as InviteOutcome) ?? "email_failed", retryAfterSeconds: d.retry_after_seconds } };
-  }
-  const { data: contact } = await ctx.supabase.from("contacts").select("display_name").eq("id", contactId).eq("workspace_id", ctx.workspace.id).maybeSingle();
-  const content = portalInviteEmail({
-    workspaceName: ctx.workspace.name,
-    inviteUrl: portalUrl(host, `/entrar/invitacion/${d.token}`),
-    studentName: (contact as { display_name?: string | null } | null)?.display_name ?? null,
-    subject: welcome.invite_subject,
-    body: welcome.invite_body,
-    brand: resolveBrand(ctx.workspace),
-  });
-  const sent = await sendTransactionalEmail({
-    workspaceId: ctx.workspace.id,
-    to: d.email,
-    subject: content.subject,
-    html: content.html,
-    kind: "portal_invite",
-    relatedEntityType: "contact",
-    relatedEntityId: contactId,
-    contactId,
-    createdBy: ctx.user.id,
-    category: "transactional",
-    // «Enviar desde» de Ajustes del portal: su dominio se comprobó verificado al guardarlo.
-    fromOverride: fromEmail,
-  });
   revalidatePath(`/dashboard/clientes/c/${contactId}`);
-  if (!sent.ok) return { ok: true, data: { outcome: sent.reason === "not_configured" ? "email_not_configured" : "email_failed" } };
-  return { ok: true, data: { outcome: "sent" } };
+  return { ok: true, data: { outcome: res.data.outcome as InviteOutcome, retryAfterSeconds: res.data.retryAfterSeconds } };
 }
 
 export async function suspendPortalAccount(contactId: string, accountId: string, reason: string): Promise<SvcResult<null>> {

@@ -3,7 +3,7 @@
  * Lo puro de las acciones de Servicios en Automatizaciones: los tipos, las etiquetas y lo que dice el paso. Lo usan el
  * lienzo y el simulador (que corren en el navegador); la ejecución vive en `service-actions.ts` (solo servidor).
  */
-export const SERVICE_ACTION_TYPES = ["svc_complete_step", "svc_change_phase", "svc_start_challenge", "svc_extend_service", "svc_pause_service", "svc_issue_certificate"] as const;
+export const SERVICE_ACTION_TYPES = ["svc_complete_step", "svc_change_phase", "svc_start_challenge", "svc_extend_service", "svc_pause_service", "svc_issue_certificate", "svc_portal_invite"] as const;
 export type ServiceActionType = (typeof SERVICE_ACTION_TYPES)[number];
 
 export interface ServiceActionData {
@@ -34,6 +34,8 @@ export function serviceActionDetail(type: ServiceActionType, data: ServiceAction
       return "pausaría el servicio";
     case "svc_issue_certificate":
       return "emitiría el certificado del servicio";
+    case "svc_portal_invite":
+      return "le mandaría la invitación al portal (si todavía no entró)";
   }
 }
 
@@ -44,4 +46,5 @@ export const SERVICE_ACTION_LABELS: Record<ServiceActionType, string> = {
   svc_extend_service: "Extender servicio",
   svc_pause_service: "Pausar servicio",
   svc_issue_certificate: "Emitir certificado",
+  svc_portal_invite: "Dar acceso al portal",
 };
