@@ -10,6 +10,7 @@ import { workspaceMethods } from "@/lib/sales/workspace-methods";
 import { hasSalesAllScope } from "@/lib/sales/wizard/load";
 import { sanitizeSearch } from "@/lib/url-params";
 import { getWorkspaceMembers } from "@/lib/workspace-members";
+import { groupByLabel, variantIdsWithLabel, variantLabelOptions } from "@/lib/catalog/variant-labels";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,22 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
   const methods = workspaceMethods(workspace);
   const today = localToday(new Date(), w.timezone ?? "UTC");
 
+  // Las variantes con sus etiquetas (00546): las opciones de los filtros y, si hace falta, la etiqueta pedida.
+  const variantsPromise = supabase.from("product_variants").select("id, product_id, name, labels").eq("workspace_id", workspace.id).order("name");
+  const grouping = filters.groupBy === "etiqueta";
+  // Agrupar por etiqueta necesita la variante de la venta de cada pago (del snapshot), leída con la sesión (la RLS decide).
+  const saleVariantsPromise = grouping
+    ? fetchAllPages(
+        (a, b) =>
+          supabase.from("sales").select("id, variant_id:product_snapshot->>variant_id").eq("workspace_id", workspace.id).order("id").range(a, b) as unknown as PromiseLike<
+            PageResult<{ id: string; variant_id: string | null }>
+          >,
+      )
+    : Promise.resolve(null);
+  const variants = await variantsPromise;
+  const variantRows = variants.data ?? [];
+  const labelVariantIds = variantIdsWithLabel(variantRows, filters.label);
+
   // El vendedor y la búsqueda se resuelven a las ventas que cumplen (las que esta persona ve).
   let saleIds: string[] | null = null;
   const intersect = (ids: string[]) => { saleIds = saleIds === null ? ids : saleIds.filter((id) => ids.includes(id)); };
@@ -43,11 +60,14 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
     intersect((data ?? []).map((s) => s.id));
   }
   // Producto y variante salen del SNAPSHOT de la venta (como en Ventas): una venta de un producto archivado sigue apareciendo.
-  if (filters.productId || filters.variantId) {
+  // La etiqueta se resuelve a las variantes que la tienen HOY; ninguna = ningún pago.
+  if (labelVariantIds && labelVariantIds.length === 0) intersect([]);
+  else if (filters.productId || filters.variantId || labelVariantIds) {
     const res = await fetchAllPages((a, b) => {
       let q = supabase.from("sales").select("id").eq("workspace_id", workspace.id);
       if (filters.productId) q = q.eq("product_snapshot->>product_id", filters.productId);
       if (filters.variantId) q = q.eq("product_snapshot->>variant_id", filters.variantId);
+      if (labelVariantIds) q = q.in("product_snapshot->>variant_id", labelVariantIds);
       return q.order("id").range(a, b) as unknown as PromiseLike<PageResult<{ id: string }>>;
     });
     // Si la consulta falla no se muestra nada de más: lista vacía.
@@ -81,7 +101,7 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
   const month = monthRange(today);
   const from = (filters.page - 1) * PAYMENTS_PAGE_SIZE;
   const head = () => supabase.from("payments").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id);
-  const [page, totalsRes, thisWeek, overdue, paidMonth, uncollectible, members, products, variants] = await Promise.all([
+  const [page, totalsRes, thisWeek, overdue, paidMonth, uncollectible, members, products, saleVariants] = await Promise.all([
     filtered(supabase.from("payments").select(COLUMNS, { count: "exact" }).eq("workspace_id", workspace.id) as never as ReturnType<typeof head>)
       .order("due_date", { ascending: true })
       .order("created_at", { ascending: true })
@@ -89,9 +109,9 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
     // Los totales del pie son de TODAS las filas del filtro, brutos. PostgREST corta cada respuesta en 1.000 filas: se lee de a páginas.
     fetchAllPages(
       (a, b) =>
-        filtered(supabase.from("payments").select("status, amount, provider_fee_amount").eq("workspace_id", workspace.id) as never as ReturnType<typeof head>)
+        filtered(supabase.from("payments").select("sale_id, status, amount, provider_fee_amount").eq("workspace_id", workspace.id) as never as ReturnType<typeof head>)
           .order("id")
-          .range(a, b) as unknown as PromiseLike<PageResult<{ status: string; amount: number; provider_fee_amount: number | null }>>,
+          .range(a, b) as unknown as PromiseLike<PageResult<{ sale_id: string; status: string; amount: number; provider_fee_amount: number | null }>>,
     ),
     head().eq("status", "scheduled").gte("due_date", week.from).lte("due_date", week.to),
     head().eq("status", "overdue"),
@@ -100,7 +120,7 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
     getWorkspaceMembers(workspace.id),
     // Las opciones de los filtros Producto y Variante (las mismas que en Ventas).
     supabase.from("products").select("id, name").eq("workspace_id", workspace.id).order("name"),
-    supabase.from("product_variants").select("id, product_id, name").eq("workspace_id", workspace.id).order("name"),
+    saleVariantsPromise,
   ]);
 
   const payments = (page.data ?? []) as unknown as Row[];
@@ -112,6 +132,11 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
 
   const canManage = ctx.can("payments.manage");
   const totalsRows = totalsRes.rows;
+  const saleVariant = saleVariants && !saleVariants.error ? new Map(saleVariants.rows.map((s) => [s.id, s.variant_id])) : null;
+  const labelGroups =
+    grouping && saleVariant && !totalsRes.error
+      ? groupByLabel(totalsRows, (p) => saleVariant.get(p.sale_id) ?? null, variantRows, paymentsTotals, (t) => t.paid.gross)
+      : null;
   const data: PaymentsListData = {
     rows: payments.map((p) => {
       const sale = saleById.get(p.sale_id);
@@ -137,7 +162,9 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
     canDelete: ctx.can("payments.delete"),
     members: members.map((m) => ({ id: m.userId, name: m.name })),
     products: products.data ?? [],
-    variants: variants.data ?? [],
+    variants: variantRows,
+    labelOptions: variantLabelOptions(variantRows),
+    labelGroups,
     enabledMethods: methods.enabledKeys,
     methods: methods.defs,
     today,

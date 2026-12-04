@@ -27,6 +27,8 @@ interface SaleMoney {
   final_amount: unknown;
   /** Solo hace falta con `withSummaries`. */
   sale_date?: string;
+  /** La variante del snapshot (`variant_id:product_snapshot->>variant_id`): solo para agrupar por etiqueta. */
+  variant_id?: string | null;
 }
 interface PaymentMoney {
   sale_id: string;
@@ -73,6 +75,7 @@ export async function computeSalesTotals(
         paid: salePaidAmount,
         pending: salePending,
         nextDue: nextPayment(payments)?.dueDate ?? null,
+        ...(sale.variant_id !== undefined ? { variantId: sale.variant_id } : {}),
       });
     }
   }

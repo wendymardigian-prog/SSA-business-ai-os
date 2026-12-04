@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import { createVariant, updateVariant } from "@/lib/actions/products";
+import { createVariant, listVariantLabels, updateVariant } from "@/lib/actions/products";
 import { variantTiming } from "@/lib/catalog/products";
 import { BILLING_INTERVAL_LABELS, DURATION_LABELS, DURATION_TYPES, EVENT_DURATION_TYPES, BILLING_INTERVALS } from "@/lib/catalog/variants";
 import { ContentDialog, DialogField, fieldInput } from "@/components/content/dialog";
+import { CategoryInput } from "@/components/ui/category-input";
 
 export interface VariantFormValues {
   id?: string;
@@ -18,6 +19,8 @@ export interface VariantFormValues {
   billingType: string;
   billingInterval: string;
   priceUsd: string;
+  /** Las etiquetas (00546): agrupan las métricas de Ventas y Pagos. */
+  labels: string[];
 }
 
 export const EMPTY_VARIANT_FORM: VariantFormValues = {
@@ -28,6 +31,7 @@ export const EMPTY_VARIANT_FORM: VariantFormValues = {
   billingType: "one_time",
   billingInterval: "",
   priceUsd: "",
+  labels: [],
 };
 
 /** Lo que arranca el formulario de una variante nueva: un evento no puede durar «de por vida». */
@@ -62,6 +66,17 @@ export function VariantDialog({
   const [pending, start] = useTransition();
   const editing = !!initial.id;
   const set = (patch: Partial<VariantFormValues>) => setForm((f) => ({ ...f, ...patch }));
+  // Las etiquetas que ya usan las demás variantes del negocio: se piden al abrir (si fallan, se escribe a mano igual).
+  const [labelSuggestions, setLabelSuggestions] = useState<Array<{ name: string; count: number }>>([]);
+  useEffect(() => {
+    let alive = true;
+    listVariantLabels()
+      .then((list) => alive && setLabelSuggestions(list))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   function submit() {
     setError(null);
@@ -73,6 +88,7 @@ export function VariantDialog({
         eventDate: timing === "event" ? form.eventDate : "",
         billingType: form.billingType,
         billingInterval: form.billingType === "recurring" ? form.billingInterval : "",
+        labels: form.labels,
       };
       const result = editing
         ? await updateVariant({ id: initial.id!, ...common })
@@ -161,6 +177,19 @@ export function VariantDialog({
             </select>
           </DialogField>
         )}
+      </div>
+
+      <div>
+        <p className="mb-1.5 text-xs font-semibold">Etiquetas</p>
+        <CategoryInput
+          values={form.labels}
+          onChange={(labels) => set({ labels })}
+          suggestions={labelSuggestions}
+          label="Etiquetas"
+          noun={["variante", "variantes"]}
+          item="etiqueta"
+        />
+        <p className="mt-1.5 text-[11px] text-muted-foreground">Agrupan varias variantes en las métricas de Ventas y Pagos. Podés poner varias.</p>
       </div>
 
       {!editing && (

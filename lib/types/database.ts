@@ -6103,6 +6103,7 @@ export interface Database {
           duration_type: "days" | "weeks" | "months" | "lifetime";
           duration_value: number | null;
           event_date: string | null;
+          labels: string[];
           billing_type: "one_time" | "recurring";
           billing_interval: "monthly" | "quarterly" | "yearly" | null;
           display_order: number;
@@ -6121,6 +6122,7 @@ export interface Database {
           duration_type?: "days" | "weeks" | "months" | "lifetime";
           duration_value?: number | null;
           event_date?: string | null;
+          labels?: string[];
           billing_type?: "one_time" | "recurring";
           billing_interval?: "monthly" | "quarterly" | "yearly" | null;
           display_order?: number;
@@ -6134,6 +6136,7 @@ export interface Database {
           duration_type?: "days" | "weeks" | "months" | "lifetime";
           duration_value?: number | null;
           event_date?: string | null;
+          labels?: string[];
           billing_type?: "one_time" | "recurring";
           billing_interval?: "monthly" | "quarterly" | "yearly" | null;
           display_order?: number;

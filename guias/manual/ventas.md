@@ -10,7 +10,8 @@ cubre:
   - lib/sales/payment-plan.ts
   - lib/sales/fees.ts
   - lib/assignment/resolve.ts
-huella: 4ca325fbfe2c9893
+  - lib/catalog/variant-labels.ts
+huella: 7175e1566e6552ba
 ---
 # Ventas y pagos
 
@@ -35,6 +36,7 @@ Toda la plata se cuenta en dólares y se calcula en centavos enteros, así nunca
 2. Agregale una o más variantes. El precio vive en la variante, no en el producto. Una variante con precio cero no se puede vender.
 3. Según el tipo, la variante pide cosas distintas: un programa, una mentoría, un curso o un servicio piden una duración (empieza el día en que compra cada cliente, o puede ser de por vida); un evento pide una fecha fija y su duración; un producto no pide duración.
 4. Solo los productos activos aparecen al cargar una venta. Un producto se puede pasar a inactivo o discontinuado en vez de borrarlo.
+5. Si querés ver juntas las métricas de varias variantes (por ejemplo, todas las de «Alto ticket»), poneles una etiqueta en el campo «Etiquetas» de cada variante. Escribís una nueva o elegís una que ya usa otra variante, y una variante puede tener varias.
 
 ### Asignación automática de leads
 
@@ -73,6 +75,7 @@ En «Ajustes» → «General» → «Ventas y cobranza» se administran los mét
 
 - «Ventas» muestra la lista con filtros, buscador por contacto, columnas configurables y totales al pie. Las columnas «Fecha», «Monto», «Cobrado», «Pendiente» y «Próximo pago» se ordenan con un clic en el título. Al pasar el mouse por el pendiente se ve el detalle de lo que falta, por fecha.
 - La pestaña «Pagos» lista todos los pagos, con filtros por estado, método, fechas de vencimiento y de cobro, y los totales «Total cobrado», «Total programado» y «Total moroso».
+- Las dos tienen el filtro «Etiqueta de variante» y el botón «Agrupar» → «Etiqueta». El agrupado muestra arriba de la tabla un resumen con una fila por etiqueta: en Ventas, cantidad, vendido, cobrado y pendiente; en Pagos, cobrado, por cobrar, en mora y comisión. Tocar una fila filtra la tabla por esa etiqueta.
 
 ## Cómo decide por dentro
 
@@ -114,6 +117,14 @@ El servidor vuelve a leer el catálogo al guardar. Si el precio de la variante c
 Todos los días, desde las 3 de la mañana en la zona del negocio, el sistema pasa a moroso cada pago programado cuyo vencimiento quedó atrás de los días de gracia. Con gracia 0, el que vence hoy todavía no es moroso y el de ayer sí; con gracia 3, el de hace tres días no y el de hace cuatro sí. Los pagos de ventas canceladas, reembolsadas, en disputa o con suscripción cancelada no se tocan. Los días de gracia van de 0 a 60 y arrancan en 0.
 
 El atraso de un cobro se mide en días de calendario, en la zona del negocio, entre el vencimiento original y el día en que se cobró: «puntual», «+3 d» en ámbar, de 8 días en adelante en rojo, y en azul si se cobró antes.
+
+### Las etiquetas de las variantes
+
+- Una venta se agrupa con las etiquetas que su variante tiene hoy, no con las que tenía cuando se vendió. Si cambiás la etiqueta de una variante, sus ventas viejas pasan al grupo nuevo.
+- Las etiquetas se comparan sin tildes ni mayúsculas: «Alto ticket» y «alto TICKET» son la misma.
+- Una venta de una variante con dos etiquetas cuenta en las dos. Por eso la suma de las filas del resumen puede pasar el total, y la pantalla lo avisa. El total real es el del pie de la tabla.
+- Lo que no tiene etiqueta, o una venta sin variante, va a «Sin etiqueta», al final del resumen.
+- Filtrar por una etiqueta que ninguna variante tiene no muestra ninguna venta.
 
 ### El próximo pago
 
@@ -163,6 +174,9 @@ El barrido corre una vez por día y solo marca los pagos vencidos antes de hoy (
 
 **Cambié el precio de una variante. ¿Cambian las ventas viejas?**
 No. Cada venta guarda la foto del producto y del precio de cuando se cargó. El cambio de precio queda en el historial.
+
+**Cambié la etiqueta de una variante. ¿Cambian las ventas viejas?**
+Sí, a diferencia del precio. La etiqueta no se guarda en la venta: el agrupado usa la que tiene la variante hoy, así que las ventas viejas se reagrupan solas.
 
 **Cambié la comisión de un método de pago. ¿Se recalculan los cobros viejos?**
 No. Cada cobro congela su comisión. Si un cobro puntual quedó mal, usá «Corregir comisión» en ese pago.

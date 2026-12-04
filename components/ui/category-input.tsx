@@ -19,6 +19,7 @@ export function CategoryInput({
   suggestions,
   label = "Categorías",
   noun = ["automatización", "automatizaciones"],
+  item = "categoría",
 }: {
   values: string[];
   onChange: (values: string[]) => void;
@@ -27,6 +28,8 @@ export function CategoryInput({
   label?: string;
   /** Como se cuenta cada sugerencia: singular y plural ("1 formulario", "3 formularios"). */
   noun?: [string, string];
+  /** Cómo se llama cada una, en singular («categoría», «etiqueta»): para el texto de ayuda y el botón de quitar. */
+  item?: string;
 }) {
   const id = useId();
   const listId = `${id}-list`;
@@ -60,7 +63,7 @@ export function CategoryInput({
         {values.map((value) => (
           <span key={value} className="inline-flex h-7 max-w-[14rem] items-center gap-1 rounded-full bg-primary/10 px-2.5 text-xs font-medium text-primary-ink">
             <span className="truncate">{value}</span>
-            <button type="button" onClick={() => onChange(values.filter((v) => v !== value))} aria-label={`Quitar la categoría ${value}`} className="rounded-full p-0.5 hover:bg-primary/20">
+            <button type="button" onClick={() => onChange(values.filter((v) => v !== value))} aria-label={`Quitar la ${item} ${value}`} className="rounded-full p-0.5 hover:bg-primary/20">
               <X className="h-3 w-3" aria-hidden />
             </button>
           </span>
@@ -107,7 +110,7 @@ export function CategoryInput({
               onChange(values.slice(0, -1));
             }
           }}
-          placeholder={full ? `Máximo ${MAX_CATEGORIES}` : values.length === 0 ? "Escribí o elegí una categoría…" : "Agregar otra…"}
+          placeholder={full ? `Máximo ${MAX_CATEGORIES}` : values.length === 0 ? `Escribí o elegí una ${item}…` : "Agregar otra…"}
           className="min-w-[9rem] flex-1 bg-transparent px-1 py-1 text-sm outline-none disabled:cursor-not-allowed"
         />
       </div>

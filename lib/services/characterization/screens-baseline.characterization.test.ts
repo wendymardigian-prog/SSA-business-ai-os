@@ -42,6 +42,8 @@ describe("Productos: acciones del catálogo", () => {
         "createProduct",
         "createVariant",
         "duplicateVariant",
+        // Las sugerencias de etiquetas del diálogo de variante (00546): solo lee, con products.manage.
+        "listVariantLabels",
         "restoreProduct",
         "restoreVariant",
         "setProductStatus",
