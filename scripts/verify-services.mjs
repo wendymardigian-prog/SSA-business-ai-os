@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @plantilla-quitar(servicios)
 /**
- * Verificacion del modulo de Servicios (Corridas A1 y A2): bloques sv1, sv2, prd, ac, a2, a4, pc (00503), rp (00522), rls (00523) y ms (00524).
+ * Verificacion del modulo de Servicios (Corridas A1 y A2): bloques sv1, sv2, prd, ac, a2, a4, pc (00503), rp (00522), rls (00523), ms (00524) y evt (00547).
  *
  * Corre contra la base real con usuarios de verdad. Prueba lo que vitest no puede: que la BASE haga
  * cumplir las reglas (gemelas SQL = TS con los mismos casos, RLS por rol, la guardia SV003, el modulo
@@ -1265,6 +1265,64 @@ try {
     check(Number(ended?.t) > 0 && ended?.e === ended?.t, "al terminar el servicio sus series terminan", JSON.stringify(ended));
     const privs = sql(`SELECT has_function_privilege('anon', 'app_servicio.svc_end_series(uuid,text)', 'EXECUTE') a, has_function_privilege('anon', 'app_servicio.svc_set_item_series(uuid,jsonb)', 'EXECUTE') b`)[0];
     check(privs?.a === false && privs?.b === false, "anon no ejecuta svc_end_series ni svc_set_item_series", JSON.stringify(privs));
+  }
+
+  // ── evt: un Evento con fecha empieza su servicio en la fecha del evento (00547) ─────────────────────────
+  if (run("evt") && sql(`SELECT pg_get_functiondef('app_servicio.svc_create_service(jsonb)'::regprocedure) LIKE '%00547%' AS ok`)[0]?.ok) {
+    console.log("\nevt · Un Evento con fecha empieza en la fecha del evento (00547)");
+    if (sql(`SELECT services_enabled FROM public.workspaces WHERE id = ${lit(ws.id)}`)[0]?.services_enabled !== true) sql(`SELECT app_servicio.set_module_enabled(${lit(ws.id)}, true) r`);
+    const { data: evProd } = await svc.from("products").insert({ workspace_id: ws.id, name: "zz-test Evento", product_type: "evento" }).select("id").single();
+    const mkEv = async (name, eventDate) =>
+      (await svc.from("product_variants").insert({ workspace_id: ws.id, product_id: evProd.id, name, price: 1000, duration_type: "days", duration_value: 2, event_date: eventDate }).select("id").single()).data;
+    const evSnap = (variantId, eventDate) => ({ ...snapshot(variantId), product_id: evProd.id, product_name: "zz-test Evento", product_type: "evento", duration_type: "days", duration_value: 2, event_date: eventDate });
+    const FUTURE = "2027-03-10";
+    const PAST = "2026-01-10";
+    const plus1 = (d) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+    // Al cobrarse, con la regla «La fecha del pago».
+    const vEv = await mkEv("zz-test con fecha", FUTURE);
+    setSettings(vEv.id, createRule("any_payment"));
+    const cEv = await newContact("evento al cobrarse");
+    const saleEv = await createSale(cEv.id, vEv.id, [sched("full", 1000)], { financing_type: "full", product_snapshot: evSnap(vEv.id, FUTURE) });
+    await markPaid((await paymentsOf(saleEv))[0].id);
+    const sEv = servicesOfSale(saleEv);
+    check(sEv.length === 1 && sEv[0].starts_on === FUTURE && sEv[0].ends_on === plus1(FUTURE), "al cobrarse con «fecha del pago» arranca en la fecha del evento y dura lo de la variante", JSON.stringify(sEv));
+
+    // A mano, aunque se mande otra fecha.
+    const cMan = await newContact("evento a mano");
+    const sMan = sql(`SELECT app_servicio.svc_create_service(jsonb_build_object('contact_id', ${lit(cMan.id)}, 'variant_id', ${lit(vEv.id)}, 'origin', 'manual', 'origin_reason', 'zz-test', 'owner_user_id', ${lit(member.id)}, 'starts_on', ${lit(hoy)})) id`)[0]?.id;
+    check(sql(`SELECT starts_on::text s FROM app_servicio.services WHERE id = ${lit(sMan)}`)[0]?.s === FUTURE, "a mano con otra fecha igual arranca en la fecha del evento");
+
+    // Por confirmar y confirmado con otra fecha.
+    setSettings(vEv.id, { ...createRule("any_payment"), confirm: true });
+    const cConf = await newContact("evento por confirmar");
+    const saleConf = await createSale(cConf.id, vEv.id, [sched("full", 1000)], { financing_type: "full", product_snapshot: evSnap(vEv.id, FUTURE) });
+    await markPaid((await paymentsOf(saleConf))[0].id);
+    const [pend] = servicesOfSale(saleConf);
+    check(pend?.status === "pending_confirmation", "con «pedir confirmación» queda por confirmar", JSON.stringify(pend));
+    sql(`SELECT app_servicio.svc_confirm_service(${lit(pend.id)}, ${lit(hoy)}::date, ${lit(member.id)}::uuid)`);
+    const conf = sql(`SELECT status, starts_on::text s, ends_on::text e FROM app_servicio.services WHERE id = ${lit(pend.id)}`)[0];
+    check(conf?.status === "active" && conf?.s === FUTURE && conf?.e === plus1(FUTURE), "al confirmar con otra fecha queda la del evento", JSON.stringify(conf));
+
+    // Un evento que ya pasó: igual su fecha.
+    const vPast = await mkEv("zz-test ya pasó", PAST);
+    const cPast = await newContact("evento pasado");
+    const sPast = sql(`SELECT app_servicio.svc_create_service(jsonb_build_object('contact_id', ${lit(cPast.id)}, 'variant_id', ${lit(vPast.id)}, 'origin', 'manual', 'origin_reason', 'zz-test', 'owner_user_id', ${lit(member.id)})) id`)[0]?.id;
+    check(sql(`SELECT starts_on::text s FROM app_servicio.services WHERE id = ${lit(sPast)}`)[0]?.s === PAST, "un evento que ya pasó arranca igual en su fecha");
+
+    // Sin fecha cargada: como siempre (la que llega).
+    const vNo = await mkEv("zz-test sin fecha", null);
+    if (vNo?.id) {
+      const cNo = await newContact("evento sin fecha");
+      const sNo = sql(`SELECT app_servicio.svc_create_service(jsonb_build_object('contact_id', ${lit(cNo.id)}, 'variant_id', ${lit(vNo.id)}, 'origin', 'manual', 'origin_reason', 'zz-test', 'owner_user_id', ${lit(member.id)}, 'starts_on', ${lit(hoy)})) id`)[0]?.id;
+      check(sql(`SELECT starts_on::text s FROM app_servicio.services WHERE id = ${lit(sNo)}`)[0]?.s === hoy, "un evento sin fecha usa la fecha que llega, como antes");
+    }
+
+    // Los otros tipos no cambian: un Programa a mano con fecha usa esa fecha.
+    const cProg = await newContact("programa no cambia");
+    const sProg = sql(`SELECT app_servicio.svc_create_service(jsonb_build_object('contact_id', ${lit(cProg.id)}, 'variant_id', ${lit(vPlain.id)}, 'origin', 'manual', 'origin_reason', 'zz-test', 'owner_user_id', ${lit(member.id)}, 'starts_on', '2026-11-20')) id`)[0]?.id;
+    check(sql(`SELECT starts_on::text s FROM app_servicio.services WHERE id = ${lit(sProg)}`)[0]?.s === "2026-11-20", "un Programa sigue usando la fecha que llega");
+    check(sql(`SELECT count(*)::int n FROM public.audit_log WHERE action = 'svc.hook_failed' AND workspace_id = ${lit(ws.id)}`)[0]?.n === 0, "ningún enganche falló");
   }
 
   console.log("\nHuellas de las funciones protegidas");
