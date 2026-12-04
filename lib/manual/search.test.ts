@@ -91,3 +91,17 @@ describe("searchManual", () => {
     expect(normalizeWords("¿Cómo funciona la Atribución?")).toEqual(["atribucion"]);
   });
 });
+
+describe("la guía de conexiones como fuente de ayuda", () => {
+  it("se parte por secciones y se encuentra al buscar", async () => {
+    const { parseGuide } = await import("./parse");
+    const { readHelpGuides } = await import("./load");
+    const guide = parseGuide("g", "Guía", "# Guía\n\nIntro.\n\n## WhatsApp\n\nEscaneá el QR.\n\n---\n\n## Vacía\n\n---\n");
+    expect(guide.sections.map((s) => s.heading)).toEqual(["WhatsApp"]);
+    expect(guide.intro).toBe("Intro.");
+    const real = readHelpGuides();
+    expect(real.map((g) => g.slug)).toEqual(["conexiones"]);
+    const hits = searchManual(real, { consulta: "conectar whatsapp evolution" });
+    expect(hits.kind).toBe("hits");
+  });
+});

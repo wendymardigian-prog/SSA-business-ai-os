@@ -101,3 +101,25 @@ export function parseChapter(slug: string, text: string): ManualChapter {
 
 /** Las secciones que tiene que tener todo capítulo, en este orden. */
 export const REQUIRED_SECTIONS = ["Para qué sirve", "Cómo se usa", "Cómo decide por dentro", "Preguntas frecuentes", "Qué no hace"] as const;
+
+/**
+ * Una guía suelta (por ejemplo `guias/conexiones.md`) como si fuera un capítulo, para que la ayuda la busque igual que
+ * al manual. No tiene encabezado `---`: el título sale del parámetro y del primer `# `, y las secciones de los `## `.
+ * No lleva huella ni `cubre` (no explica reglas del código) y por eso no pasa por los tests de estructura del manual.
+ */
+export function parseGuide(slug: string, titulo: string, text: string, resumen = ""): ManualChapter {
+  const normalized = text.replace(/\r\n/g, "\n");
+  const parts = normalized.split(/^## /m);
+  const intro = parts[0].replace(/^# .*\n?/m, "").trim();
+  const sections: ManualSection[] = parts
+    .slice(1)
+    .map((part) => {
+      const nl = part.indexOf("\n");
+      const heading = (nl < 0 ? part : part.slice(0, nl)).trim();
+      // Los separadores `---` entre secciones no son contenido.
+      const body = (nl < 0 ? "" : part.slice(nl + 1)).replace(/^---\s*$/gm, "").trim();
+      return { heading, body };
+    })
+    .filter((s) => s.heading && s.body);
+  return { slug, titulo, resumen, pantallas: [], moduloPlantilla: null, cubre: [], huella: "", intro, sections };
+}

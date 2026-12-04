@@ -1,3 +1,4 @@
+import type { McpWorkspaceOption } from "@/lib/mcp/connection-types";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { BrandMark } from "@/components/brand-mark";
@@ -53,19 +54,22 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
     return <Message title="La autorización venció" body="Volvé a conectar desde la app: el pedido dura unos minutos." />;
   }
 
-  // Los negocios donde la persona puede usar el MCP (la base decide, con su sesión).
+  // Los negocios de la persona: en todos tiene el centro de ayuda; donde tiene «Usar el MCP», además datos y acciones
+  // (la base decide, con su sesión).
   const { data: memberships } = await supabase
     .from("workspace_members")
     .select("workspace_id, workspaces(name)")
     .eq("user_id", user.id)
     .order("created_at", { ascending: true });
-  const workspaces: { id: string; name: string }[] = [];
-  for (const m of (memberships ?? []) as { workspace_id: string; workspaces: { name: string } | null }[]) {
-    const { data: allowed } = await supabase.rpc("has_permission" as never, { p_workspace_id: m.workspace_id, p_key: "mcp.usar" } as never);
-    if (allowed === true) workspaces.push({ id: m.workspace_id, name: m.workspaces?.name ?? "—" });
-  }
+  const rows = (memberships ?? []) as { workspace_id: string; workspaces: { name: string } | null }[];
+  const workspaces: McpWorkspaceOption[] = await Promise.all(
+    rows.map(async (m) => {
+      const { data: allowed } = await supabase.rpc("has_permission" as never, { p_workspace_id: m.workspace_id, p_key: "mcp.usar" } as never);
+      return { id: m.workspace_id, name: m.workspaces?.name ?? "—", fullAccess: allowed === true };
+    }),
+  );
   if (workspaces.length === 0) {
-    return <Message title="Tu rol no puede usar el MCP" body="Pedile a un Owner o Admin que te dé el permiso «Usar el MCP» en Ajustes → Roles." />;
+    return <Message title="Tu cuenta no está en ningún negocio" body="Pedile a un Owner o Admin del negocio que te invite." />;
   }
 
   // Ya había dado su consentimiento a esta app: Supabase devuelve directo a dónde volver. La conexión ya existe o se

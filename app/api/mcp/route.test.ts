@@ -22,6 +22,7 @@ vi.mock("@/lib/workspace", () => ({ getActiveWorkspace: () => activeWorkspace() 
 vi.mock("@/lib/auth/guards", () => ({ getPermissionContext: () => permissionContext() }));
 vi.mock("@/lib/mcp/server", () => ({ buildMcpServer: (...a: unknown[]) => buildServer(...a) }));
 
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { currentIdentity } from "@/lib/request-identity";
 import { POST, GET, OPTIONS } from "./route";
 
@@ -44,7 +45,7 @@ beforeEach(() => {
     return { workspace: { id: "w1" } };
   });
   permissionContext.mockReset();
-  buildServer.mockReset();
+  buildServer.mockReset().mockImplementation(() => new McpServer({ name: "prueba", version: "1.0.0" }));
   seenIdentity.length = 0;
 });
 
@@ -69,13 +70,20 @@ describe("la puerta de /api/mcp", () => {
     expect(buildServer).not.toHaveBeenCalled();
   });
 
-  it("sin «Usar el MCP»: 403 y no se arma el servidor", async () => {
+  it("sin «Usar el MCP»: entra igual, pero el servidor se arma en modo «solo ayuda»", async () => {
     authenticate.mockResolvedValue(caller);
     permissionContext.mockResolvedValue({ can: (k: string) => k !== "mcp.usar", user: { id: "u1" }, workspace: { id: "w1" } });
     const res = await POST(req());
-    expect(res.status).toBe(403);
-    expect((await res.json()).error_description).toContain("Usar el MCP");
-    expect(buildServer).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect(buildServer).toHaveBeenCalledTimes(1);
+    expect(buildServer.mock.calls[0][1]).toBe("help");
+  });
+
+  it("con «Usar el MCP»: el servidor completo", async () => {
+    authenticate.mockResolvedValue(caller);
+    permissionContext.mockResolvedValue({ can: () => true, user: { id: "u1" }, workspace: { id: "w1" } });
+    await POST(req());
+    expect(buildServer.mock.calls[0][1]).toBe("full");
   });
 
   it("todo corre con la identidad de la conexión, y fuera del pedido no queda ninguna", async () => {

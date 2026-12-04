@@ -4,8 +4,17 @@ export interface McpConnectionView {
   clientName: string;
   workspaceId: string;
   workspaceName: string;
+  /** Con «Usar el MCP» en ese negocio: datos, acciones y ayuda. Sin él: solo el centro de ayuda. */
+  fullAccess: boolean;
   createdAt: string;
   lastUsedAt: string | null;
+}
+
+/** Un negocio que la persona puede elegir para la conexión (cualquiera donde es miembro). */
+export interface McpWorkspaceOption {
+  id: string;
+  name: string;
+  fullAccess: boolean;
 }
 
 /**

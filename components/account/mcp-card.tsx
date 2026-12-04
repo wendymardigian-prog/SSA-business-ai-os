@@ -3,15 +3,29 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { changeMcpConnectionWorkspace, disconnectMcpConnection } from "@/lib/actions/mcp-connections";
-import type { McpConnectionView } from "@/lib/mcp/connection-types";
+import type { McpConnectionView, McpWorkspaceOption } from "@/lib/mcp/connection-types";
 import { useViewerTimezone } from "@/components/dashboard-chrome";
 import { formatDateTime } from "@/components/contacts/ui";
 
 /**
- * Mi cuenta → Conexiones: conectar Claude (u otra app) por MCP (docs/mcp.md). Solo se dibuja con «Usar el MCP».
+ * Mi cuenta → Conexiones: conectar Claude (u otra app) por MCP (docs/mcp.md). La ve todo el equipo: sin «Usar el MCP»
+ * el conector es solo el centro de ayuda; con el permiso, además ve datos y hace cosas.
  * La dirección es la misma para todo el equipo: a cada persona la identifica su usuario al conectar, no la dirección.
  */
-export function McpCard({ url, cliName, connections, workspaces }: { url: string; cliName: string; connections: McpConnectionView[]; workspaces: { id: string; name: string }[] }) {
+export function McpCard({
+  url,
+  cliName,
+  fullAccess,
+  connections,
+  workspaces,
+}: {
+  url: string;
+  cliName: string;
+  /** ¿Tiene «Usar el MCP» en el negocio activo? */
+  fullAccess: boolean;
+  connections: McpConnectionView[];
+  workspaces: McpWorkspaceOption[];
+}) {
   const router = useRouter();
   const tz = useViewerTimezone();
   const [copied, setCopied] = useState(false);
@@ -51,7 +65,9 @@ export function McpCard({ url, cliName, connections, workspaces }: { url: string
     <div className="rounded-xl border border-border bg-card p-5">
       <h3 className="text-sm font-semibold">Conectar Claude (MCP)</h3>
       <p className="mt-0.5 text-xs text-muted-foreground">
-        Desde Claude (u otra app compatible con MCP) podés consultar, crear, editar y configurar todo lo que tu rol te permite. Lo delicado te pide confirmación y todo queda en el historial.
+        {fullAccess
+          ? "Desde Claude (u otra app compatible con MCP) podés preguntar cómo funciona el sistema y pedirle que consulte, cree, edite y configure todo lo que tu rol te permite. Lo delicado te pide confirmación y todo queda en el historial."
+          : "Desde Claude (u otra app compatible con MCP) podés preguntar cómo funciona el sistema y cómo se hace cada cosa, con el link a cada pantalla. Para que la IA vea datos o haga cambios por vos, tu rol necesita el permiso «Usar el MCP» (pedíselo a un Owner o Admin)."}
       </p>
 
       <div className="mt-4">
@@ -78,6 +94,24 @@ export function McpCard({ url, cliName, connections, workspaces }: { url: string
           </li>
           <li>Se abre una página del sistema: entrá con tu usuario si hace falta, elegí el negocio y tocá «Permitir».</li>
         </ol>
+        <p className="mt-2 text-muted-foreground">No hace falta instalar nada más.</p>
+      </details>
+
+      <details className="mt-2 text-xs">
+        <summary className="cursor-pointer font-medium">Qué le podés pedir</summary>
+        <ul className="mt-2 list-disc space-y-1.5 pl-5 text-muted-foreground">
+          <li>
+            <span className="font-medium text-foreground">Ayuda:</span> «¿Cómo se asigna un chat?», «¿por qué este lead no tiene anuncio?», «¿cómo conecto WhatsApp?». Responde con el manual del sistema y te da el link a la pantalla.
+          </li>
+          {fullAccess && (
+            <li>
+              <span className="font-medium text-foreground">Que lo haga:</span> «Agendale una reunión a Ana el martes», «¿cuántos leads entraron esta semana por anuncio?». Lo hace con tus permisos.
+            </li>
+          )}
+          <li>
+            <span className="font-medium text-foreground">Que te lo muestre:</span> «Mostrame dónde se cambian los permisos». Te da el link y los pasos; si usás la extensión Claude in Chrome, Claude puede abrir la pantalla y hacerlo a la vista.
+          </li>
+        </ul>
       </details>
 
       <div className="mt-4">
@@ -91,7 +125,7 @@ export function McpCard({ url, cliName, connections, workspaces }: { url: string
                 <div className="min-w-0">
                   <p className="font-medium">{c.clientName}</p>
                   <p className="text-muted-foreground">
-                    Conectada el {formatDateTime(c.createdAt, tz)}
+                    {c.fullAccess ? "" : "Solo ayuda · "}Conectada el {formatDateTime(c.createdAt, tz)}
                     {c.lastUsedAt ? ` · último uso ${formatDateTime(c.lastUsedAt, tz)}` : ""}
                   </p>
                 </div>
@@ -106,7 +140,7 @@ export function McpCard({ url, cliName, connections, workspaces }: { url: string
                     >
                       {workspaces.map((w) => (
                         <option key={w.id} value={w.id}>
-                          {w.name}
+                          {w.fullAccess ? w.name : `${w.name} (solo ayuda)`}
                         </option>
                       ))}
                     </select>

@@ -11,6 +11,7 @@ import { fail, ok } from "./result";
 import { findTable, loadTables } from "./schema";
 import { planQuery, queryInputShape, runQuery } from "./query";
 import { registerGuidedTools } from "./tools/guided";
+import { HELP_TOOL_NAMES, registerHelpTools } from "./tools/help";
 import { addTool } from "./register";
 import { switchConnectionWorkspace } from "./connections";
 
@@ -31,23 +32,50 @@ export interface McpEnv {
   clientName: string | null;
 }
 
-export const MCP_INSTRUCTIONS = `Este conector da acceso al sistema del negocio: CRM, bandeja de WhatsApp/Instagram/email, agenda, automatizaciones, contenido, broadcasts, la base de Conocimiento y los demás módulos que tenga este sistema.
+/** Cómo pedir ayuda y cómo mostrar en pantalla: igual en los dos modos. */
+const HELP_RULES = `Ayuda (centro de ayuda):
+- Ante cualquier pregunta sobre cómo funciona o cómo se usa el sistema («¿cómo hago…?», «¿por qué pasó…?», «¿qué significa…?»), usá «ayuda» ANTES de responder: es el manual del sistema y la guía de conexiones. Explicalo en lenguaje simple, decí de qué capítulo sale y no inventes reglas que el manual no dice.
+- Si la persona quiere verlo en pantalla, o algo no se puede hacer por el conector: dale el link de la pantalla («pantallas» o el que trae «ayuda») y los pasos numerados, con los nombres exactos de los botones.
+- Si tenés un navegador (por ejemplo Claude in Chrome), podés abrir ese link y hacerlo a la vista. La persona tiene que entrar ella al sistema (nunca escribas una contraseña) y, antes de guardar, enviar o borrar algo en pantalla, le preguntás.`;
+
+/** Las instrucciones del modo completo (quien tiene «Usar el MCP»). */
+export const MCP_INSTRUCTIONS = `Este conector da acceso al sistema del negocio: CRM, bandeja de WhatsApp/Instagram/email, agenda, automatizaciones, contenido, broadcasts, la base de Conocimiento y los demás módulos que tenga este sistema. Además es su centro de ayuda.
 
 Todo corre con los permisos de la persona conectada: si algo no aparece o da «no tenés acceso», es su rol.
 
 Cómo trabajar:
 1. Empezá por negocio_actual (y mis_permisos si dudás de lo que puede hacer).
 2. Para leer datos: listar_tablas → describir_tabla → consultar (con columnas explícitas). Para análisis, agrupar_por y metricas. El Owner tiene además sql_owner (solo lectura).
-3. Para hacer algo: primero fijate si hay una herramienta guiada; si no, listar_acciones (buscá por palabras) → describir_accion → ejecutar_accion.
+3. Para hacer algo: hacelo por el conector, que es más rápido y seguro que la pantalla. Primero fijate si hay una herramienta guiada; si no, listar_acciones (buscá por palabras) → describir_accion → ejecutar_accion.
 4. Las acciones delicadas (borrar, enviar, invitar, permisos, publicar) devuelven primero un resumen y un token: mostrale el resumen a la persona y, solo si está de acuerdo, repetí la llamada con el token en «confirmacion».
-5. Respondé en español rioplatense (vos). Las fechas de la base están en UTC; la persona las ve en su zona horaria.`;
+5. Respondé en español rioplatense (vos). Las fechas de la base están en UTC; la persona las ve en su zona horaria.
+
+${HELP_RULES}`;
+
+/** Las instrucciones del modo «solo ayuda» (quien no tiene «Usar el MCP»). */
+export const MCP_HELP_INSTRUCTIONS = `Este conector es el centro de ayuda del sistema del negocio (CRM, bandeja, agenda, automatizaciones, contenido y los demás módulos que tenga).
+
+Con el rol de esta persona el conector es SOLO de ayuda: explica cómo funciona y cómo se usa el sistema y da el link a cada pantalla, pero no lee datos del negocio ni hace cambios. Si pide que hagas algo, explicale los pasos y dale el link; para que la IA lo haga por ella hace falta el permiso «Usar el MCP» (se lo da un Owner o Admin en Ajustes → Equipo y roles).
+
+Respondé en español rioplatense (vos).
+
+${HELP_RULES}`;
+
+/** Las herramientas del modo «solo ayuda». Ninguna lee ni cambia datos del negocio (`mcp.test.ts` lo fija). */
+export const HELP_MODE_TOOLS = ["negocio_actual", "cambiar_negocio", "mis_permisos", ...HELP_TOOL_NAMES] as const;
+
+export type McpMode = "full" | "help";
 
 function text(lines: (string | null | undefined)[]): CallToolResult {
   return { content: [{ type: "text", text: lines.filter((l) => l !== null && l !== undefined).join("\n") }] };
 }
 
-export function buildMcpServer(env: McpEnv): McpServer {
-  const server = new McpServer({ name: brandName(), version: "1.0.0" }, { instructions: MCP_INSTRUCTIONS });
+/**
+ * El servidor de un pedido. `full`: todo (quien tiene «Usar el MCP»). `help`: solo el negocio, los permisos y el centro
+ * de ayuda, para el resto del equipo. Lo decide la ruta en cada pedido.
+ */
+export function buildMcpServer(env: McpEnv, mode: McpMode = "full"): McpServer {
+  const server = new McpServer({ name: brandName(), version: "1.0.0" }, { instructions: mode === "help" ? MCP_HELP_INSTRUCTIONS : MCP_INSTRUCTIONS });
   const { ctx } = env;
 
   // ─── Negocio y permisos ─────────────────────────────────────────────────────────────────────────────────────
@@ -66,6 +94,7 @@ export function buildMcpServer(env: McpEnv): McpServer {
         rol: ctx.role,
         rol_personalizado: ctx.roleId,
         app_conectada: env.clientName,
+        acceso: ctx.can("mcp.usar") ? "completo: datos, acciones y ayuda" : "solo ayuda (para ver datos o hacer cambios hace falta el permiso «Usar el MCP»)",
       }),
   );
 
@@ -74,7 +103,7 @@ export function buildMcpServer(env: McpEnv): McpServer {
     "cambiar_negocio",
     {
       title: "Cambiar de negocio",
-      description: "Pasa esta conexión a otro negocio donde la persona es miembro y tiene «Usar el MCP». Sin negocio_id, lista los disponibles. Vale desde el próximo pedido.",
+      description: "Pasa esta conexión a otro negocio donde la persona es miembro (donde no tiene «Usar el MCP», queda solo la ayuda). Sin negocio_id, lista los disponibles con su acceso. Vale desde el próximo pedido.",
       inputSchema: { negocio_id: z.string().uuid().optional() },
     },
     async ({ negocio_id }) => {
@@ -100,6 +129,9 @@ export function buildMcpServer(env: McpEnv): McpServer {
       });
     },
   );
+
+  registerHelpTools(server, env);
+  if (mode === "help") return server;
 
   // ─── Datos ──────────────────────────────────────────────────────────────────────────────────────────────────
   addTool(

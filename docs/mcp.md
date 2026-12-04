@@ -4,10 +4,15 @@ Cada persona del equipo puede conectar Claude (u otra app que hable MCP) al sist
 le permite**: consultar y analizar datos, crear y editar, configurar, mandar mensajes, subir documentos a Conocimiento…
 Es el mismo sistema de permisos de las pantallas: si algo no se puede hacer con el mouse, tampoco por el MCP.
 
+Además es el **centro de ayuda** del sistema, para **todo el equipo**: cómo funciona y cómo se usa cada módulo (el
+manual de `guias/manual/` y `guias/conexiones.md`) y el link a cada pantalla. Sin skills ni nada que instalar: todo
+viaja en el conector (herramientas, instrucciones del servidor y prompts).
+
 ## Cómo se conecta una persona
 
-1. En el sistema: **Mi cuenta → Conexiones → «Conectar Claude (MCP)»**. La tarjeta solo aparece si el rol tiene
-   **«Usar el MCP»** (`mcp.usar`, Ajustes → Roles, en «Agente de IA»). Owner y Admin lo tienen siempre.
+1. En el sistema: **Mi cuenta → Conexiones → «Conectar Claude (MCP)»**. La tarjeta la ve todo el equipo. Con
+   **«Usar el MCP»** (`mcp.usar`, Ajustes → Roles, en «Agente de IA»; Owner y Admin lo tienen siempre) el conector es
+   completo; sin él, es **solo ayuda**.
 2. Copiá la dirección del conector: `https://<dominio principal>/api/mcp`. Es **la misma para todo el equipo**.
 3. En Claude: Configuración → Conectores → Agregar conector personalizado → pegar → «Conectar».
    En Claude Code: `claude mcp add --transport http <nombre> https://<dominio>/api/mcp` y después `/mcp` (la tarjeta
@@ -32,8 +37,9 @@ A la persona la identifica su inicio de sesión del paso 4, no la dirección: la
   Ahí `createClient()` usa el token de la persona en vez de las cookies y `getActiveWorkspace()` usa el negocio de la
   conexión (comprobando la membresía). Por eso **las 900+ acciones de `lib/actions` y las rutas de `/api/v1` corren sin
   cambios, con sus guards y la RLS**. Fuera de un pedido del MCP no hay identidad inyectada y todo sigue como siempre.
-- **«Usar el MCP» se mira en cada pedido**: quitarlo del rol corta en el pedido siguiente (403). Una conexión
-  desconectada da 401.
+- **«Usar el MCP» se mira en cada pedido** y decide el modo: con él, el servidor completo; sin él, el modo **«solo
+  ayuda»** (`buildMcpServer(env, "help")`). Quitarlo del rol cambia el modo en el pedido siguiente. Quien dejó de ser
+  miembro del negocio de la conexión recibe 403; una conexión desconectada, 401.
 - **Historial**: lo que se hace por el MCP queda en `audit_log` a nombre de la persona (`actor_type = user`) con
   `metadata.via = "mcp"` y `actor_label = "MCP · <app>"` (`logAudit` lo agrega solo).
 - **Sin estado**: un servidor MCP nuevo por pedido, respuesta JSON (`enableJsonResponse`), `maxDuration` 300 s.
@@ -47,10 +53,28 @@ A la persona la identifica su inicio de sesión del paso 4, no la dirección: la
 | `consultar` | Leer con la sesión (manda la RLS): columnas explícitas, filtros, orden, paginación; `agrupar_por` + `metricas` para análisis (hasta 50.000 filas). Por defecto filtra por el negocio activo |
 | `sql_owner` | Solo el Owner del negocio: SQL de solo lectura (`public.mcp_readonly_sql`, 00530) |
 | `listar_acciones`, `describir_accion`, `ejecutar_accion` | Cualquier acción de la app (el catálogo) |
+| `ayuda` | El centro de ayuda: busca en el manual y en la guía de conexiones (`loadHelpSources` + `searchManual`, lo mismo que `consultar_manual` del asistente). Cada resultado trae el link a las pantallas de su capítulo |
+| `pantallas` | Las pantallas que la persona puede abrir, con su link (`visibleScreens`: las mismas reglas del menú y de Ajustes) |
 | Guiadas | `subir_documento_conocimiento`, `estado_documentos`, `reuniones_sin_analizar`, `analizar_reuniones`, `agendar_reunion`, `mover_reunion`, `enviar_whatsapp`, `enviar_a_grupo`, `crear_automatizacion`, `publicar_automatizacion`, `ver_roles`, `cambiar_permisos_rol`, `invitar_persona`, `errores_del_sistema` |
 
 Las guiadas llaman por dentro a las mismas acciones (`executeCatalogAction`) o a los handlers de `/api/v1` en el mismo
 proceso (`callRoute`): mismos permisos, mismas validaciones.
+
+## Centro de ayuda y modo «solo ayuda»
+
+- **Herramientas** (`lib/mcp/tools/help.ts`, lógica pura en `lib/mcp/help.ts`): `ayuda` y `pantallas`, en los dos
+  modos. **Prompts** (`ayuda`, `hacelo_por_mi`, `mostrame_en_pantalla`): atajos que algunas apps muestran como
+  comandos; las instrucciones y las descripciones de las herramientas cargan el peso, porque no todas los muestran.
+- **Las instrucciones del servidor** (`MCP_INSTRUCTIONS` / `MCP_HELP_INSTRUCTIONS`) piden: ante «cómo funciona / cómo
+  hago», `ayuda` antes de responder, citar el capítulo y no inventar; para hacer algo, el conector primero (guiadas →
+  catálogo); si no se puede o la persona quiere verlo, el link y los pasos, y con un navegador (Claude in Chrome)
+  abrirlo, sin escribir contraseñas y preguntando antes de guardar, enviar o borrar.
+- **Modo «solo ayuda»** (quien no tiene `mcp.usar`): registra SOLO `HELP_MODE_TOOLS` (`negocio_actual`,
+  `cambiar_negocio`, `mis_permisos`, `ayuda`, `pantallas`). Ninguna lee datos del negocio ni ejecuta acciones;
+  `lib/mcp/help-mode.test.ts` fija la lista exacta.
+- **Conectar no pide el permiso**: el consentimiento, «Cambiar negocio» y `cambiar_negocio` aceptan cualquier negocio
+  donde la persona es miembro y marcan «solo ayuda» donde no tiene `mcp.usar`.
+- **El link de una pantalla** sale de `appUrl()` (el dominio principal: lo usa el equipo).
 
 ## El catálogo de acciones
 
@@ -88,6 +112,10 @@ solo `SELECT`/`WITH` sin `;` en el medio, 15 s y hasta 1.000 filas.
 - **`createClient()` y `getActiveWorkspace()` solo cambian dentro de `runWithIdentity`.** Fuera de un pedido del MCP
   leen las cookies como siempre (`lib/request-identity.test.ts`).
 - **El negocio de un pedido es el de la conexión.** Si la persona dejó de ser miembro, el pedido no cae a otro negocio.
+- **El modo «solo ayuda» no tiene ninguna herramienta que lea datos del negocio o ejecute acciones.** Una herramienta
+  nueva va al modo completo salvo que sea ayuda pura; sumarla a `HELP_MODE_TOOLS` cambia el test a propósito.
+- **La ayuda sale del manual** (`guias/manual/`): si cambia cómo funciona un módulo, se actualiza su capítulo en el
+  mismo cambio (es lo que responde el conector).
 - **Nunca se loguea el token, los argumentos ni el mensaje de error de una acción** (pueden traer datos personales).
 - **`mcp_connections` y `mcp_used_confirmations` las escribe solo el servidor.**
 - Un tipo exportado de una acción nueva va fuera del archivo `"use server"` (como `lib/mcp/connection-types.ts`).
@@ -97,7 +125,8 @@ solo `SELECT`/`WITH` sin `;` en el medio, 15 s y hasta 1.000 filas.
 1. Aplicar la migración `00530_mcp_connector` (aditiva).
 2. En el panel de Supabase: **Authentication → OAuth Server**: prenderlo, *Authorization path* `/oauth/consent` (sobre
    la Site URL, que tiene que ser el dominio principal de la app) y **Allow dynamic client registration**.
-3. Dar «Usar el MCP» a los roles que corresponda (Owner y Admin ya lo tienen).
+3. Dar «Usar el MCP» a los roles que corresponda (Owner y Admin ya lo tienen). El resto del equipo tiene igual el centro
+   de ayuda.
 
 ## Verificación
 

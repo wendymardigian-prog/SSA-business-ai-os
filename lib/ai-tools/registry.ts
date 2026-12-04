@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { createTaskCore } from "@/lib/tasks/core"; // @plantilla-quitar(tareas)
 import { searchKnowledgeForPerson } from "@/lib/knowledge/person-search";
-import { loadManual } from "@/lib/manual/load";
+import { loadHelpSources } from "@/lib/manual/load";
 import { searchManual } from "@/lib/manual/search";
 import { explainAttribution, type ExplainTouchRow } from "@/lib/attribution/explain";
 import { touchMetaIds } from "@/lib/attribution/meta-link";
@@ -179,7 +179,7 @@ const readManual: PersonToolDefinition<{ consulta?: string; capitulo?: string }>
   key: "consultar_manual",
   label: "Consultar el manual del sistema",
   description:
-    "Busca en el manual del sistema cómo funciona y cómo se usa cada módulo (contactos, bandeja, agenda, atribución, anuncios, automatizaciones, etc.). Sin parámetros devuelve el índice de capítulos; con «capitulo», ese capítulo; con «consulta», las secciones que coinciden. Usalo ante cualquier pregunta sobre el sistema y decí de qué capítulo sale la respuesta.",
+    "Busca en el manual del sistema cómo funciona y cómo se usa cada módulo (contactos, bandeja, agenda, atribución, anuncios, automatizaciones, etc.) y cómo se conecta cada servicio (capítulo «conexiones»). Sin parámetros devuelve el índice de capítulos; con «capitulo», ese capítulo; con «consulta», las secciones que coinciden. Usalo ante cualquier pregunta sobre el sistema y decí de qué capítulo sale la respuesta.",
   access: "read",
   // No toca datos del negocio: alcanza con poder usar el asistente.
   permission: "assistant.use",
@@ -190,7 +190,7 @@ const readManual: PersonToolDefinition<{ consulta?: string; capitulo?: string }>
   fields: [],
   summarize: (i) => (i.capitulo ? `Leer el capítulo «${i.capitulo}» del manual` : i.consulta ? `Buscar «${i.consulta}» en el manual` : "Ver el índice del manual"),
   async run(_ctx, input) {
-    const chapters = loadManual();
+    const chapters = loadHelpSources();
     if (chapters.length === 0) return { ok: false, code: "failed", message: "No pude leer el manual del sistema." };
     const result = searchManual(chapters, input);
     if (result.kind === "index") {

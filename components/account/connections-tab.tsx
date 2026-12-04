@@ -59,8 +59,8 @@ export async function ConnectionsTab() {
   const fathomView = fathomCardView({ hasApp: hasFathomApp, connection: mineFathom, mode: parseFathomSettings(mineFathom?.fathom_settings).mode, callsLast7d });
   // @plantilla-hasta(llamadas)
 
-  // Conector MCP (docs/mcp.md): solo con «Usar el MCP».
-  const mcp = ctx.can("mcp.usar") ? await listMyMcpConnections() : null;
+  // Conector MCP (docs/mcp.md): todo el equipo. Sin «Usar el MCP», el conector es solo el centro de ayuda.
+  const mcp = await listMyMcpConnections();
 
   return (
     <section aria-labelledby="mis-conexiones" className="space-y-4">
@@ -78,9 +78,13 @@ export async function ConnectionsTab() {
           status: calendarConnectionStatus({ id: c.id, status: c.status, granted_scopes: c.granted_scopes }),
         }))}
       />
-      {mcp && (
-        <McpCard url={mcpResourceUrl()} cliName={mcpCliName(brandName())} connections={mcp.ok ? mcp.connections : []} workspaces={mcp.ok ? mcp.workspaces : []} />
-      )}
+      <McpCard
+        url={mcpResourceUrl()}
+        cliName={mcpCliName(brandName())}
+        fullAccess={ctx.can("mcp.usar")}
+        connections={mcp.ok ? mcp.connections : []}
+        workspaces={mcp.ok ? mcp.workspaces : []}
+      />
       {/* @plantilla-desde(llamadas) */}
       {ctx.can("calls.view") && <MiFathomCard view={fathomView} connectionId={fathomConnectionId} flash={null} embedded />}
       {/* @plantilla-hasta(llamadas) */}
