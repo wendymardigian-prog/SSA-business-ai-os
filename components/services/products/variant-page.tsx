@@ -7,8 +7,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Copy, Loader2, Pencil } from "lucide-react";
 import { copyVariantSetup } from "@/lib/actions/services";
-import { serviceMode, type ServiceMode } from "@/lib/services/settings";
-import { MODE_LABELS } from "@/lib/services/screens/service-settings-form";
+import { hasManualTemplate, serviceMode, type ServiceMode } from "@/lib/services/settings";
+import { modeLabel } from "@/lib/services/screens/service-settings-form";
 import { VARIANT_TAB_LABELS, variantRowView, type VariantTabKey } from "@/lib/services/screens/product-cards";
 import type { ServiceProduct, ServiceVariant } from "@/lib/services/screens/load-products";
 import { ActionError } from "@/components/contacts/ui";
@@ -108,7 +108,7 @@ export function VariantPage({
             <span className="text-sm text-foreground">{row.priceLabel}</span>
             {tabs.length > 1 && (
               <>
-                <span className="text-sm text-muted-foreground">{MODE_LABELS[mode]}</span>
+                <span className="text-sm text-muted-foreground">{modeLabel(variant.serviceSettings)}</span>
                 <span className="text-sm text-muted-foreground">Portal: {row.portalLabel}</span>
               </>
             )}
@@ -146,15 +146,15 @@ export function VariantPage({
 
           <div role="tabpanel">
             {tab === "camino" &&
-              (mode === "create" ? (
+              (mode === "create" || hasManualTemplate(variant.serviceSettings) ? (
                 <JourneyEditor variantId={variant.id} template={variant.journeyTemplate} rev={variant.journeyTemplateRev} refs={refs} members={members} workflows={workflows} canEditFlows={can.flows} />
               ) : (
                 <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-                  {mode === "extend" ? "Usa el camino del servicio que extiende." : "Esta variante no crea servicio. Elegí «Crea un servicio» en la pestaña Servicio para armarle un camino."}
+                  {mode === "extend" ? "Usa el camino del servicio que extiende." : "Esta variante no crea servicios. Configurá su plantilla en la pestaña Servicio para armarle un camino."}
                 </p>
               ))}
             {tab === "servicio" && (
-              <ServiceSettingsPanel variantId={variant.id} productId={product.id} productType={product.type} eventDate={variant.eventDate} settings={variant.serviceSettings} rev={variant.serviceSettingsRev} members={members} siblings={siblings} />
+              <ServiceSettingsPanel variantId={variant.id} productId={product.id} productType={product.type} eventDate={variant.eventDate} durationType={variant.durationType} durationValue={variant.durationValue} settings={variant.serviceSettings} rev={variant.serviceSettingsRev} members={members} siblings={siblings} />
             )}
             {tab === "portal" && (
               <VariantPortalPanel

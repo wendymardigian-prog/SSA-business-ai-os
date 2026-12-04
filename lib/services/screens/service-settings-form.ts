@@ -7,6 +7,7 @@
  * validación es la de `validateServiceSettings`, gemela de la SQL.
  */
 import {
+  hasManualTemplate,
   serviceMode,
   type ServiceMode,
   type ServiceSettings,
@@ -15,6 +16,8 @@ import {
 
 export interface ServiceSettingsForm {
   mode: ServiceMode;
+  /** En «No crearlo solo»: si la plantilla está configurada (se crea a mano con ella, sin motivo). */
+  templateOn: boolean;
   // Crea
   rule: WhenRule;
   /** El porcentaje (percent) o el monto en dólares (amount). */
@@ -57,6 +60,7 @@ export function serviceSettingsForm(settings: unknown): ServiceSettingsForm {
   const ext = s.extend ?? {};
   return {
     mode,
+    templateOn: mode !== "none" || hasManualTemplate(s),
     rule: when.rule ?? "any_payment",
     ruleValue: when.value == null ? "" : String(when.value),
     confirm: s.confirm === true,
@@ -93,7 +97,12 @@ const num = (v: string): number | null => {
 /** El formulario como configuración: solo las claves del modo elegido. */
 export function toServiceSettings(f: ServiceSettingsForm): ServiceSettings {
   const closes = f.closesVariantIds.length ? { closes_variant_ids: f.closesVariantIds } : {};
-  if (f.mode === "none") return closes;
+  if (f.mode === "none") {
+    if (!f.templateOn) return closes;
+    // La plantilla de «No crearlo solo» (00548): fecha de inicio, responsable, semáforo y mora.
+    const tpl: ServiceSettings = { v: 1, mode: "none", ...closes, start: f.start, owner: ownerOf(f) };
+    return withLight(tpl, f);
+  }
   const out: ServiceSettings = { v: 1, mode: f.mode, ...closes };
   const when: NonNullable<ServiceSettings["when"]> = { rule: f.rule };
   if (f.rule === "percent" || f.rule === "amount") when.value = num(f.ruleValue);
@@ -102,15 +111,7 @@ export function toServiceSettings(f: ServiceSettingsForm): ServiceSettings {
   if (f.mode === "create") {
     out.confirm = f.confirm;
     out.start = f.start;
-    const owner: NonNullable<ServiceSettings["owner"]> = { mode: f.ownerMode };
-    if (f.ownerMode === "fixed") owner.user_id = f.ownerUserId || null;
-    if (f.ownerMode === "round_robin") owner.members = f.ownerMembers;
-    if (f.ownerMode === "conditions") {
-      owner.conditions = f.ownerConditions;
-      owner.members = f.ownerMembers;
-    }
-    owner.fallback_user_id = f.fallbackUserId || null;
-    out.owner = owner;
+    out.owner = ownerOf(f);
     out.renewal = f.renewal;
   } else {
     out.extend = {
@@ -122,6 +123,22 @@ export function toServiceSettings(f: ServiceSettingsForm): ServiceSettings {
       fallback_variant_id: f.fallbackVariantId || null,
     };
   }
+  return withLight(out, f);
+}
+
+function ownerOf(f: ServiceSettingsForm): NonNullable<ServiceSettings["owner"]> {
+  const owner: NonNullable<ServiceSettings["owner"]> = { mode: f.ownerMode };
+  if (f.ownerMode === "fixed") owner.user_id = f.ownerUserId || null;
+  if (f.ownerMode === "round_robin") owner.members = f.ownerMembers;
+  if (f.ownerMode === "conditions") {
+    owner.conditions = f.ownerConditions;
+    owner.members = f.ownerMembers;
+  }
+  owner.fallback_user_id = f.fallbackUserId || null;
+  return owner;
+}
+
+function withLight(out: ServiceSettings, f: ServiceSettingsForm): ServiceSettings {
   const red = num(f.overdueRedDays);
   if (red !== null) out.light = { overdue_red_days: red };
   if (f.overdueCut) out.overdue_cut = { enabled: true, days: num(f.overdueCutDays) ?? NaN, restore: f.overdueRestore };
@@ -132,8 +149,15 @@ export function toServiceSettings(f: ServiceSettingsForm): ServiceSettings {
 export const MODE_LABELS: Record<ServiceMode, string> = {
   create: "Crea un servicio",
   extend: "Extiende el servicio que ya tiene",
-  none: "No crea servicio",
+  none: "No lo crea solo",
 };
+
+/** «Al cobrarse» de una variante en `none`: con plantilla se crea a mano; sin plantilla, no crea servicios. */
+export function modeLabel(settings: unknown): string {
+  const mode = serviceMode(settings);
+  if (mode === "none") return hasManualTemplate(settings) ? "Se crea a mano" : "No crea servicio";
+  return MODE_LABELS[mode];
+}
 
 export const WHEN_RULE_LABELS: Record<WhenRule, string> = {
   any_payment: "Con el primer pago cobrado",

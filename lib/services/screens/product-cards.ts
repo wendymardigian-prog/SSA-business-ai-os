@@ -5,8 +5,8 @@
  * siempre y nada de esto se usa.
  */
 import { formatPriceUsd as formatUsd } from "@/lib/content/taxonomy";
-import { serviceMode, type ServiceMode } from "../settings";
-import { MODE_LABELS } from "./service-settings-form";
+import { hasManualTemplate, serviceMode, type ServiceMode } from "../settings";
+import { modeLabel } from "./service-settings-form";
 import { journeySummaryText } from "./journey-editor";
 import type { JourneyTemplate } from "../journey-template";
 
@@ -93,7 +93,7 @@ export interface VariantRowView {
   archived: boolean;
   priceLabel: string;
   mode: ServiceMode;
-  /** «Al cobrarse»: Crea un servicio · Extiende el servicio que ya tiene · No crea servicio. */
+  /** «Al cobrarse»: Crea un servicio · Extiende el servicio que ya tiene · Se crea a mano · No crea servicio. */
   modeLabel: string;
   /** «4 fases · 17 pasos · 84 días», «Sin camino» (naranja) o «Usa el del servicio que extiende». */
   journeyLabel: string;
@@ -105,7 +105,8 @@ export interface VariantRowView {
 
 export function variantRowView(productId: string, v: VariantFacts): VariantRowView {
   const mode = serviceMode(v.serviceSettings);
-  const journey = mode === "create" ? journeySummaryText(v.journeyTemplate) : mode === "extend" ? "Usa el del servicio que extiende" : "—";
+  const manual = hasManualTemplate(v.serviceSettings);
+  const journey = mode === "create" || manual ? journeySummaryText(v.journeyTemplate) : mode === "extend" ? "Usa el del servicio que extiende" : "—";
   const sections = portalSectionsCount(v.portalSettings);
   return {
     id: v.id,
@@ -114,9 +115,9 @@ export function variantRowView(productId: string, v: VariantFacts): VariantRowVi
     archived: v.archived,
     priceLabel: typeof v.price === "number" && v.price > 0 ? formatUsd(v.price) : "Sin precio",
     mode,
-    modeLabel: MODE_LABELS[mode],
+    modeLabel: modeLabel(v.serviceSettings),
     journeyLabel: journey,
-    journeyMissing: mode === "create" && journey === "Sin camino",
+    journeyMissing: (mode === "create" || manual) && journey === "Sin camino",
     portalLabel: variantPortalOn(v.portalSettings) ? `${sections} ${sections === 1 ? "sección" : "secciones"}` : "Sin acceso",
     activeServices: v.activeServices,
   };
