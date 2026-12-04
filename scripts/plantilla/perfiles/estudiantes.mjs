@@ -330,6 +330,7 @@ export const MODULES = {
       "lib/flow-engine/nodes/service-actions.ts",
       "lib/flow-engine/nodes/service-action-detail.ts",
       "lib/flow-engine/nodes/service-action-detail.test.ts",
+      "lib/flow-engine/nodes/service-portal-invite.test.ts",
       "lib/flow-engine/registry/service-triggers.ts",
       "components/flow-builder/panels/ServiceActionPanel.tsx",
       // Servicios A2 (F122): las listas de Servicios del editor de automatizaciones.
