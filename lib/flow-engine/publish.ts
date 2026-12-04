@@ -31,6 +31,8 @@ import { chosenTriggerType, triggerNodesOf, triggerProblems } from "./publish-ru
 import { isScheduledTriggerType, nextOccurrence, SCHEDULE_PAST_PROBLEM, SCHEDULED_TRIGGER_TYPE, scheduleProblems } from "@/lib/scheduled-flows/schedule";
 import { dailyAgendaSchedule, DAILY_AGENDA_TRIGGER_TYPE } from "@/lib/scheduled-flows/daily-agenda";
 import { businessTimeZone, syncScheduledRuns } from "@/lib/scheduled-flows/jobs";
+import { backfillRelativeJobs } from "@/lib/scheduling/automation/relative";
+import { isRelativeTrigger } from "@/lib/scheduling/automation/triggers";
 
 type Db = SupabaseClient<Database>;
 type FlowRow = Database["public"]["Tables"]["flows"]["Row"];
@@ -199,6 +201,16 @@ export async function publishFlow(args: PublishFlowArgs): Promise<PublishFlowRes
     }
   }
   // @plantilla-hasta(ventas)
+
+  // Un recordatorio relativo a una reunion («24 h antes»): se agendan los avisos de las reuniones que ya existen, igual
+  // que al prender el flujo desde la Agenda (`toggleEventFlow`). Sin esto valia solo para lo que se agendara despues.
+  if (desiredTriggers.some((t) => isRelativeTrigger(t.type))) {
+    try {
+      await backfillRelativeJobs(await args.getServiceClient(), workspaceId);
+    } catch (backfillError) {
+      console.error("[publish] no pude agendar los recordatorios de reuniones:", backfillError instanceof Error ? backfillError.message : "error");
+    }
+  }
 
   return { ok: true, flow: { ...(flow as FlowRow), nodes: nodes as Json, edges: edges as Json }, version: newVersion };
 }
