@@ -28,6 +28,7 @@ const LABELS: Record<(typeof BOOKING_VARIABLE_KEYS)[number], string> = {
   meeting_place: "Dónde es, con el link si es un Meet",
   meet_url: "Link de la videollamada",
   host_name: "Quién atiende",
+  host_first_name: "Nombre de quien atiende",
   host_whatsapp: "WhatsApp de quien atiende",
   reschedule_url: "Link para reagendar",
   cancel_url: "Link para cancelar",

@@ -29,6 +29,11 @@ export interface BookingVariables {
   meeting_place: string;
   meet_url: string;
   host_name: string;
+  /**
+   * El nombre de pila de quien atiende («Ignacio» de «Ignacio Zamora»), o vacío si no se sabe. Sirve para «¿Te escribió
+   * {{booking.host_first_name}}?» y para una condición «si atiende tal persona».
+   */
+  host_first_name: string;
   /** El WhatsApp de quien atiende, como lo cargó en Mi cuenta → Perfil (`+<dígitos>`), o vacío. Ver `lib/account/whatsapp.ts`. */
   host_whatsapp: string;
   reschedule_url: string;
@@ -59,6 +64,7 @@ export const BOOKING_VARIABLE_KEYS: (keyof Omit<BookingVariables, "answers">)[] 
   "meeting_place",
   "meet_url",
   "host_name",
+  "host_first_name",
   "host_whatsapp",
   "reschedule_url",
   "cancel_url",
@@ -74,6 +80,8 @@ export function emptyBookingVariables(): BookingVariables {
 
 export interface HostInfo {
   name: string;
+  /** El nombre de pila (`firstNameOf` del nombre visible), o null si no hay perfil: nunca «El» de «El equipo». */
+  firstName?: string | null;
   timezone: string;
   /** El WhatsApp de Mi cuenta → Perfil, o null si no lo cargó (o no se pudo leer). */
   whatsapp?: string | null;
@@ -136,6 +144,7 @@ export function bookingVariables(
     meeting_place: meetingPlace(booking),
     meet_url: booking.meet_url ?? "",
     host_name: host.name,
+    host_first_name: host.firstName ?? "",
     host_whatsapp: host.whatsapp ?? "",
     reschedule_url: bookingRescheduleUrl(options.baseUrl, booking.uid),
     cancel_url: bookingManageUrl(options.baseUrl, booking.uid),
