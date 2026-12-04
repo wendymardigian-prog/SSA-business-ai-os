@@ -1,5 +1,6 @@
 "use client";
 
+import { InsertSystemLinkButton } from "@/components/editor/system-link-picker";
 import { useCallback, useId, useRef, useState } from "react";
 import { Plus, X, GripVertical, Image, Type, MousePointer, MessageCircle, LayoutGrid, ChevronDown, ChevronRight, Link2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -466,6 +467,15 @@ function MessageEditor({
                   placement="bottom"
                   align="end"
                   className="inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted"
+                />
+                <InsertSystemLinkButton
+                  onInsert={(snippet) => {
+                    const el = textareaRef.current;
+                    const current = message.text || "";
+                    const at = el ? el.selectionStart : current.length;
+                    const end = el ? el.selectionEnd : current.length;
+                    onChange({ ...message, text: current.slice(0, at) + snippet + current.slice(end) });
+                  }}
                 />
               </div>
               <textarea

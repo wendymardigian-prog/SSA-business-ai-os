@@ -2956,3 +2956,13 @@ Portal → programa → Calendario (Lista): pestañas **Próximas / Pasadas** y 
 
 - **Una clase es próxima hasta que TERMINA** (`lib/program/occurrence-time.ts`); nunca cortar por `toISOString().slice(0, 10)` (fecha UTC: de noche en América la clase de hoy desaparecía). Los rangos se cuentan con el día del negocio.
 - **La capa «Clases» de la Agenda** (`?clases=0` la apaga) muestra lo que da cada anfitrión, con el color de la marca y solo lectura. Lo genérico vive en `lib/scheduling/calendar-classes.ts`; lo que lee `app_servicio`, en `lib/program/agenda-classes.ts` (se poda con Servicios). Detalle en docs/agendamiento.md.
+
+# Links del sistema en los mensajes (4/12/2026, sin migración)
+
+El destino de un enlace en un email, el correo de la copia de un contrato y un mensaje de WhatsApp se elige con **«Elegir del sistema»**: un formulario o contrato publicado va como `{{form_link.<slug_>}}` (el link personal, firmado con contacto, servicio y venta) y una agenda con su link y los datos de la persona (solo en email). Detalle en [docs/flow-registry.md](docs/flow-registry.md) («Links del sistema en los mensajes»).
+
+- **Un id suelto en la URL no vincula nada** (`lib/forms/signed-link.ts`): el único camino para que un contrato sepa la venta es el link personal.
+- **Publicar se frena si un enlace no lleva a ningún lado** (`linkProblemsForGraph`, en `publishFlow` y en los editores de pasos): una variable sola que no es una dirección (`isLinkVariable`) o un formulario sin publicar.
+- **«Enviar WhatsApp a un número» firma los `{{form_link…}}`**; sin contacto los saca del texto. Nunca sale el código crudo.
+- `lib/editor/system-links.ts` no importa nada de `lib/forms` (la plantilla de estudiantes no tiene Formularios).
+

@@ -16,6 +16,8 @@ import { BOOKING_STATUSES } from "@/lib/scheduling/booking-status";
 import { FieldEmojiButton } from "@/components/ui/emoji-picker";
 import { REQUIREMENT_INFO, missingFor, requirementsOfNode } from "@/lib/flow-engine/node-requirements";
 import { RichTextEditor } from "@/components/editor/rich-text-editor";
+import { InsertSystemLinkButton } from "@/components/editor/system-link-picker";
+import { insertAtField } from "@/lib/editor/insert-at-field";
 import { actionProblem, describeAction, emailRecipientsFor, kindOfStep, type EmailRecipient } from "@/lib/automations/step-catalog";
 import { canDuplicate, canMove, duplicateStep, moveStep, patchStepData, removeStep } from "@/lib/automations/step-tree-edit";
 import type { ActionStep, NodeData, Step } from "@/lib/automations/step-tree";
@@ -199,6 +201,7 @@ function EmailEditor({ name, step, patch, disabled }: EditorProps) {
           variables={[...variableKeys, "unsubscribe_url"]}
           onChange={(next) => patch({ body: next })}
           extraToolbar={(api) => <InsertAssetButton onInsertText={api.insertText} disabled={disabled} />}
+          systemLinks={{ eventFields: ["name", "email", "phone"] }}
         />
       </div>
     </>
@@ -223,6 +226,7 @@ function MessageEditor({ name, step, patch, disabled }: EditorProps) {
           <span className="flex items-center gap-1.5">
             <FieldEmojiButton targetId={`${name}-text`} value={text} disabled={disabled} onChange={(next) => patch({ messages: [{ ...first, text: next }, ...messages.slice(1)] })} />
             <InsertAssetButton targetId={`${name}-text`} value={text} disabled={disabled} onChange={(next) => patch({ messages: [{ ...first, text: next }, ...messages.slice(1)] })} />
+            <InsertSystemLinkButton disabled={disabled} onInsert={(snippet) => patch({ messages: [{ ...first, text: insertAtField(`${name}-text`, text, snippet) }, ...messages.slice(1)] })} />
           </span>
         </div>
         <textarea

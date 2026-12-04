@@ -9,6 +9,8 @@ import { VariableMenu, variableName, type VariableOption } from "./variable-menu
 import { bodyToEditorHtml, editorHtmlToBody, normalizeLink } from "@/lib/editor/email-body";
 import { appendQueryParam, cleanParamName, insertAt } from "@/lib/editor/link-params";
 import { Tip } from "@/components/ui/tooltip";
+import { knownSystemLinkTargets, SystemLinkPicker, type SystemLinkPick } from "./system-link-picker";
+import { describeSystemLink, type EventPrefillField } from "@/lib/editor/system-links";
 
 /**
  * Editor de texto con formato para el cuerpo de un email (y, mas adelante, el
@@ -86,6 +88,7 @@ export function RichTextEditor({
   format,
   underline = true,
   emoji = true,
+  systemLinks,
 }: {
   id: string;
   value: string;
@@ -102,6 +105,11 @@ export function RichTextEditor({
   underline?: boolean;
   /** El selector de emojis (el PDF del contrato no los puede escribir). */
   emoji?: boolean;
+  /**
+   * «Elegir del sistema» en el enlace: un formulario (su link personal) o una agenda. `eventFields` son los datos de la
+   * persona que viajan en el link de una agenda (los que el envío sabe completar). Sin esto, el enlace es como siempre.
+   */
+  systemLinks?: { eventFields: readonly EventPrefillField[] };
 }) {
   const lastEmitted = useRef<string>(value);
   const editorRef = useRef<Editor | null>(null);
@@ -175,7 +183,7 @@ export function RichTextEditor({
 
   return (
     <div className="rounded-lg border border-input bg-background focus-within:ring-2 focus-within:ring-ring">
-      <Toolbar editor={editor} variables={variables} disabled={disabled} extra={extraToolbar?.(api)} underline={underline} emoji={emoji} />
+      <Toolbar editor={editor} variables={variables} disabled={disabled} extra={extraToolbar?.(api)} underline={underline} emoji={emoji} systemLinks={systemLinks} />
       <div
         className={`px-3 py-2 text-sm [&_.rich-text-body_h1]:mb-2 [&_.rich-text-body_h1]:text-xl [&_.rich-text-body_h1]:font-bold [&_.rich-text-body_h2]:mb-2 [&_.rich-text-body_h2]:text-lg [&_.rich-text-body_h2]:font-bold [&_.rich-text-body_h3]:mb-1.5 [&_.rich-text-body_h3]:text-base [&_.rich-text-body_h3]:font-bold [&_.rich-text-body_p]:mb-2 [&_.rich-text-body_ul]:mb-2 [&_.rich-text-body_ul]:list-disc [&_.rich-text-body_ul]:pl-6 [&_.rich-text-body_ol]:mb-2 [&_.rich-text-body_ol]:list-decimal [&_.rich-text-body_ol]:pl-6 [&_.rich-text-body_a]:text-blue-600 [&_.rich-text-body_a]:underline [&_[data-variable]]:rounded [&_[data-variable]]:bg-muted [&_[data-variable]]:px-1 [&_[data-variable]]:font-mono [&_[data-variable]]:text-xs ${
           disabled ? "opacity-70" : ""
@@ -227,6 +235,7 @@ function Toolbar({
   extra,
   underline,
   emoji,
+  systemLinks,
 }: {
   editor: Editor;
   variables?: readonly VariableOption[];
@@ -234,6 +243,7 @@ function Toolbar({
   extra?: ReactNode;
   underline: boolean;
   emoji: boolean;
+  systemLinks?: { eventFields: readonly EventPrefillField[] };
 }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkValue, setLinkValue] = useState("");
@@ -241,6 +251,7 @@ function Toolbar({
   const [paramOpen, setParamOpen] = useState(false);
   const [paramName, setParamName] = useState("");
   const [paramVariable, setParamVariable] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
   const linkInput = useRef<HTMLInputElement | null>(null);
   // Dónde estaba el cursor en el campo del enlace (el menú de variables le saca el foco al elegir).
   const linkCaret = useRef<{ start: number | null; end: number | null }>({ start: null, end: null });
@@ -265,6 +276,7 @@ function Toolbar({
     setLinkValue((editor.getAttributes("link").href as string | undefined) ?? "");
     setLinkError(false);
     setParamOpen(false);
+    setPickerOpen(false);
     linkCaret.current = { start: null, end: null };
     setLinkOpen(true);
   };
@@ -298,6 +310,19 @@ function Toolbar({
     setParamVariable("");
     linkCaret.current = { start: null, end: null };
   };
+
+  /** Un destino de «Elegir del sistema»: sobre el texto seleccionado, o (sin selección) con el nombre como texto. */
+  const pickSystemLink = (pick: SystemLinkPick) => {
+    if (editor.state.selection.empty && !editor.isActive("link")) {
+      editor.chain().focus().insertContent({ type: "text", text: pick.text, marks: [{ type: "link", attrs: { href: pick.href } }] }).run();
+    } else {
+      editor.chain().focus().extendMarkRange("link").setLink({ href: pick.href }).run();
+    }
+    setPickerOpen(false);
+    setLinkOpen(false);
+  };
+
+  const linkDescription = linkOpen && linkValue ? describeSystemLink(linkValue, knownSystemLinkTargets()) : null;
 
   const applyLink = () => {
     const href = normalizeLink(linkValue);
@@ -423,6 +448,19 @@ function Toolbar({
           <button type="button" onClick={() => setLinkOpen(false)} className="h-8 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent">
             Cancelar
           </button>
+          {systemLinks && (
+            <button
+              type="button"
+              onClick={() => {
+                setPickerOpen((v) => !v);
+                setParamOpen(false);
+              }}
+              aria-expanded={pickerOpen}
+              className="h-8 rounded-md border border-border px-2 text-xs font-medium hover:bg-accent"
+            >
+              Elegir del sistema
+            </button>
+          )}
           {variables && variables.length > 0 && !paramOpen && (
             <button type="button" onClick={() => setParamOpen(true)} className="h-8 rounded-md px-2 text-xs text-primary-ink hover:bg-accent">
               Agregar parámetro
@@ -475,6 +513,12 @@ function Toolbar({
               </p>
             </div>
           )}
+          {linkDescription && (
+            <p className="w-full text-xs text-muted-foreground">
+              Destino: <span className="font-medium text-foreground">{linkDescription.label}</span>
+            </p>
+          )}
+          {pickerOpen && systemLinks && <SystemLinkPicker eventFields={systemLinks.eventFields} onPick={pickSystemLink} onClose={() => setPickerOpen(false)} />}
           {linkError && <p role="alert" className="w-full text-xs text-destructive">Ese enlace no es válido. Probá con https://…, un email o una variable.</p>}
         </div>
       )}

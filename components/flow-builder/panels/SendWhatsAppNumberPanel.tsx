@@ -1,5 +1,7 @@
 "use client";
 
+import { InsertSystemLinkButton } from "@/components/editor/system-link-picker";
+import { insertAtField } from "@/lib/editor/insert-at-field";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { loadWhatsAppChannelOptions } from "@/lib/actions/flow-node-options";
@@ -105,7 +107,10 @@ export function SendWhatsAppNumberPanel({
       <div>
         <div className="flex items-center justify-between">
           <label htmlFor="wa-text" className={labelClass}>Mensaje</label>
-          <FieldEmojiButton targetId="wa-text" value={data.text ?? ""} onChange={(text) => set({ text })} />
+          <span className="flex items-center gap-1.5">
+            <FieldEmojiButton targetId="wa-text" value={data.text ?? ""} onChange={(text) => set({ text })} />
+            <InsertSystemLinkButton onInsert={(snippet) => set({ text: insertAtField("wa-text", data.text ?? "", snippet) })} />
+          </span>
         </div>
         <textarea id="wa-text" rows={4} value={data.text ?? ""} onFocus={() => setTarget("text")} onChange={(e) => set({ text: e.target.value })} placeholder="Nuevo lead: {{webhook.payload.nombre}}" className={inputClass} /> {/* @plantilla-quitar(webhooks) */}
         {/* @plantilla-sin(webhooks): <textarea id="wa-text" rows={4} value={data.text ?? ""} onFocus={() => setTarget("text")} onChange={(e) => set({ text: e.target.value })} placeholder="Nuevo lead: {{contact.first_name}}" className={inputClass} /> */}
