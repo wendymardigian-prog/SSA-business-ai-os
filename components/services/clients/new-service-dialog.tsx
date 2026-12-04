@@ -9,6 +9,8 @@ import { checkSaleRule, contactSalesWithoutService, createContactForService, cre
 import { RULE_REASON_LABELS, defaultServiceStartsOn, newServiceFormIssues, serviceStartsOnHint, type NewServiceForm } from "@/lib/services/screens/service";
 import { todayIn } from "@/lib/services/screens/today";
 import { civilDateLabel, eventStartFor } from "@/lib/services/service-start";
+import { START_RULE_TEXT, proposedStart, type VariantTemplate } from "@/lib/services/screens/template-summary";
+import Link from "next/link";
 import { ActionError } from "@/components/contacts/ui";
 import { ContentDialog, DialogField, fieldInput } from "@/components/content/dialog";
 import { QuickCreateContact } from "@/components/contacts/quick-create-contact";
@@ -16,7 +18,7 @@ import { useContactSearchWith } from "@/components/shared/use-contact-search";
 
 export interface NewServiceOptions {
   /** Productos con sus variantes que crean servicios. */
-  products: Array<{ id: string; name: string; variants: Array<{ id: string; name: string; eventDate?: string | null }> }>;
+  products: Array<{ id: string; name: string; variants: Array<{ id: string; name: string; eventDate?: string | null; template?: VariantTemplate }> }>;
   members: Array<{ id: string; name: string }>;
   canOffRule: boolean;
   /** Hoy (AAAA-MM-DD) en la zona del negocio: la fecha de inicio por defecto. */
@@ -41,6 +43,8 @@ export function NewServiceDialog({
   const router = useRouter();
   const today = options.today ?? todayIn(null);
   const eventDateOf = (variantId: string) => options.products.flatMap((p) => p.variants).find((v) => v.id === variantId)?.eventDate ?? null;
+  const templateOf = (variantId: string) => options.products.flatMap((p) => p.variants).find((v) => v.id === variantId)?.template ?? null;
+  const productOf = (variantId: string) => options.products.find((p) => p.variants.some((v) => v.id === variantId))?.id ?? null;
   // La fecha propuesta sigue a la variante (un Evento empieza en su fecha) hasta que la persona la cambia a mano.
   const [startsTouched, setStartsTouched] = useState(false);
   const [form, setForm] = useState<NewServiceForm>({
@@ -56,14 +60,24 @@ export function NewServiceDialog({
   const [creatingContact, setCreatingContact] = useState(false);
   const [contactNotice, setContactNotice] = useState<string | null>(null);
   const search = useContactSearchWith(async (q) => (await searchContactsForService(q)).map((c) => ({ id: c.id, name: c.name, email: c.email ?? c.phone })));
-  const [sales, setSales] = useState<Array<{ id: string; label: string; variantId: string }>>([]);
+  const [sales, setSales] = useState<Array<{ id: string; label: string; variantId: string; saleDate: string; serviceStartsAt: string | null; lastPaidOn: string | null }>>([]);
+  // La fecha que propone la plantilla (00548): la del evento, o la regla con los datos de la venta elegida.
+  const proposal = (variantId: string, saleId: string) =>
+    proposedStart({
+      eventDate: eventDateOf(variantId),
+      startRule: templateOf(variantId)?.startRule ?? "payment_date",
+      sale: sales.find((x) => x.id === saleId) ?? null,
+      today,
+    });
   const [rule, setRule] = useState<{ met: boolean; reason: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const set = (patch: Partial<NewServiceForm>) =>
     setForm((f) => {
       const next = { ...f, ...patch };
-      if (patch.variantId !== undefined && patch.variantId !== f.variantId && !startsTouched) next.startsOn = defaultServiceStartsOn(today, eventDateOf(next.variantId));
+      if ((patch.variantId !== undefined && patch.variantId !== f.variantId) || (patch.saleId !== undefined && patch.saleId !== f.saleId)) {
+        if (!startsTouched) next.startsOn = proposal(next.variantId, next.saleId);
+      }
       return next;
     });
 
@@ -75,6 +89,15 @@ export function NewServiceDialog({
       alive = false;
     };
   }, [form.contactId]);
+
+  // Cuando llegan las ventas del contacto (abrir desde Ventas trae la venta elegida), la fecha sigue a la plantilla.
+  const saleFacts = sales.find((x) => x.id === form.saleId);
+  useEffect(() => {
+    if (startsTouched || !saleFacts) return;
+    const next = proposedStart({ eventDate: eventDateOf(form.variantId), startRule: templateOf(form.variantId)?.startRule ?? "payment_date", sale: saleFacts, today });
+    setForm((f) => (f.startsOn === next ? f : { ...f, startsOn: next }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando cambia la venta elegida o su variante
+  }, [saleFacts, form.variantId]);
 
   useEffect(() => {
     if (form.origin !== "sale" || !form.saleId) return;
@@ -240,13 +263,14 @@ export function NewServiceDialog({
             ))}
           </select>
         </DialogField>
+        {form.variantId && <TemplateBox template={templateOf(form.variantId)} editHref={productOf(form.variantId) ? `/dashboard/settings/productos/${productOf(form.variantId)}/variantes/${form.variantId}?tab=servicio` : null} />}
         <div className="grid grid-cols-2 gap-3">
           {fixedStart ? (
             <DialogField label="Fecha de inicio" hint="Es un Evento: el servicio empieza el día del evento.">
               <p className={`${fieldInput} flex items-center bg-muted/40`}>La fecha del evento ({civilDateLabel(fixedStart)})</p>
             </DialogField>
           ) : (
-            <DialogField label="Fecha de inicio" hint={serviceStartsOnHint(eventDateOf(form.variantId))}>
+            <DialogField label="Fecha de inicio" hint={templateOf(form.variantId)?.configured ? `Según la plantilla: ${START_RULE_TEXT[templateOf(form.variantId)!.startRule].toLowerCase()}.` : serviceStartsOnHint(eventDateOf(form.variantId))}>
               <input
                 type="date"
                 value={form.startsOn}
@@ -260,7 +284,7 @@ export function NewServiceDialog({
           )}
           <DialogField label="Responsable" hint="Vacío: el que da la variante.">
             <select value={form.ownerId} onChange={(e) => set({ ownerId: e.target.value })} className={fieldInput}>
-              <option value="">Automático</option>
+              <option value="">{templateOf(form.variantId)?.ownerText ? `Automático: ${templateOf(form.variantId)!.ownerText}` : "Automático"}</option>
               {options.members.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.name}
@@ -284,5 +308,33 @@ export function NewServiceDialog({
         {error && <ActionError message={error} />}
       </div>
     </ContentDialog>
+  );
+}
+
+/** Con qué plantilla se va a crear (00548): para confirmarla antes de crear, con el link para cambiarla. */
+function TemplateBox({ template, editHref }: { template: VariantTemplate | null; editHref: string | null }) {
+  if (!template) return null;
+  return (
+    <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+      {template.configured ? (
+        <>
+          <p className="font-semibold text-foreground">Se crea con la plantilla de la variante</p>
+          <ul className="mt-1 space-y-0.5">
+            <li>Inicio: {START_RULE_TEXT[template.startRule].toLowerCase()} (abajo se puede cambiar).</li>
+            <li>Responsable: {template.ownerText ?? "sin regla, elegilo abajo"}.</li>
+            {template.extras.map((x) => (
+              <li key={x}>{x}.</li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p>Esta variante no tiene plantilla: el servicio se crea con lo que elijas acá.</p>
+      )}
+      {editHref && (
+        <Link href={editHref} className="mt-1 inline-block text-primary-ink hover:underline">
+          {template.configured ? "Editar plantilla" : "Configurar plantilla"}
+        </Link>
+      )}
+    </div>
   );
 }

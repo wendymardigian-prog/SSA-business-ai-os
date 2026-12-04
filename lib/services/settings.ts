@@ -66,11 +66,23 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 const has = (o: Record<string, unknown>, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 
+/**
+ * La plantilla del servicio (00548): con qué se crea cada servicio de la variante, solo o a mano. En «No crearlo solo»
+ * (`none`) es opcional: fecha de inicio, responsable, semáforo y mora. Lo de «al cobrarse» (cuándo, pedir confirmación,
+ * si vuelve a comprar, extender) solo existe en `create` / `extend`.
+ */
+export const TEMPLATE_KEYS = ["start", "owner", "light", "overdue_cut"] as const;
+
 const TOP_KEYS: Record<ServiceMode, string[]> = {
-  none: ["v", "mode", "closes_variant_ids"],
+  none: ["v", "mode", "closes_variant_ids", ...TEMPLATE_KEYS],
   create: ["v", "mode", "when", "confirm", "start", "owner", "renewal", "light", "overdue_cut", "closes_variant_ids"],
   extend: ["v", "mode", "when", "extend", "light", "overdue_cut", "closes_variant_ids"],
 };
+
+/** Si una variante en «No crearlo solo» tiene su plantilla configurada (fecha de inicio o responsable). */
+export function hasManualTemplate(settings: unknown): boolean {
+  return isObj(settings) && serviceMode(settings) === "none" && (has(settings, "start") || has(settings, "owner"));
+}
 
 /** El modo, con `{}` = none. */
 export function serviceMode(settings: unknown): ServiceMode {
@@ -96,7 +108,13 @@ export function validateServiceSettings(settings: unknown, context: ServiceSetti
     if (!Array.isArray(ids) || ids.length > 20 || !ids.every((x) => typeof x === "string" && UUID.test(x))) p.push("las variantes a cerrar no son válidas");
     else if (context.variantId && ids.includes(context.variantId)) p.push("la variante no se cierra a sí misma");
   }
-  if (mode === "none") return p;
+  if (mode === "none") {
+    // La plantilla es opcional: lo que está, se valida igual que en `create` (el respaldo no es obligatorio).
+    p.push(...lightProblems(settings));
+    if (has(settings, "start") && !(START_RULES as readonly string[]).includes(settings.start as string)) p.push("elegí la fecha de inicio");
+    if (has(settings, "owner")) p.push(...ownerProblems(settings.owner, context, false));
+    return p;
+  }
 
   // ¿Cuándo?
   const when = settings.when;
@@ -110,40 +128,13 @@ export function validateServiceSettings(settings: unknown, context: ServiceSetti
     p.push("el monto tiene que ser mayor a cero");
   }
 
-  if (has(settings, "light")) {
-    const light = settings.light;
-    if (!isObj(light) || (has(light, "overdue_red_days") && (!isInt(light.overdue_red_days) || light.overdue_red_days < 1 || light.overdue_red_days > 365))) {
-      p.push("los días para rojo por pagos van de 1 a 365");
-    }
-  }
-  if (has(settings, "overdue_cut")) {
-    const cut = settings.overdue_cut;
-    if (!isObj(cut) || (has(cut, "days") && (!isInt(cut.days) || cut.days < 1 || cut.days > 365))) {
-      p.push("los días de mora van de 1 a 365");
-    }
-  }
+  p.push(...lightProblems(settings));
 
   if (mode === "create") {
     if (has(settings, "confirm") && typeof settings.confirm !== "boolean") p.push("«Pedir confirmación» tiene que ser sí o no");
     if (has(settings, "start") && !(START_RULES as readonly string[]).includes(settings.start as string)) p.push("elegí la fecha de inicio");
     if (has(settings, "renewal") && !(RENEWAL_MODES as readonly string[]).includes(settings.renewal as string)) p.push("elegí qué pasa si vuelve a comprar");
-    const owner = settings.owner;
-    if (!isObj(owner) || !(OWNER_MODES as readonly string[]).includes(owner.mode as string)) {
-      p.push("elegí cómo se asigna el responsable");
-    } else {
-      if (owner.mode === "fixed" && !(typeof owner.user_id === "string" && UUID.test(owner.user_id))) p.push("elegí la persona");
-      if (owner.mode === "round_robin" && !(Array.isArray(owner.members) && owner.members.length > 0)) p.push("elegí las personas del reparto");
-      if (owner.mode === "conditions" && !(Array.isArray(owner.conditions) && owner.conditions.length > 0)) p.push("agregá al menos una condición");
-      if (!(typeof owner.fallback_user_id === "string" && UUID.test(owner.fallback_user_id))) p.push("elegí la persona de respaldo");
-      if (context.members) {
-        const people = [
-          ...(Array.isArray(owner.members) ? owner.members : []),
-          ...(typeof owner.user_id === "string" ? [owner.user_id] : []),
-          ...(typeof owner.fallback_user_id === "string" ? [owner.fallback_user_id] : []),
-        ];
-        if (people.some((id) => !context.members!.includes(id as string))) p.push("hay una persona que no es del equipo");
-      }
-    }
+    p.push(...ownerProblems(settings.owner, context, true));
   }
 
   if (mode === "extend") {
@@ -171,6 +162,44 @@ export function validateServiceSettings(settings: unknown, context: ServiceSetti
         if (bad) p.push("las variantes a extender tienen que ser de este producto");
       }
     }
+  }
+  return p;
+}
+
+/** Semáforo por pagos y mora: los mismos textos en cualquier modo. */
+function lightProblems(settings: Record<string, unknown>): string[] {
+  const p: string[] = [];
+  if (has(settings, "light")) {
+    const light = settings.light;
+    if (!isObj(light) || (has(light, "overdue_red_days") && (!isInt(light.overdue_red_days) || light.overdue_red_days < 1 || light.overdue_red_days > 365))) {
+      p.push("los días para rojo por pagos van de 1 a 365");
+    }
+  }
+  if (has(settings, "overdue_cut")) {
+    const cut = settings.overdue_cut;
+    if (!isObj(cut) || (has(cut, "days") && (!isInt(cut.days) || cut.days < 1 || cut.days > 365))) {
+      p.push("los días de mora van de 1 a 365");
+    }
+  }
+  return p;
+}
+
+/** El responsable. En `create` la persona de respaldo es obligatoria; en la plantilla de `none`, opcional. */
+function ownerProblems(owner: unknown, context: ServiceSettingsContext, fallbackRequired: boolean): string[] {
+  const p: string[] = [];
+  if (!isObj(owner) || !(OWNER_MODES as readonly string[]).includes(owner.mode as string)) return ["elegí cómo se asigna el responsable"];
+  if (owner.mode === "fixed" && !(typeof owner.user_id === "string" && UUID.test(owner.user_id))) p.push("elegí la persona");
+  if (owner.mode === "round_robin" && !(Array.isArray(owner.members) && owner.members.length > 0)) p.push("elegí las personas del reparto");
+  if (owner.mode === "conditions" && !(Array.isArray(owner.conditions) && owner.conditions.length > 0)) p.push("agregá al menos una condición");
+  const fb = owner.fallback_user_id;
+  if (fallbackRequired ? !(typeof fb === "string" && UUID.test(fb)) : fb != null && !(typeof fb === "string" && UUID.test(fb))) p.push("elegí la persona de respaldo");
+  if (context.members) {
+    const people = [
+      ...(Array.isArray(owner.members) ? owner.members : []),
+      ...(typeof owner.user_id === "string" ? [owner.user_id] : []),
+      ...(typeof owner.fallback_user_id === "string" ? [owner.fallback_user_id] : []),
+    ];
+    if (people.some((id) => !context.members!.includes(id as string))) p.push("hay una persona que no es del equipo");
   }
   return p;
 }

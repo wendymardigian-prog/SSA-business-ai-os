@@ -370,6 +370,94 @@
       "expected": [
         "las variantes a cerrar no son válidas"
       ]
+    },
+    {
+      "name": "none con plantilla completa (00548)",
+      "settings": {
+        "v": 1,
+        "mode": "none",
+        "start": "sale_date",
+        "owner": {
+          "mode": "round_robin",
+          "members": [
+            "11111111-1111-4111-8111-111111111111",
+            "22222222-2222-4222-8222-222222222222"
+          ],
+          "fallback_user_id": "11111111-1111-4111-8111-111111111111"
+        },
+        "light": {
+          "overdue_red_days": 10
+        },
+        "overdue_cut": {
+          "enabled": true,
+          "days": 20,
+          "restore": true
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "none con plantilla sin respaldo (opcional)",
+      "settings": {
+        "mode": "none",
+        "start": "payment_date",
+        "owner": {
+          "mode": "fixed",
+          "user_id": "11111111-1111-4111-8111-111111111111"
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "none con plantilla: reparto sin personas y fecha desconocida",
+      "settings": {
+        "mode": "none",
+        "start": "otra",
+        "owner": {
+          "mode": "round_robin",
+          "members": []
+        }
+      },
+      "expected": [
+        "elegí la fecha de inicio",
+        "elegí las personas del reparto"
+      ]
+    },
+    {
+      "name": "none con plantilla: responsable sin modo",
+      "settings": {
+        "mode": "none",
+        "owner": {}
+      },
+      "expected": [
+        "elegí cómo se asigna el responsable"
+      ]
+    },
+    {
+      "name": "none con plantilla: mora fuera de rango",
+      "settings": {
+        "mode": "none",
+        "start": "manual",
+        "overdue_cut": {
+          "enabled": true,
+          "days": 0
+        }
+      },
+      "expected": [
+        "los días de mora van de 1 a 365"
+      ]
+    },
+    {
+      "name": "none no acepta lo de al cobrarse (when)",
+      "settings": {
+        "mode": "none",
+        "when": {
+          "rule": "any_payment"
+        }
+      },
+      "expected": [
+        "clave desconocida: when"
+      ]
     }
   ]
 }

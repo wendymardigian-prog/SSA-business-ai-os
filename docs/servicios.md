@@ -34,6 +34,15 @@ pedir la clave con la sesión; las tablas no tienen políticas de escritura.
   (`lib/contacts/quick-create.ts`, regla única; si ya existía, usa ese y avisa).
 - **Importar**: `/dashboard/clientes/importar` (CSV).
 - La única entrada es `app_servicio.svc_create_service`. Dos pagos a la vez crean uno solo.
+- **La plantilla del servicio (00548, 4/12/2026)**: la pestaña Servicio de la variante tiene dos partes. «Plantilla
+  del servicio» (fecha de inicio, responsable, respaldo, semáforo, mora y qué servicios cierra) es con lo que se crea
+  cada servicio, solo o a mano; los campos siguen al tipo de producto (`lib/services/template-fields.ts`: un Evento
+  con fecha la deja fija, un Producto empieza el día que se crea y ninguno de los dos ofrece «extender el anterior»).
+  «Al cobrarse esta variante»: crearlo solo, extender el que ya tiene o «No crearlo solo (se crea a mano)». En este
+  último la plantilla es opcional («Configurar plantilla»): con plantilla, crear el servicio desde su venta no es
+  «fuera de la regla» (`svc_rule_check` da `manual_only`) y la lista de variantes dice «Se crea a mano». El modal
+  «Crear servicio» (Ventas y ficha de la venta) muestra la plantilla, propone la fecha según su regla con los datos
+  de la venta (`template-summary.ts`) y el responsable automático, con «Editar plantilla».
 - **Fecha de inicio de un Evento (00547, 4/12/2026)**: una variante de un producto tipo Evento con `event_date`
   cargada arranca su servicio SIEMPRE ese día, se cree como se cree (al cobrarse, a mano, por respaldo, renovación
   o al confirmar uno pendiente), aunque llegue otra fecha y aunque el evento ya haya pasado. Lo decide la base

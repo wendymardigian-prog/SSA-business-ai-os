@@ -475,24 +475,40 @@ export async function createContactForService(input: ManualContactInput): Promis
   return quickCreateContact(ctx, input, "service_dialog");
 }
 
-export async function contactSalesWithoutService(contactId: string): Promise<Array<{ id: string; label: string; variantId: string }>> {
+export async function contactSalesWithoutService(
+  contactId: string,
+): Promise<Array<{ id: string; label: string; variantId: string; saleDate: string; serviceStartsAt: string | null; lastPaidOn: string | null }>> {
   const ctx = await getPermissionAction("services.create");
   if (!ctx) return [];
   const { data: sales } = await ctx.supabase
     .from("sales")
-    .select("id, sale_date, product_variant_id, product_snapshot")
+    .select("id, sale_date, service_starts_at, product_variant_id, product_snapshot")
     .eq("workspace_id", ctx.workspace.id)
     .eq("contact_id", contactId)
     .not("status", "in", "(cancelled,refunded)")
     .order("sale_date", { ascending: false })
     .limit(20);
-  const list = (sales ?? []) as Array<{ id: string; sale_date: string; product_variant_id: string; product_snapshot: { product_name?: string; variant_name?: string } | null }>;
+  const list = (sales ?? []) as Array<{ id: string; sale_date: string; service_starts_at: string | null; product_variant_id: string; product_snapshot: { product_name?: string; variant_name?: string } | null }>;
   if (list.length === 0) return [];
-  const { data: taken } = await svcSchema(ctx.supabase).from("services").select("sale_id").in("sale_id", list.map((s) => s.id));
+  const ids = list.map((s) => s.id);
+  const [{ data: taken }, { data: paid }] = await Promise.all([
+    svcSchema(ctx.supabase).from("services").select("sale_id").in("sale_id", ids),
+    // El último cobro de cada venta: la fecha de inicio que propone la regla «La fecha del pago» (00548).
+    ctx.supabase.from("payments").select("sale_id, paid_on").in("sale_id", ids).eq("status", "paid").neq("type", "refund").not("paid_on", "is", null),
+  ]);
   const used = new Set(((taken ?? []) as Array<{ sale_id: string }>).map((t) => t.sale_id));
+  const lastPaid = new Map<string, string>();
+  for (const p of (paid ?? []) as Array<{ sale_id: string; paid_on: string }>) if ((lastPaid.get(p.sale_id) ?? "") < p.paid_on) lastPaid.set(p.sale_id, p.paid_on);
   return list
     .filter((s) => !used.has(s.id))
-    .map((s) => ({ id: s.id, variantId: s.product_variant_id, label: `${s.sale_date} · ${s.product_snapshot?.product_name ?? "Venta"}${s.product_snapshot?.variant_name ? ` · ${s.product_snapshot.variant_name}` : ""}` }));
+    .map((s) => ({
+      id: s.id,
+      variantId: s.product_variant_id,
+      saleDate: s.sale_date,
+      serviceStartsAt: s.service_starts_at,
+      lastPaidOn: lastPaid.get(s.id) ?? null,
+      label: `${s.sale_date} · ${s.product_snapshot?.product_name ?? "Venta"}${s.product_snapshot?.variant_name ? ` · ${s.product_snapshot.variant_name}` : ""}`,
+    }));
 }
 
 /** Si la venta cumple la regla de su variante (F95): el modal sale en rojo si no. */
