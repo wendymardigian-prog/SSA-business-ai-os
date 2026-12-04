@@ -8,6 +8,7 @@ import { saveServiceSettings } from "@/lib/actions/services";
 import { validateServiceSettings, type ServiceMode, type WhenRule } from "@/lib/services/settings";
 import { MODE_LABELS, WHEN_RULE_LABELS, serviceSettingsForm, toServiceSettings, type ServiceSettingsForm } from "@/lib/services/screens/service-settings-form";
 import { ActionError } from "@/components/contacts/ui";
+import { civilDateLabel, startRuleView } from "@/lib/services/service-start";
 
 const input = "h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:border-primary-edge focus:outline-none focus:ring-1 focus:ring-primary-edge";
 const label = "mb-1.5 block text-xs font-semibold text-foreground";
@@ -26,6 +27,8 @@ export interface NamedOption {
 export function ServiceSettingsPanel({
   variantId,
   productId,
+  productType,
+  eventDate,
   settings,
   rev,
   members,
@@ -33,6 +36,9 @@ export function ServiceSettingsPanel({
 }: {
   variantId: string;
   productId: string;
+  /** El tipo del producto y la fecha del evento de la variante: un Evento con fecha arranca en ella (00547). */
+  productType?: string;
+  eventDate?: string | null;
   settings: unknown;
   rev: number;
   members: NamedOption[];
@@ -49,7 +55,9 @@ export function ServiceSettingsPanel({
     setForm((f) => ({ ...f, ...patch }));
   };
 
-  const next = toServiceSettings(form);
+  const startView = startRuleView(productType, eventDate);
+  // Un Evento con fecha arranca siempre en ella: «la elige una persona» no aplica (dejaría el servicio por confirmar).
+  const next = toServiceSettings(startView.kind === "event_fixed" && form.start === "manual" ? { ...form, start: "payment_date" } : form);
   const problems = validateServiceSettings(next, {
     productId,
     variants: [{ id: variantId, productId, mode: form.mode }, ...siblings.map((s) => ({ id: s.id, productId, mode: s.mode }))],
@@ -117,14 +125,32 @@ export function ServiceSettingsPanel({
             Pedir confirmación antes de activarlo
           </label>
           <div>
-            <label htmlFor="svc-start" className={label}>
-              Fecha de inicio
-            </label>
-            <select id="svc-start" value={form.start} onChange={(e) => set({ start: e.target.value as ServiceSettingsForm["start"] })} className={input}>
-              <option value="payment_date">La fecha del pago</option>
-              <option value="sale_date">La fecha de la venta</option>
-              <option value="manual">La elige una persona al confirmar</option>
-            </select>
+            {startView.kind === "event_fixed" ? (
+              <span className={label}>Fecha de inicio</span>
+            ) : (
+              <label htmlFor="svc-start" className={label}>
+                Fecha de inicio
+              </label>
+            )}
+            {startView.kind === "event_fixed" ? (
+              <>
+                <p className="flex h-9 items-center rounded-lg border border-border bg-muted/40 px-3 text-sm text-foreground">
+                  La fecha del evento ({civilDateLabel(startView.date)})
+                </p>
+                <p className={hint}>Es un Evento: cada servicio empieza el día del evento, se cree solo o a mano. La fecha se cambia en «Editar variante».</p>
+              </>
+            ) : (
+              <>
+                <select id="svc-start" value={form.start} onChange={(e) => set({ start: e.target.value as ServiceSettingsForm["start"] })} className={input}>
+                  <option value="payment_date">La fecha del pago</option>
+                  <option value="sale_date">La fecha de la venta</option>
+                  <option value="manual">La elige una persona al confirmar</option>
+                </select>
+                {startView.kind === "event_missing" && (
+                  <p className={hint}>Es un Evento sin fecha: cargá la fecha del evento en la variante y cada servicio va a empezar ese día.</p>
+                )}
+              </>
+            )}
           </div>
           <div>
             <label htmlFor="svc-renewal" className={label}>
