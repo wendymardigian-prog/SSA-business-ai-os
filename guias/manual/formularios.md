@@ -75,7 +75,7 @@ En «Métricas», «Por pregunta» muestra cuántas personas vieron cada pregunt
 1. Creá un formulario de tipo «Contrato» y en «Diseño» elegí el modo: «Aceptación de términos» (un texto igual para todos, después las preguntas, la casilla y la firma) o «Contrato» (primero los datos de la persona, después el contrato armado con esos datos, la casilla y la firma).
 2. El texto se escribe con formato (títulos, negrita, cursiva, listas, links). En modo «Contrato» podés usar variables: respuestas, datos del contacto, datos de la venta, el nombre del negocio y la fecha.
 3. Con «Firma de ambas partes» (solo en modo «Contrato»), el negocio firma una vez (dibujada o subida, con nombre y cargo) y esa firma va al lado de la de la persona.
-4. Configurá las copias: a quién firmó siempre, hasta 3 direcciones más y, con «Mandarme una copia firmada» (prendido por defecto), al Owner. En «Correo de la copia» podés escribir el asunto y el texto del email que recibe quien firma.
+4. Configurá las copias: a quién firmó siempre, hasta 3 direcciones más y, con «Mandarme una copia firmada» (prendido por defecto), al Owner. En «Correo de la copia» podés escribir el asunto y el texto del email que recibe quien firma. Para mandarlo a su próximo paso, seleccioná un texto, tocá Enlace y «Elegir del sistema»: un formulario va con el link personal de quien firmó (con su servicio y su venta) y una agenda, con su nombre y su email ya cargados.
 5. En «Después de enviar», «Mostrar el botón «Descargar contrato»» le deja a la persona bajar su copia en el momento.
 
 ### El reporte de fin de día

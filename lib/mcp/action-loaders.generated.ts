@@ -164,6 +164,7 @@ export const ACTION_MODULES: Record<string, () => Promise<Record<string, unknown
   "social-accounts": () => import("@/lib/actions/social-accounts") as Promise<Record<string, unknown>>,
   "social-assignee": () => import("@/lib/actions/social-assignee") as Promise<Record<string, unknown>>,
   "stickers": () => import("@/lib/actions/stickers") as Promise<Record<string, unknown>>,
+  "system-links": () => import("@/lib/actions/system-links") as Promise<Record<string, unknown>>,
   "table-views": () => import("@/lib/actions/table-views") as Promise<Record<string, unknown>>,
   "tag-effects": () => import("@/lib/actions/tag-effects") as Promise<Record<string, unknown>>,
   "task-service": () => import("@/lib/actions/task-service") as Promise<Record<string, unknown>>, // @plantilla-quitar(servicios)

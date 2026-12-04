@@ -1,5 +1,6 @@
 "use server";
 
+import { linkProblemsForGraph } from "@/lib/flow-engine/link-problems";
 import { canvasDraftBlock, recordStepEditorVersion } from "@/lib/flows/step-editor-versions";
 import { parseTriggerOnlyIfInput } from "@/lib/flow-engine/trigger-only-if-types";
 import { revalidatePath } from "next/cache";
@@ -151,6 +152,9 @@ export async function saveLinearFlow(input: { flowId: string; linear: LinearFlow
   // Con cambios sin publicar en el lienzo no se guarda desde acá: «Publicar cambios» los pisaría (00508).
   const draftBlock = await canvasDraftBlock(db, input.flowId);
   if (draftBlock) return { ok: false, error: draftBlock };
+  // Un enlace que no lleva a ningún lado (a `{{service.id}}`, o a un formulario sin publicar si esto ya corre).
+  const linkProblems = await linkProblemsForGraph(db, ctx.workspace.id, graph.nodes as unknown[], { checkForms: found.flow.status === "published" });
+  if (linkProblems.length > 0) return { ok: false, error: linkProblems[0] };
   const { error } = await db
     .from("flows")
     .update({ nodes: graph.nodes as unknown as Json, edges: graph.edges as unknown as Json })
@@ -203,6 +207,9 @@ export async function saveEventFlowTree(input: { flowId: string; tree: Pick<Step
   // Con cambios sin publicar en el lienzo no se guarda desde acá: «Publicar cambios» los pisaría (00508).
   const draftBlock = await canvasDraftBlock(db, input.flowId);
   if (draftBlock) return { ok: false, error: draftBlock };
+  // Un enlace que no lleva a ningún lado (a `{{service.id}}`, o a un formulario sin publicar si esto ya corre).
+  const linkProblems = await linkProblemsForGraph(db, ctx.workspace.id, graph.nodes as unknown[], { checkForms: found.flow.status === "published" });
+  if (linkProblems.length > 0) return { ok: false, error: linkProblems[0] };
 
   const { error } = await db
     .from("flows")

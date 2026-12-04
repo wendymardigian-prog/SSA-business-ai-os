@@ -11,7 +11,6 @@ import { MAX_CC_EMAILS, parseCcInput, validateContractConfig, type ContractConfi
 import type { EmailReadiness } from "@/lib/email/readiness";
 import { RichTextEditor } from "@/components/editor/rich-text-editor";
 import { COPY_EMAIL_VARIABLES } from "@/lib/forms/contract/copy-email";
-import { formLinkVariable } from "@/lib/forms/link-variables";
 
 /**
  * El panel del contrato en Diseño (antes, la pestaña Contrato): el modo (Aceptación de términos o Contrato), el título,
@@ -27,7 +26,6 @@ export function InspectorContract({
   hasSignerEmail,
   emailReadiness,
   signatureUrl,
-  linkableForms = [],
 }: {
   formId: string;
   config: ContractConfig;
@@ -40,7 +38,7 @@ export function InspectorContract({
   emailReadiness?: EmailReadiness;
   /** Link temporal a la firma del negocio guardada (para mostrarla). */
   signatureUrl?: string | null;
-  /** Los formularios publicados que se pueden enlazar desde el correo de la copia firmada. */
+  /** Ya no se usa: los links a otros formularios van con «Elegir del sistema» (se acepta para no romper a quien lo pasa). */
   linkableForms?: Array<{ name: string; slug: string }>;
 }) {
   const router = useRouter();
@@ -70,10 +68,8 @@ export function InspectorContract({
     // Apagado, el correo de siempre (lo escrito no se guarda).
     copyEmail: customCopy ? { subject: copySubject, body: copyBody } : null,
   };
-  const copyVariables = [
-    ...COPY_EMAIL_VARIABLES.map((v) => ({ name: v.key, label: v.label })),
-    ...linkableForms.map((f) => ({ name: formLinkVariable(f.slug), label: `Link a «${f.name}»` })),
-  ];
+  // Los links a otros formularios ya no son variables: van con «Elegir del sistema» en el enlace (4/12/2026).
+  const copyVariables = COPY_EMAIL_VARIABLES.map((v) => ({ name: v.key, label: v.label }));
   const validation = validateContractConfig(next);
 
   function save() {
@@ -163,10 +159,10 @@ export function InspectorContract({
             </Field>
             <div>
               <p className="mb-1 text-xs font-semibold">Texto del correo</p>
-              <RichTextEditor id={`copy-email-${formId}`} label="Texto del correo con la copia firmada" value={copyBody} onChange={setCopyBody} variables={copyVariables} disabled={disabled} />
+              <RichTextEditor id={`copy-email-${formId}`} label="Texto del correo con la copia firmada" value={copyBody} onChange={setCopyBody} variables={copyVariables} disabled={disabled} systemLinks={{ eventFields: ["name", "email"] }} />
               <p className="mt-1.5 text-xs text-muted-foreground">
-                Las variables se completan con los datos de quien firma. «Link a…» es el link personal a otro formulario: sale con el contacto, el servicio y la
-                venta de esa persona. Para que un texto lleve a ese link, seleccionalo, tocá Enlace y elegí la ficha como destino.
+                Las variables se completan con los datos de quien firma. Para mandarlo al próximo paso, seleccioná un texto, tocá Enlace y «Elegir del sistema»:
+                un formulario va con el link personal de esa persona (con su contacto, su servicio y su venta) y una agenda, con su nombre y su email ya cargados.
               </p>
             </div>
           </div>

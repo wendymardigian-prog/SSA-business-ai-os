@@ -1068,3 +1068,13 @@ Todo es texto; un dato que falta es `""` (la variable desaparece y el respaldo f
 **Broadcasts** entienden también `{{contact.custom.x}}` (igual a `{{custom.x}}`).
 
 **Lo que no cambió:** el Diseñador IA, las secuencias, la banca de recursos y las condiciones (leen las rutas reales). El panel «Probar» sigue sin datos reales del contacto.
+
+## Links del sistema en los mensajes (4/12/2026, sin migración)
+
+En un email (lienzo y editor de pasos), el correo de la copia de un contrato y un mensaje de WhatsApp, el destino de un enlace se elige con **«Elegir del sistema»** (Enlace → «Elegir del sistema»; en un mensaje de texto, el botón «Link del sistema»). Nadie escribe `{{form_link…}}` a mano. Reglas puras en `lib/editor/system-links.ts`; la lista sale de `loadSystemLinkTargets` (`lib/actions/system-links.ts`, sobre `loadLinkDestinations`).
+
+- **Un formulario o contrato publicado** queda como `{{form_link.<slug_con_guion_bajo>}}`: el link personal, firmado con el contacto y, si el flujo los trae (`service.id`, `sale.id`), su servicio y su venta (`resolveFormLinkVariables`). Así un contrato abre con las variables de la venta completas. Un id suelto en la URL (`?servicio=…`) el sistema lo ignora a propósito (`lib/forms/signed-link.ts`).
+- **Una agenda** queda con su link público y, en un email, `?name={{contact.display_name}}&email={{contact.email}}&phone={{contact.phone}}` (el correo de la copia, sin teléfono: no lo tiene). En un mensaje de texto, sin datos: un mensaje no adapta las variables a la URL.
+- **«Enviar WhatsApp a un número» firma el `{{form_link…}}`** con el contacto del flujo o el del número (antes lo mandaba crudo). Sin contacto, o si no se puede firmar, se saca del texto.
+- **Red de seguridad** (`lib/flow-engine/link-problems.ts`): publicar (y guardar desde un editor de pasos) se frena si un enlace apunta a una variable que no es una dirección (`{{service.id}}`: el email saldría sin link) o a un formulario sin publicar (en el editor de pasos, solo si la automatización ya corre). Qué variable sola es una dirección lo decide `isLinkVariable`.
+- En el correo de la copia del contrato, los «Link a…» ya no son variables: van por el mismo botón.

@@ -30,6 +30,8 @@ import { deferFlowNode } from "../defer-node";
 import { sendWindowOf, windowOpening } from "../send-window";
 import { businessTimeZone } from "@/lib/scheduled-flows/jobs";
 import { lookbackFrom, normalizeHoursBefore, sessionStartedAt, teamWroteOnWhatsAppSince } from "../team-wrote";
+import { resolveFormLinkVariables } from "@/lib/response-assets/bank-variables"; // @plantilla-quitar(formularios)
+import { hasFormLinkVariables } from "@/lib/forms/link-variables"; // @plantilla-quitar(formularios)
 
 export interface SendWhatsAppNumberData {
   to?: "fixed" | "variable";
@@ -111,7 +113,7 @@ async function execute({ supabase, data, context, node, sessionId }: NodeExecuti
   }
 
   // 3. Qué se manda.
-  const text = interpolateVariables(data.text ?? "", context.variables ?? {}).trim();
+  let text = interpolateVariables(data.text ?? "", context.variables ?? {}).trim();
   const mediaUrl = data.mediaUrl?.trim() || undefined;
   if (!text && !mediaUrl) return skip("El mensaje está vacío.");
 
@@ -155,6 +157,18 @@ async function execute({ supabase, data, context, node, sessionId }: NodeExecuti
     const { data: conversation } = await supabase.from("conversations").select("id").eq("channel_id", channel.id).eq("contact_id", contactId).maybeSingle();
     conversationId = conversation?.id ?? null;
   }
+
+  // @plantilla-desde(formularios)
+  // 4a. El link personal a un formulario (`{{form_link.…}}`, «Elegir del sistema»): firmado con el contacto del flujo (o
+  //     el de este número) y, si el flujo los trae, su servicio y su venta, igual que en un email. Sin contacto, o si no
+  //     se puede firmar, se saca el código del texto: mandar `{{form_link…}}` crudo sería peor.
+  if (hasFormLinkVariables(text)) {
+    const linkContact = context.contactId ?? contactId;
+    if (linkContact) [text] = await resolveFormLinkVariables(supabase, { workspaceId: context.workspaceId, contactId: linkContact, variables: context.variables }, [text]);
+    text = text.replace(/\{\{\s*form_link\.[a-z0-9_]+\s*\}\}/gi, "").replace(/[ \t]+\n/g, "\n").trim();
+    if (!text && !mediaUrl) return skip("El mensaje quedó vacío: el link al formulario no se pudo armar.");
+  }
+  // @plantilla-hasta(formularios)
 
   // 4b. «No mandar si ya le escribiste»: se mira AHORA (después del horario de envío), así lo que escribiste mientras
   //     el paso esperaba también cuenta. Se busca por el contacto Y por el número (también escrito de la otra forma:
