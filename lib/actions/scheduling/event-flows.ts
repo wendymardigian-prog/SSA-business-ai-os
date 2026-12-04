@@ -21,6 +21,7 @@ import { bodyToHtml } from "@/lib/flow-engine/nodes/send-email";
 import { connectionProblemsForGraph } from "@/lib/flow-engine/connection-problems";
 import { interpolateVariables } from "@/lib/flow-engine/interpolate";
 import { emptyBookingVariables } from "@/lib/scheduling/automation/variables";
+import { firstNameOf } from "@/lib/flow-engine/variable-catalog";
 import { isNoEventTemplateKey } from "@/lib/scheduling/automation/templates";
 import { NO_EVENT_FLOWS_PATH } from "@/lib/scheduling/booking/guest-notice";
 
@@ -256,6 +257,7 @@ export async function sendFlowTestEmail(input: { flowId: string; subject: string
       start_invitee: "martes 6 de octubre, 14:00 (hora de Ciudad de México)",
       time_invitee: "14:00",
       host_name: hostName,
+      host_first_name: firstNameOf(hostName),
       location: "Google Meet",
       meeting_place: "Google Meet: https://meet.google.com/ejemplo",
       meet_url: "https://meet.google.com/ejemplo",

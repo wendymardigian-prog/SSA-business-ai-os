@@ -65,6 +65,15 @@ describe("bookingVariables (F47)", () => {
     expect(text).toBe("+50600000000");
   });
 
+  it("host_first_name: el nombre de pila de quien atiende, o vacío si no se sabe", () => {
+    expect(v.host_first_name).toBe("");
+    const full = bookingVariables(booking, eventType, { ...host, name: "Nombre Apellido", firstName: "Nombre" }, opts);
+    expect(full.host_first_name).toBe("Nombre");
+    expect(full.host_name).toBe("Nombre Apellido");
+    expect(bookingVariables(booking, eventType, { ...host, firstName: null }, opts).host_first_name).toBe("");
+    expect(interpolateVariables("¿Te escribió {{booking.host_first_name}}?", { booking: full })).toBe("¿Te escribió Nombre?");
+  });
+
   it("days_since_end: días enteros desde que terminó la reunión (0 si no terminó o la fecha no se lee)", () => {
     const at = (iso: string) => bookingVariables(booking, eventType, host, { ...opts, now: new Date(iso) }).days_since_end;
     // La reunión termina el 6/10 a las 20:30Z.

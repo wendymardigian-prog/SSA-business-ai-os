@@ -20,6 +20,7 @@ import { eventPublicUrl, publicBaseUrl } from "../public-url";
 import { eventOwnerUsername } from "../data/public-booking";
 import { guestEmailsSuppressed } from "../booking/guest-email-limit";
 import { profileWhatsapp } from "@/lib/account/whatsapp";
+import { firstNameOf } from "@/lib/flow-engine/variable-catalog";
 
 type Db = SupabaseClient<Database>;
 
@@ -51,6 +52,7 @@ export async function bookingContextVariables(supabase: Db, booking: Record<stri
     { title: event.title, duration_minutes: event.duration_minutes },
     {
       name: profile?.display_name ?? "El equipo",
+      firstName: firstNameOf(profile?.display_name),
       timezone: profile?.timezone ?? (workspace as { timezone?: string } | null)?.timezone ?? "UTC",
       whatsapp: hostWhatsapp,
     },
