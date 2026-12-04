@@ -158,6 +158,7 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   "booking.created": "agendó una llamada",
   "booking.rescheduled": "reagendó una llamada",
   "booking.cancelled": "canceló una llamada",
+  "booking.reopened": "reabrió una llamada cancelada",
   "booking.updated": "editó una agenda",
   "booking.status_changed": "cambió el estado de una agenda",
   "booking.sync_ok": "sincronizó la agenda con Google",

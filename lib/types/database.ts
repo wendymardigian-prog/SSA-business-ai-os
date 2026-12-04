@@ -689,6 +689,8 @@ export type AuditAction =
   | "booking.created"
   | "booking.rescheduled"
   | "booking.cancelled"
+  /** Una persona del equipo reabrió una reunión cancelada (`lib/scheduling/booking/reopen.ts`). */
+  | "booking.reopened"
   | "booking.updated"
   | "booking.status_changed"
   | "booking.sync_ok"
