@@ -32,7 +32,9 @@ estudiante) es la Parte 2 (Corrida B): acá están las reglas, las tablas y las 
 ## Cuentas e invitación
 
 `portal_accounts` (una por contacto y negocio), invitación con huella y 7 días, una por minuto y cinco por día, por el
-Resend del negocio (email transaccional). «Ver como estudiante» crea un pase de 60 segundos para abrir el link (`portal.view_as`); al abrirlo, el portal da una sesión de solo lectura de 30 minutos (`portal_preview_redeem`, 00384).
+Resend del negocio (email transaccional). La invitación vive en `lib/services/portal-invite-core.ts`: la usan el botón de
+la ficha (con la persona que invita, `portal_admin_invite_issue`) y el paso «Dar acceso al portal» de Automatizaciones
+(como sistema, `portal_admin_invite`; no reinvita una cuenta activa). «Ver como estudiante» crea un pase de 60 segundos para abrir el link (`portal.view_as`); al abrirlo, el portal da una sesión de solo lectura de 30 minutos (`portal_preview_redeem`, 00384).
 
 **Ajustes del portal** (el engranaje de la barra de Portal, `/dashboard/portal/ajustes`, `portal.settings`):
 - **Remitente de las invitaciones**: el del negocio, o una dirección propia con lo de antes del @ y un dominio

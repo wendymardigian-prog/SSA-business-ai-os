@@ -71,8 +71,8 @@ describe("registro de nodos", () => {
     // + `send_to_group` y `invite_to_group` ("Enviar al grupo", "Invitar a un grupo", 00344).
     // + `send_slack` ("Enviar a Slack", Servicios A4, F158).
     // + las seis acciones de Servicios (svc_complete_step, svc_change_phase, svc_start_challenge, svc_extend_service,
-    //   svc_pause_service; Servicios A1, F25; y svc_issue_certificate, bloque CE).  @plantilla-quitar(servicios)
-    expect(listNodes()).toHaveLength(45); // @plantilla-quitar(ventas,webhooks,tareas,servicios,disenador)
+    //   svc_pause_service; Servicios A1, F25; svc_issue_certificate, bloque CE; y svc_portal_invite).  @plantilla-quitar(servicios)
+    expect(listNodes()).toHaveLength(46); // @plantilla-quitar(ventas,webhooks,tareas,servicios,disenador)
     // @plantilla-sin(ventas,webhooks,tareas,disenador): expect(listNodes()).toHaveLength(32);
   });
 

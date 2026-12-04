@@ -636,7 +636,8 @@ export function simulateFlow(
       case "svc_start_challenge":
       case "svc_extend_service":
       case "svc_pause_service":
-      case "svc_issue_certificate": {
+      case "svc_issue_certificate":
+      case "svc_portal_invite": {
         steps.push({
           nodeId: node.id,
           nodeType: switchType,
