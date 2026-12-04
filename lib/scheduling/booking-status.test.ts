@@ -53,6 +53,19 @@ describe("canTransition (F32)", () => {
     expect(evaluateTransition("cancelled_other", "scheduled", futura, now).reason).toBe("cancelled_is_final");
   });
 
+  it("con allowReopen, una cancelada se reabre a un estado activo en cualquier momento", () => {
+    const opts = { allowReopen: true };
+    expect(evaluateTransition("cancelled_other", "confirmed", futura, now, opts)).toEqual({ ok: true, reason: null });
+    expect(evaluateTransition("cancelled_no_response", "scheduled", pasada, now, opts)).toEqual({ ok: true, reason: null });
+  });
+
+  it("con allowReopen, a no-show o un resultado solo si ya empezó, y nunca a otra cancelada", () => {
+    const opts = { allowReopen: true };
+    expect(evaluateTransition("cancelled_other", "sale", futura, now, opts).reason).toBe("not_started_yet");
+    expect(evaluateTransition("cancelled_other", "no_show", pasada, now, opts).ok).toBe(true);
+    expect(evaluateTransition("cancelled_other", "cancelled_not_qualified", futura, now, opts).reason).toBe("not_allowed");
+  });
+
   it("de no_show a sale: permitido", () => {
     expect(canTransition("no_show", "sale", pasada, now)).toBe(true);
   });

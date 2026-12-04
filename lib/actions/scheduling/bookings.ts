@@ -9,6 +9,7 @@ import type { Database, Json } from "@/lib/types/database";
 import type { BookingStatus } from "@/lib/scheduling/types";
 import { evaluateTransition, groupOf, isBookingStatus, TRANSITION_REASON_TEXT } from "@/lib/scheduling/booking-status";
 import { cancelBooking, type CancelStatus } from "@/lib/scheduling/booking/cancel";
+import { reopenBooking } from "@/lib/scheduling/booking/reopen";
 import { rescheduleBooking } from "@/lib/scheduling/booking/reschedule";
 import { createBooking } from "@/lib/scheduling/booking/create";
 import { createManualBooking } from "@/lib/scheduling/booking/manual";
@@ -119,6 +120,27 @@ export async function changeBookingStatus(input: { bookingId: string; status: st
     } as unknown as Json,
   });
 
+  revalidatePath(PATH);
+  return { ok: true };
+}
+
+/**
+ * Reabrir una agenda cancelada, desde el detalle. Decide qué pasa con Google: con `recreateGoogle` se crea un evento
+ * nuevo y Google le manda al invitado otra invitación. No repite «agenda creada».
+ */
+export async function reopenBookingAsHost(input: { bookingId: string; status: string; recreateGoogle: boolean }): Promise<BookingActionResult> {
+  if (!isBookingStatus(input.status)) return { ok: false, error: "Ese estado no existe." };
+  const found = await visibleBooking(input.bookingId);
+  if (found.error !== undefined) return { ok: false, error: found.error };
+  const { ctx, booking } = found;
+
+  const result = await reopenBooking(await createServiceClient(), {
+    bookingId: booking.id,
+    status: input.status,
+    recreateGoogle: input.recreateGoogle === true,
+    actorUserId: ctx.user.id,
+  });
+  if (!result.ok) return { ok: false, error: result.message };
   revalidatePath(PATH);
   return { ok: true };
 }

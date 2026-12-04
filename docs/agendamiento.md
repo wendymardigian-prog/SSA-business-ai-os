@@ -48,8 +48,10 @@ Las reglas de disponibilidad son hora de pared más zona IANA: "los martes de 9
 a 17 en Costa Rica" sigue siendo de 9 a 17 cuando cambia el horario de verano,
 y eso es lo que la persona quiso decir.
 
-**Cancelar es definitivo.** No hay vuelta a activa. Para volver a verse se
-agenda de nuevo. Eso hace que el historial se lea sin ambigüedad.
+**Cancelar borra el evento de Google, pero se puede reabrir** (4/12/2026). Solo
+una persona del equipo, desde el estado en el detalle de la reunión
+(`reopenBooking`, `lib/scheduling/booking/reopen.ts`). Ver «Reabrir una reunión
+cancelada».
 
 **La categoría queda congelada.** Cada reunión guarda el nombre del área y del
 tipo que tenía al agendarse (`category_snapshot`). Si después renombran o
@@ -143,6 +145,26 @@ calendario y el handler (`lib/jobs/handlers/google-calendar-inbound.ts`) lee los
   pendiente, gana la plataforma; de todo el día o de más de 8 h, se ignora.
 - **Solo toca reuniones que terminaron hace menos de 24 h** (`withinReconcileHorizon`, desde la 00510). El 19/11 una
   primera lectura canceló una reunión vieja cuyo evento se había borrado y disparó sus flujos.
+
+## Reabrir una reunión cancelada (4/12/2026, sin migración)
+
+El 3/12 se borró en Google el evento de una reunión que seguía en pie (la persona la había rehecho en otro calendario),
+la ida y vuelta la canceló y no había forma de volver atrás.
+
+- **La regla**: `evaluateTransition(..., { allowReopen: true })`. Desde una cancelada, a un estado activo siempre; a
+  no-show o un resultado solo si ya empezó; a otra cancelada, no. **Sin `allowReopen` sigue siendo final**: el nodo
+  de flujos, el Kanban y el chip de la lista no reabren.
+- **Quién**: el detalle de la reunión (`reopenBookingAsHost`, `bookings.manage`). El invitado no reabre.
+- **Google**: la casilla «Volver a crear el evento en Google y mandarle la invitación» (prendida por defecto) encola
+  `booking_google_sync` con `create`: Google le manda una invitación nueva con otro link de Meet. Apagada, la reunión
+  queda solo en la plataforma (`google_sync_status = 'not_applicable'`). Siempre se limpia `google_event_id`: el evento
+  viejo está borrado y una lectura completa de Google la volvería a cancelar. Una reunión importada de Google o que ya
+  terminó no se recrea.
+- **Automatizaciones**: no se repite «agenda creada»; sale `booking_status_changed` con `reopened: true`. Se vuelven a
+  programar `booking_ended` y los avisos relativos (`syncRelativeJobs`).
+- **No se reabre** una reunión de una serie de Servicios (su vuelta ya volvió a «por agendar»). La exclusión de la base
+  frena reabrir en un horario que ya ocupa otra reunión del mismo anfitrión, con mensaje claro.
+- Queda `booking.reopened` en el historial.
 
 ## Google Calendar en la Agenda (00510, 20/11/2026)
 

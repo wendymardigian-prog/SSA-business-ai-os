@@ -35,7 +35,7 @@ import { needsOutcome } from "@/lib/scheduling/bookings-view";
 import { capitalize, formatDateTimeWithZone } from "@/lib/scheduling/booker/format";
 import { categoryTree, type CategoryRow } from "@/lib/scheduling/categories";
 import { meetJoinHref, waitingForMeet } from "@/lib/scheduling/meet-link";
-import { changeBookingStatus, cancelBookingAsHost, fixBookingCategory, getBookingMeetState, occupyBookingSlotAsHost, reassignBookingHostAsHost, releaseBookingSlotAsHost, retryBookingSync, updateBookingDetails } from "@/lib/actions/scheduling/bookings";
+import { changeBookingStatus, cancelBookingAsHost, reopenBookingAsHost, fixBookingCategory, getBookingMeetState, occupyBookingSlotAsHost, reassignBookingHostAsHost, releaseBookingSlotAsHost, retryBookingSync, updateBookingDetails } from "@/lib/actions/scheduling/bookings";
 import { StartWhatsappButton } from "./start-whatsapp-button";
 import { StatusChip, SlotReleasedChip, statusDotClass } from "./status-chip";
 import { CallSectionList } from "@/components/calls/call-section-list"; // @plantilla-quitar(llamadas)
@@ -262,6 +262,8 @@ export function BookingDetailPanel({
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [cancelFor, setCancelFor] = useState<BookingStatus | null>(null);
+  const [reopenTo, setReopenTo] = useState<BookingStatus | null>(null);
+  const [recreateGoogle, setRecreateGoogle] = useState(true);
   const [reassignOpen, setReassignOpen] = useState(false);
   const [saleOpen, setSaleOpen] = useState(false); // @plantilla-quitar(ventas)
   const [newHostId, setNewHostId] = useState("");
@@ -336,12 +338,20 @@ export function BookingDetailPanel({
       setToast(done);
       setMenuOpen(false);
       setCancelFor(null);
+      setReopenTo(null);
       setReassignOpen(false);
       router.refresh();
     });
   }
 
   const setStatus = (status: BookingStatus) => {
+    // Una cancelada se reabre con su recuadro: ahí se decide qué pasa con Google.
+    if (group === "cancelled") {
+      setReopenTo(status);
+      setRecreateGoogle(!booking.googleImport);
+      setMenuOpen(false);
+      return;
+    }
     if (groupOf(status) === "cancelled") {
       setCancelFor(status);
       setMenuOpen(false);
@@ -373,10 +383,10 @@ export function BookingDetailPanel({
             <p className="truncate text-xs text-muted-foreground">{booking.title}</p>
           </div>
           <div className="relative">
-            <Tip content={group === "cancelled" ? "Una cancelación es final" : null}>
+            <Tip content={group === "cancelled" && canManage ? "Reabrir la reunión" : null}>
               <button
                 type="button"
-                disabled={!canManage || group === "cancelled"}
+                disabled={!canManage}
                 onClick={() => setMenuOpen((v) => !v)}
                 aria-expanded={menuOpen}
                 className="rounded-lg border border-border px-2 py-1 disabled:opacity-60"
@@ -387,7 +397,7 @@ export function BookingDetailPanel({
             {menuOpen && (
               <div className="absolute right-0 z-10 mt-1 w-64 rounded-lg border border-border bg-popover p-1 shadow-lg">
                 {BOOKING_STATUSES.map((def) => {
-                  const verdict = evaluateTransition(booking.status, def.key, { start_at: booking.startAt }, now);
+                  const verdict = evaluateTransition(booking.status, def.key, { start_at: booking.startAt }, now, { allowReopen: true });
                   const disabled = !verdict.ok;
                   return (
                     <Tip key={def.key} className="flex w-full" side="right" content={disabled && verdict.reason ? TRANSITION_REASON_TEXT[verdict.reason] : null}>
@@ -435,7 +445,7 @@ export function BookingDetailPanel({
                 rows={2}
                 className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
               />
-              <p className="mt-1 text-xs text-muted-foreground">Cancelar es definitivo. El evento se borra del calendario y Google avisa al invitado.</p>
+              <p className="mt-1 text-xs text-muted-foreground">El evento se borra del calendario y Google avisa al invitado. Si fue un error, se puede reabrir desde el estado.</p>
               <div className="mt-2 flex gap-2">
                 <button type="button" onClick={() => setCancelFor(null)} className="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted">
                   Volver
@@ -447,6 +457,44 @@ export function BookingDetailPanel({
                   className="rounded-lg bg-destructive px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
                 >
                   {pending ? "Cancelando…" : "Sí, cancelar"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {reopenTo && (
+            <div className="rounded-lg border border-border p-3">
+              <p className="font-medium">Reabrir: queda {statusDef(reopenTo).label.toLowerCase()}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                No se repite la confirmación de «agenda creada». Sí se vuelven a programar los recordatorios y el aviso de fin de reunión.
+              </p>
+              {!booking.googleImport && (
+                <label className="mt-2 flex items-start gap-2 text-xs">
+                  <input type="checkbox" className="mt-0.5" checked={recreateGoogle} onChange={(e) => setRecreateGoogle(e.target.checked)} />
+                  <span>
+                    Volver a crear el evento en Google y mandarle la invitación
+                    <span className="block text-muted-foreground">
+                      Le llega una invitación nueva con otro link de Meet. Apagalo si la reunión ya está en otro calendario.
+                    </span>
+                  </span>
+                </label>
+              )}
+              <div className="mt-2 flex gap-2">
+                <button type="button" onClick={() => setReopenTo(null)} className="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted">
+                  Volver
+                </button>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() =>
+                    run(
+                      () => reopenBookingAsHost({ bookingId: booking.id, status: reopenTo, recreateGoogle: recreateGoogle && !booking.googleImport }),
+                      `Reunión reabierta: quedó ${statusDef(reopenTo).label.toLowerCase()}`,
+                    )
+                  }
+                  className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+                >
+                  {pending ? "Reabriendo…" : "Reabrir"}
                 </button>
               </div>
             </div>
