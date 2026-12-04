@@ -76,7 +76,7 @@ export function ProductDetail({
   const dirty = name.trim() !== product.name;
   const rows = useMemo(() => new Map(product.variants.map((v) => [v.id, variantRow(v, v.activePrice, product.type)])), [product.variants, product.type]);
 
-  function run(task: () => Promise<{ ok: true } | { ok: false; error: string }>, then?: () => void) {
+  function run(task: () => Promise<{ ok: true; data?: { warning?: string } } | { ok: false; error: string }>, then?: () => void) {
     setError(null);
     start(async () => {
       const result = await task();
@@ -84,6 +84,8 @@ export function ProductDetail({
         setError(result.error);
         return;
       }
+      // Duplicar una variante puede salir bien a medias (la copia se creó, su configuración no): se avisa.
+      if (result.data?.warning) setError(result.data.warning);
       then?.();
       router.refresh();
     });
