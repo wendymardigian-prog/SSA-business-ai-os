@@ -88,7 +88,7 @@ export type TransitionReason =
 
 export const TRANSITION_REASON_TEXT: Record<TransitionReason, string> = {
   same_status: "La agenda ya está en ese estado",
-  cancelled_is_final: "Una agenda cancelada no se puede reabrir: agendá de nuevo",
+  cancelled_is_final: "Una agenda cancelada se reabre desde su detalle",
   not_started_yet: "El resultado se carga después de la hora de inicio",
   not_allowed: "Ese cambio de estado no está permitido",
 };
@@ -109,19 +109,29 @@ function hasStarted(booking: Pick<Booking, "start_at">, now: Date): boolean {
  * - no_show ↔ outcome y outcome ↔ outcome (corrección), sin límite.
  * - no_show / outcome → confirmed (corrección "todavía no se hizo"); la
  *   exclusión de la base garantiza que el horario siga libre.
- * - cancelled es final.
+ * - cancelled no sale por esta regla, salvo con `allowReopen`: solo una persona
+ *   del equipo reabre, desde el detalle (`reopenBooking`), porque reabrir
+ *   tiene que decidir qué pasa con Google. Los flujos y el Kanban no reabren.
+ *   Reabierta, vale lo mismo que desde una activa: a activa siempre, a no-show
+ *   o a un resultado solo si ya empezó; a otra cancelada, no.
  */
 export function evaluateTransition(
   from: BookingStatus,
   to: BookingStatus,
   booking: Pick<Booking, "start_at">,
   now: Date,
+  opts: { allowReopen?: boolean } = {},
 ): TransitionResult {
   if (from === to) return { ok: false, reason: "same_status" };
   const fromGroup = groupOf(from);
   const toGroup = groupOf(to);
 
-  if (fromGroup === "cancelled") return { ok: false, reason: "cancelled_is_final" };
+  if (fromGroup === "cancelled") {
+    if (!opts.allowReopen) return { ok: false, reason: "cancelled_is_final" };
+    if (toGroup === "cancelled") return { ok: false, reason: "not_allowed" };
+    if (toGroup === "active") return { ok: true, reason: null };
+    return hasStarted(booking, now) ? { ok: true, reason: null } : { ok: false, reason: "not_started_yet" };
+  }
 
   if (fromGroup === "active") {
     if (toGroup === "active" || toGroup === "cancelled") return { ok: true, reason: null };

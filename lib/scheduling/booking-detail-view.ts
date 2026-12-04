@@ -4,6 +4,7 @@
  * lo usa la acción que carga el detalle aparte de la página.
  */
 import { ORIGIN_LABELS } from "@/lib/scheduling/agenda-filters";
+import { isBookingStatus, statusLabel } from "@/lib/scheduling/booking-status";
 import type { BookingField } from "@/lib/scheduling/types";
 
 export function snapshotLabel(snapshot: unknown): string {
@@ -55,6 +56,11 @@ export function historyText(entry: { action: string; metadata: unknown; changes:
       return `${who} cambió la fecha${meta.source === "google" ? " en Google Calendar" : ""}`;
     case "booking.cancelled":
       return `${meta.by === "invitee" ? "El invitado" : who} canceló${meta.source === "google" ? " en Google Calendar" : ""}${meta.reason && meta.source !== "google" ? `: ${meta.reason}` : ""}`;
+    case "booking.reopened": {
+      const to = changes.status?.new;
+      const label = isBookingStatus(to) ? statusLabel(to).toLowerCase() : String(to ?? "");
+      return `${who} reabrió la reunión (quedó ${label})${meta.google === "recreated" ? " y se volvió a crear en Google Calendar" : ""}`;
+    }
     case "booking.google_move_rejected":
       return "Se movió en Google Calendar a una hora ocupada: acá se mantiene la hora anterior";
     case "booking.status_changed":

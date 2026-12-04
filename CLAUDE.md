@@ -490,7 +490,7 @@ sus automatizaciones y la habilidad del agente. El detalle en
 - **UTC en la base; las reglas de disponibilidad son hora de pared + zona
   IANA.** "Martes de 9 a 17 en Costa Rica" sigue siendo de 9 a 17 cuando
   cambia el horario de verano.
-- **Cancelar es definitivo.** No hay vuelta a activa.
+- **Cancelar borra el evento de Google; el equipo puede reabrir** desde el estado en el detalle (`reopenBooking`, 4/12/2026): no repite «agenda creada», reprograma recordatorios y fin, y una casilla decide si se recrea el evento en Google (invitación nueva). Ni el invitado, ni un flujo, ni el Kanban reabren (`evaluateTransition` sin `allowReopen` sigue siendo final). Ver «Reabrir una reunión cancelada» en docs/agendamiento.md.
 - **La categoria queda congelada** en cada reunion (`category_snapshot`):
   renombrar un area no cambia el significado de los informes viejos.
 - **El codigo publico de una reunion (22 caracteres) es una credencial**: con

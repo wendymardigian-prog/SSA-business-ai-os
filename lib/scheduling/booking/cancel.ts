@@ -2,7 +2,7 @@
  * Cancelar una agenda (F28 por el invitado, F36 por el anfitrion).
  *
  * Es la MISMA funcion para los dos: cambia quien la llama y el estado con el
- * que queda. Cancelar es final: no hay vuelta a activa.
+ * que queda. El equipo la puede reabrir después desde el detalle (reopen.ts).
  *
  * Lo que pasa en orden: se valida que todavia se pueda, se guarda el estado,
  * queda en el historial, sale el evento de automatizacion, se anulan los jobs
