@@ -181,7 +181,7 @@ export function PaymentsList({ data }: { data: PaymentsListData }) {
             </Field>
             <Field label="Etiqueta de variante">
               <select className={selectClass} value={filters.label ?? ""} onChange={(e) => go({ label: e.target.value || null })} disabled={data.labelOptions.length === 0 && !filters.label}>
-                <option value="">{data.labelOptions.length === 0 && !filters.label ? "No hay etiquetas todavía" : "Todas"}</option>
+                <option value="">{data.labelOptions.length === 0 && !filters.label ? "Ninguna todavía" : "Todas"}</option>
                 {filters.label && !data.labelOptions.some((o) => o.name === filters.label) && <option value={filters.label}>{filters.label}</option>}
                 {data.labelOptions.map((o) => <option key={o.name} value={o.name}>{o.name}</option>)}
               </select>

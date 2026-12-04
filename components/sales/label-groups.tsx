@@ -66,6 +66,7 @@ export function LabelGroups<T>({
 
   if (groups.length === 0) return null;
   const overlap = groupsOverlap(groups, total);
+  const onlyUnlabeled = groups.every((g) => g.key === NO_LABEL_KEY);
 
   return (
     <section aria-label="Resumen por etiqueta" className="mb-4">
@@ -82,7 +83,9 @@ export function LabelGroups<T>({
       <p className="mt-1 text-[11px] text-muted-foreground">
         {overlap
           ? `Cada ${noun[0]} con varias etiquetas cuenta en cada una: la suma de las filas pasa el total (${total.toLocaleString("es-AR")} ${total === 1 ? noun[0] : noun[1]}).`
-          : "Tocá una etiqueta para ver solo esas."}
+          : onlyUnlabeled
+            ? "Ninguna variante tiene etiquetas todavía: se ponen en Ajustes → Productos, en cada variante."
+            : "Tocá una etiqueta para ver solo esas."}
         {truncated ? " El resumen cuenta las primeras 20.000." : ""}
       </p>
     </section>
