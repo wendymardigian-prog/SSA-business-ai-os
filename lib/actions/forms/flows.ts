@@ -1,5 +1,6 @@
 "use server";
 
+import { linkProblemsForGraph } from "@/lib/flow-engine/link-problems";
 import { canvasDraftBlock, recordStepEditorVersion } from "@/lib/flows/step-editor-versions";
 import { revalidatePath } from "next/cache";
 import { getPermissionAction, type PermissionContext } from "@/lib/auth/guards";
@@ -257,6 +258,9 @@ export async function saveFormLinearFlow(input: { flowId: string; linear: Linear
   // Con cambios sin publicar en el lienzo no se guarda desde acá: «Publicar cambios» los pisaría (00508).
   const draftBlock = await canvasDraftBlock(ctx.supabase, input.flowId);
   if (draftBlock) return { ok: false, error: draftBlock };
+  // Un enlace que no lleva a ningún lado (a `{{service.id}}`, o a un formulario sin publicar si esto ya corre).
+  const linkProblems = await linkProblemsForGraph(ctx.supabase, ctx.workspace.id, graph.nodes as unknown[], { checkForms: found.flow.status === "published" });
+  if (linkProblems.length > 0) return { ok: false, error: linkProblems[0] };
   const { error } = await ctx.supabase.from("flows").update({ nodes: graph.nodes as unknown as Json, edges: graph.edges as unknown as Json }).eq("id", input.flowId);
   if (error) return { ok: false, error: "No pude guardar. Probá de nuevo." };
 
@@ -320,6 +324,9 @@ export async function saveFormFlowTree(input: {
   // Con cambios sin publicar en el lienzo no se guarda desde acá: «Publicar cambios» los pisaría (00508).
   const draftBlock = await canvasDraftBlock(ctx.supabase, input.flowId);
   if (draftBlock) return { ok: false, error: draftBlock };
+  // Un enlace que no lleva a ningún lado (a `{{service.id}}`, o a un formulario sin publicar si esto ya corre).
+  const linkProblems = await linkProblemsForGraph(ctx.supabase, ctx.workspace.id, graph.nodes as unknown[], { checkForms: found.flow.status === "published" });
+  if (linkProblems.length > 0) return { ok: false, error: linkProblems[0] };
 
   // Un flujo sin contacto no puede tener pasos que necesiten uno (aunque ya estuvieran guardados).
   const problems = await checkMemberFlow(ctx.supabase, ctx.workspace.id, graph.nodes as unknown[], graph.edges as unknown[]);

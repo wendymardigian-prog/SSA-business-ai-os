@@ -90,8 +90,10 @@ export function SendEmailPanel({
           variables={[...(availableVariables ?? []), "unsubscribe_url"]}
           onChange={(body) => set({ body })}
           extraToolbar={(api) => <InsertAssetButton onInsertText={api.insertText} />}
+          // «Elegir del sistema»: el link personal a un formulario o una agenda con los datos de la persona.
+          systemLinks={{ eventFields: ["name", "email", "phone"] }}
         />
-        <p className="mt-1.5 text-xs text-muted-foreground">Podés usar formato, emojis y variables. Sin asunto ni mensaje no se manda nada.</p>
+        <p className="mt-1.5 text-xs text-muted-foreground">Podés usar formato, emojis y variables. Para linkear un formulario, un contrato o una agenda: seleccioná el texto, tocá Enlace y «Elegir del sistema». Sin asunto ni mensaje no se manda nada.</p>
       </div>
 
       <EmailAttachmentsField value={data.attachments} onChange={(attachments) => set({ attachments })} />

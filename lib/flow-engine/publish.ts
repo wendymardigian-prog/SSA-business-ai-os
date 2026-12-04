@@ -25,6 +25,7 @@ import { graphUsesServiceKeys, serviceKeyProblems } from "@/lib/services/service
 import { loadServicePicker } from "@/lib/services/service-picker-load"; // @plantilla-quitar(servicios)
 import type { Database, Json } from "@/lib/types/database";
 import { checkMemberFlow } from "./member-flow-db";
+import { linkProblemsForGraph } from "./link-problems";
 import { connectionProblemsForGraph } from "./connection-problems";
 import { chosenTriggerType, triggerNodesOf, triggerProblems } from "./publish-rules";
 import { isScheduledTriggerType, nextOccurrence, SCHEDULE_PAST_PROBLEM, SCHEDULED_TRIGGER_TYPE, scheduleProblems } from "@/lib/scheduled-flows/schedule";
@@ -93,6 +94,8 @@ export async function publishFlow(args: PublishFlowArgs): Promise<PublishFlowRes
     ...(await checkMemberFlow(db, workspaceId, nodes, edges, { publishing: true })),
     ...(await connectionProblemsForGraph(args.getServiceClient, workspaceId, nodes, edges)),
     ...(await schedulePastProblems(db, workspaceId, nodes)),
+    // Un enlace que no lleva a ningún lado (a `{{service.id}}`, o a un formulario sin publicar).
+    ...(await linkProblemsForGraph(db, workspaceId, nodes)),
     ...(await serviceKeyProblemsForGraph(args.getServiceClient, workspaceId, nodes)), // @plantilla-quitar(servicios)
   ];
   if (problems.length > 0) return { ok: false, status: 400, error: problems[0], problems };
