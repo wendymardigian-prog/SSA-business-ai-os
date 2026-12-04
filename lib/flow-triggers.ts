@@ -123,16 +123,24 @@ export function buildDesiredTriggers(
         // y el disparador no andaba: un evento de CRM sin evento, un recordatorio sin cuanto antes, una inactividad
         // sin ventana).
         Object.assign(config, triggerConfigDefaults(type));
+        // `data.config` es una copia que guardan algunos nodos (las plantillas, los flujos armados por el servidor). Va
+        // ANTES que lo del panel: el panel escribe en `data` y lo que muestra es lo que tiene que correr. Antes iba despues
+        // y una copia vieja pisaba lo editado sin avisar (4/12/2026: se sumaban eventos a un disparador de agenda, la
+        // pantalla decia «Guardado» y la fila seguia con los eventos viejos).
+        for (const [key, value] of Object.entries(nodeConfig)) {
+          if (NODE_ONLY_KEYS.has(key) || value === undefined || value === null) continue;
+          config[key] = value;
+        }
         // Los tipos que no son de mensaje guardan lo que el panel escribió en
         // el nodo, menos lo que es del canvas (la etiqueta, el tipo elegido).
         // Así sumar un filtro nuevo al panel no pide tocar este archivo.
         for (const [key, value] of Object.entries(data)) {
           if (NODE_ONLY_KEYS.has(key) || value === undefined || value === null) continue;
-          if (Array.isArray(value) && value.length === 0) continue;
-          config[key] = value;
-        }
-        for (const [key, value] of Object.entries(nodeConfig)) {
-          if (NODE_ONLY_KEYS.has(key) || value === undefined || value === null) continue;
+          // Una lista vacia es «para todos»: borra tambien la de la copia, o volveria la lista vieja.
+          if (Array.isArray(value) && value.length === 0) {
+            delete config[key];
+            continue;
+          }
           config[key] = value;
         }
       }

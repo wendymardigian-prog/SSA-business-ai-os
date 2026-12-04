@@ -181,3 +181,40 @@ describe("los tipos que no son de mensaje (arreglo colateral de la Etapa 4)", ()
     expect(comment[0].config).not.toHaveProperty("fromAdOnly");
   });
 });
+
+describe("lo que muestra el panel gana sobre la copia de `data.config` (4/12/2026)", () => {
+  const OLD = ["ev-a", "ev-b"];
+  const NEW = ["ev-a", "ev-b", "ev-c", "ev-d"];
+
+  it("eventos sumados desde el panel: la fila sale con los nuevos, no con la copia vieja", () => {
+    const [row] = buildDesiredTriggers(
+      [triggerNode({ triggerType: "booking_created", event_type_ids: NEW, config: { event_type_ids: OLD } })],
+      FLOW_ID,
+    );
+    expect((row.config as Record<string, unknown>).event_type_ids).toEqual(NEW);
+  });
+
+  it("una lista vaciada en el panel («para todos») no trae de vuelta la de la copia", () => {
+    const [row] = buildDesiredTriggers(
+      [triggerNode({ triggerType: "booking_created", event_type_ids: [], config: { event_type_ids: OLD } })],
+      FLOW_ID,
+    );
+    expect(row.config as Record<string, unknown>).not.toHaveProperty("event_type_ids");
+  });
+
+  it("un nodo sembrado solo con `data.config` sigue usando su copia", () => {
+    const [row] = buildDesiredTriggers(
+      [triggerNode({ triggerType: "booking_before_start", config: { event_type_ids: OLD, offset_minutes: 1440 } })],
+      FLOW_ID,
+    );
+    expect(row.config).toMatchObject({ event_type_ids: OLD, offset_minutes: 1440 });
+  });
+
+  it("el «cuánto antes» del panel gana sobre el de la copia", () => {
+    const [row] = buildDesiredTriggers(
+      [triggerNode({ triggerType: "booking_before_start", offset_minutes: 60, config: { offset_minutes: 1440 } })],
+      FLOW_ID,
+    );
+    expect((row.config as Record<string, unknown>).offset_minutes).toBe(60);
+  });
+});
