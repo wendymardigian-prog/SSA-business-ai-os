@@ -8,6 +8,8 @@ import { resolveViewerTimezone } from "@/lib/user-timezone";
 import { sanitizeSearch } from "@/lib/url-params";
 import { SALES_TABLE_KEY } from "@/lib/sales/columns";
 import { computeSalesTotals } from "@/lib/sales/sales-totals";
+import { groupByLabel, variantIdsWithLabel, variantLabelOptions } from "@/lib/catalog/variant-labels";
+import { sumMoney } from "@/lib/ui/data-table/totals";
 import { DB_SORT_COLUMNS, isDbSort, pageOfSortedIds } from "@/lib/sales/sort";
 import { loadTableViews } from "@/lib/ui/data-table/views-load";
 import type { PageResult } from "@/lib/shared/paginate";
@@ -66,7 +68,7 @@ export default async function VentasPage({ searchParams }: { searchParams: Promi
     getWorkspaceMembers(workspace.id),
     loadWizardConfig(ctx),
     supabase.from("products").select("id, name").eq("workspace_id", workspace.id).order("name"),
-    supabase.from("product_variants").select("id, product_id, name").eq("workspace_id", workspace.id).order("name"),
+    supabase.from("product_variants").select("id, product_id, name, labels").eq("workspace_id", workspace.id).order("name"),
     supabase.from("sales").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id),
     Promise.all((["al_dia", "con_mora", "canceladas"] as const).map((p) => supabase.from("sales").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).in("status", [...PILL_STATUSES[p]] as never[]))),
   ]);
@@ -97,6 +99,9 @@ export default async function VentasPage({ searchParams }: { searchParams: Promi
   ]);
   const dueSoonIds = [...new Set((dueSoon.data ?? []).map((p) => p.sale_id))];
   const contactIds: string[] | null = searchRes ? (searchRes.data ?? []).map((c) => c.id) : null;
+  // La etiqueta (00546) se resuelve a las variantes que la tienen HOY; ninguna = ninguna venta (nunca «sin filtro»).
+  const variantRows = variants.data ?? [];
+  const labelVariantIds = variantIdsWithLabel(variantRows, filters.label);
 
   const from = (filters.page - 1) * SALES_PAGE_SIZE;
   /** Los filtros aplicados a una consulta de `sales`: la de la página y la de los totales cuentan EXACTAMENTE lo mismo. */
@@ -111,6 +116,7 @@ export default async function VentasPage({ searchParams }: { searchParams: Promi
     }
     if (filters.pill === "esta_semana") query = query.in("id", dueSoonIds.length ? dueSoonIds : ["00000000-0000-0000-0000-000000000000"]);
     if (contactIds) query = query.in("contact_id", contactIds.length ? contactIds : ["00000000-0000-0000-0000-000000000000"]);
+    if (labelVariantIds) query = query.in("product_snapshot->>variant_id", labelVariantIds.length ? labelVariantIds : ["00000000-0000-0000-0000-000000000000"]);
     return query;
   }
   // Con un filtro por canal o por pieza se suma el toque como `inner` (las ventas cuyo toque no cumple quedan afuera).
@@ -118,13 +124,18 @@ export default async function VentasPage({ searchParams }: { searchParams: Promi
   // Fecha y Monto los ordena la base; Cobrado, Pendiente y Próximo pago salen de los pagos y se ordenan con la misma
   // pasada completa de los totales del pie (así ordenan TODAS las ventas del filtro, no solo la página).
   const dbSort = isDbSort(filters.sort);
+  // Agrupar por etiqueta usa la misma pasada completa: cada venta con su variante (del snapshot) y su plata.
+  const grouping = filters.groupBy === "etiqueta";
   const totalsPromise = computeSalesTotals(
-    (a, b) => filteredSales(`id, final_amount, sale_date${embed}`).order("id").range(a, b) as unknown as PromiseLike<PageResult<{ id: string; final_amount: unknown; sale_date: string }>>,
+    (a, b) =>
+      filteredSales(`id, final_amount, sale_date${grouping ? ", variant_id:product_snapshot->>variant_id" : ""}${embed}`).order("id").range(a, b) as unknown as PromiseLike<
+        PageResult<{ id: string; final_amount: unknown; sale_date: string; variant_id?: string | null }>
+      >,
     (ids, a, b) =>
       supabase.from("payments").select("id, sale_id, amount, status, due_date").in("sale_id", ids).order("id").range(a, b) as unknown as PromiseLike<
         PageResult<{ id: string; sale_id: string; amount: unknown; status: string; due_date: string | null }>
       >,
-    { withSummaries: !dbSort },
+    { withSummaries: !dbSort || grouping },
   );
   /** La página por fecha o por monto, ordenada en la consulta. */
   const dbPage = (column: string, ascending: boolean) => {
@@ -154,6 +165,17 @@ export default async function VentasPage({ searchParams }: { searchParams: Promi
     }
   }
   const { data, count, error } = pageRes;
+
+  const labelGroups =
+    grouping && totals?.summaries
+      ? groupByLabel(
+          totals.summaries,
+          (s) => s.variantId,
+          variantRows,
+          (list) => ({ amount: sumMoney(list.map((s) => s.amount)), paid: sumMoney(list.map((s) => s.paid)), pending: sumMoney(list.map((s) => s.pending)) }),
+          (t) => t.amount ?? 0,
+        )
+      : null;
 
   const sales = (data ?? []) as unknown as SaleDbRow[];
   const saleIds = sales.map((s) => s.id);
@@ -206,7 +228,9 @@ export default async function VentasPage({ searchParams }: { searchParams: Promi
     canManage: ctx.can("sales.manage"),
     canDelete: ctx.can("sales.delete"),
     products: products.data ?? [],
-    variants: variants.data ?? [],
+    variants: variantRows,
+    labelOptions: variantLabelOptions(variantRows),
+    labelGroups,
     members: members.map((m) => ({ id: m.userId, name: m.name })),
     timeZone,
     pieceTitle,

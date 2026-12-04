@@ -38,6 +38,7 @@ export function formFrom(v: CatalogVariant, productType: string): VariantFormVal
     billingType: v.billing_type,
     billingInterval: v.billing_interval ?? "",
     priceUsd: "",
+    labels: v.labels ?? [],
   };
 }
 
@@ -248,6 +249,15 @@ export function ProductDetail({
                         </span>
                         {row.missingEventDate && (
                           <span className="mt-1 block text-xs text-amber-700 dark:text-amber-300">Falta la fecha del evento: editala para cargarla.</span>
+                        )}
+                        {variant.labels.length > 0 && (
+                          <span className="mt-1.5 flex flex-wrap gap-1" aria-label="Etiquetas">
+                            {variant.labels.map((label) => (
+                              <span key={label} className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                                {label}
+                              </span>
+                            ))}
+                          </span>
                         )}
                       </div>
                       <div className="mt-2 flex items-center gap-1">

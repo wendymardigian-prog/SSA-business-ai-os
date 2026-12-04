@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { formatMoney } from "@/lib/shared/format";
 import { variantTiming, type VariantTiming } from "./products";
+import { normalizeCategories } from "@/lib/categories";
 
 export const DURATION_TYPES = ["days", "weeks", "months", "lifetime"] as const;
 /** Un evento dura días, semanas o meses: nunca «de por vida». */
@@ -54,6 +55,8 @@ export const variantInputSchema = z
     eventDate: z.union([z.string().trim(), z.null(), z.undefined()]).optional(),
     billingType: z.enum(BILLING_TYPES),
     billingInterval: z.union([z.enum(BILLING_INTERVALS), z.literal(""), z.null(), z.undefined()]).optional(),
+    /** Las etiquetas (00546). Sin mandar, no se tocan: guardar la variante desde otro lado no las borra. */
+    labels: z.array(z.unknown()).optional(),
   })
   .superRefine((v, ctx) => {
     if (v.billingType === "recurring" && !v.billingInterval) {
@@ -70,6 +73,8 @@ export interface VariantFields {
   event_date: string | null;
   billing_type: BillingType;
   billing_interval: BillingInterval | null;
+  /** Solo si llegaron en el pedido: normalizadas con `normalizeCategories` (sin repetidas, hasta 10). */
+  labels?: string[];
 }
 
 export type VariantParse = { ok: true; fields: VariantFields } | { ok: false; error: string };
@@ -89,6 +94,7 @@ export function parseVariantInput(input: unknown, productType: string): VariantP
   const billing = {
     billing_type: v.billingType,
     billing_interval: v.billingType === "recurring" ? ((v.billingInterval || null) as BillingInterval | null) : null,
+    ...(v.labels !== undefined ? { labels: normalizeCategories(v.labels) } : {}),
   };
 
   if (timing === "none") {

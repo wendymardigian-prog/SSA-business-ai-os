@@ -32,6 +32,7 @@ export function asCatalogVariant(v: ServiceVariant): CatalogVariant {
     duration_type: v.durationType,
     duration_value: v.durationValue,
     event_date: v.eventDate,
+    labels: v.labels,
     billing_type: v.billingType,
     billing_interval: v.billingInterval,
     display_order: v.displayOrder,

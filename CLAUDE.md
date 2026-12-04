@@ -1108,6 +1108,7 @@ Catalogo de productos con precio versionado, atribucion y asignacion automatica 
 - **Los flujos de cobranza precreados** (cuatro, en borrador) se crean al abrir Ventas por primera vez (Owner/Admin), al prender la opcion y al crear un workspace; nunca con un backfill.
 
 - **Tipos de producto (00263/00264, 24/10/2026)**: Programa, Mentoría / Consultoría / Asesoría, Curso, Evento, Servicio y Producto (`PRODUCT_TYPES`); «otro» paso a «producto». Lo que pide cada variante sale de `variantTiming` (`lib/catalog/products.ts`): duracion sin fecha (empieza el dia que compra cada cliente), evento con `product_variants.event_date` fija + duracion (nunca «de por vida»), producto sin duracion. Lo valida el SERVIDOR con el tipo del producto (`parseVariantInput(input, productType)`). La garantia ya no existe (la 00264 borro sus columnas). El inicio del servicio de una venta nueva es la fecha de la venta, o la del evento (`lib/sales/wizard/service-start.ts`).
+- **Etiquetas de variante (00546, 4/12/2026)**: `product_variants.labels text[]` (sin tabla nueva, hasta 10, normalizadas con `lib/categories.ts`). Ventas y Pagos filtran (`?etiqueta=`) y agrupan (`?agrupar=etiqueta`) con las etiquetas que la variante tiene HOY (nunca se copian al snapshot); una venta con varias cuenta en cada una y lo demás va a «Sin etiqueta» (`groupByLabel`, `lib/catalog/variant-labels.ts`). `parseVariantInput` solo toca `labels` si llegan en el pedido. La 00546 es aditiva y va ANTES del deploy (el diálogo de variante la escribe). Detalle en docs/ventas.md.
 
 ## Migraciones
 

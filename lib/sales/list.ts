@@ -11,6 +11,8 @@ import { CHANNELS, type TouchChannelKey } from "@/lib/contacts/taxonomy";
 import { snapshotProductName, snapshotText, snapshotVariantName } from "./sale-text";
 import { nextPayment, openPayments, type OpenPayment, type PaymentLike } from "./next-payment";
 import { parseSalesSort, salesSortToParams, type SalesSort } from "./sort";
+import { GROUP_BY_LABEL } from "@/lib/catalog/variant-labels";
+import { normalizeCategory } from "@/lib/categories";
 
 export const SALES_PAGE_SIZE = 50;
 
@@ -36,6 +38,10 @@ export interface SalesFilters {
   status: string[];
   productId: string | null;
   variantId: string | null;
+  /** Una etiqueta de variante (00546, `?etiqueta=`): la página la resuelve a las variantes que la tienen. */
+  label: string | null;
+  /** `?agrupar=etiqueta`: el resumen por etiqueta arriba de la tabla. No es un filtro (no cambia qué ventas entran). */
+  groupBy: typeof GROUP_BY_LABEL | null;
   vendedorId: string | null;
   setterId: string | null;
   utmSource: string | null;
@@ -78,6 +84,8 @@ export function parseSalesFilters(params: Params): SalesFilters {
     status: many(params.estado).filter((s) => (SALE_STATUSES as readonly string[]).includes(s)),
     productId: one(params.producto),
     variantId: one(params.variante),
+    label: normalizeCategory(one(params.etiqueta)),
+    groupBy: one(params.agrupar) === GROUP_BY_LABEL ? GROUP_BY_LABEL : null,
     vendedorId: one(params.vendedor),
     setterId: one(params.setter),
     utmSource: one(params.utm_source),
@@ -217,6 +225,8 @@ export function salesFiltersToParams(f: SalesFilters): URLSearchParams {
   if (f.status.length > 0) p.set("estado", f.status.join(","));
   if (f.productId) p.set("producto", f.productId);
   if (f.variantId) p.set("variante", f.variantId);
+  if (f.label) p.set("etiqueta", f.label);
+  if (f.groupBy) p.set("agrupar", f.groupBy);
   if (f.vendedorId) p.set("vendedor", f.vendedorId);
   if (f.setterId) p.set("setter", f.setterId);
   if (f.utmSource) p.set("utm_source", f.utmSource);
@@ -235,5 +245,5 @@ export function salesFiltersToParams(f: SalesFilters): URLSearchParams {
 
 /** Cuántos filtros hay puestos (sin contar la pastilla ni la búsqueda ni la página): el globito de «Filtros». */
 export function countActiveSalesFilters(f: SalesFilters): number {
-  return [f.status.length > 0, f.productId, f.variantId, f.vendedorId, f.setterId, f.utmSource, f.utmMedium, f.utmCampaign, f.attributionType, f.channel, f.pieceId, f.from, f.to].filter(Boolean).length;
+  return [f.status.length > 0, f.productId, f.variantId, f.label, f.vendedorId, f.setterId, f.utmSource, f.utmMedium, f.utmCampaign, f.attributionType, f.channel, f.pieceId, f.from, f.to].filter(Boolean).length;
 }

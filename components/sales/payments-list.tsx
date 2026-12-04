@@ -29,6 +29,9 @@ import { PAYMENTS_COLUMN_METAS, PAYMENTS_TABLE_KEY } from "@/lib/sales/payments-
 import type { TablePrefs } from "@/lib/ui/data-table/prefs";
 import { keepVisible } from "@/lib/ui/data-table/selection";
 import { BULK_NOUNS } from "@/lib/trash/bulk-summary";
+import { GroupMenu } from "@/components/ui/topbar-controls";
+import { LabelGroups } from "@/components/sales/label-groups";
+import type { LabelGroup } from "@/lib/catalog/variant-labels";
 import { viewFilterString, withViewParam, type TableViewItem } from "@/lib/ui/data-table/views";
 
 export type PaymentListRowView = PaymentListRow & { contactName: string; contactId: string | null; product: string; variant: string | null; saleDate: string };
@@ -53,6 +56,10 @@ export interface PaymentsListData {
   /** Las opciones de los filtros Producto y Variante. */
   products: Array<{ id: string; name: string }>;
   variants: Array<{ id: string; product_id: string; name: string }>;
+  /** Las etiquetas de variante en uso (00546), para el filtro «Etiqueta». */
+  labelOptions: Array<{ name: string; count: number }>;
+  /** El resumen por etiqueta (`?agrupar=etiqueta`); null sin agrupar o si no se pudo calcular. */
+  labelGroups: Array<LabelGroup<PaymentsTotals>> | null;
   enabledMethods: string[];
   methods: PaymentMethodDef[];
   today: string;
@@ -67,6 +74,13 @@ export interface PaymentsListData {
     isAdmin: boolean;
   };
 }
+
+const PAYMENTS_GROUP_COLUMNS = [
+  { key: "paid", label: "Cobrado", value: (t: PaymentsTotals) => t.paid.gross, tone: "text-emerald-700 dark:text-emerald-400" },
+  { key: "scheduled", label: "Por cobrar", value: (t: PaymentsTotals) => t.scheduled },
+  { key: "overdue", label: "En mora", value: (t: PaymentsTotals) => t.overdue, tone: "text-red-700 dark:text-red-400" },
+  { key: "fee", label: "Comisión", value: (t: PaymentsTotals) => t.paid.fee },
+] as const;
 
 const selectClass = "h-8 w-full rounded-lg border border-input bg-background px-2 text-sm";
 
@@ -165,6 +179,13 @@ export function PaymentsList({ data }: { data: PaymentsListData }) {
                 {variantsOfProduct.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
             </Field>
+            <Field label="Etiqueta de variante">
+              <select className={selectClass} value={filters.label ?? ""} onChange={(e) => go({ label: e.target.value || null })} disabled={data.labelOptions.length === 0 && !filters.label}>
+                <option value="">{data.labelOptions.length === 0 && !filters.label ? "No hay etiquetas todavía" : "Todas"}</option>
+                {filters.label && !data.labelOptions.some((o) => o.name === filters.label) && <option value={filters.label}>{filters.label}</option>}
+                {data.labelOptions.map((o) => <option key={o.name} value={o.name}>{o.name}</option>)}
+              </select>
+            </Field>
             <Field label="Método">
               <select className={selectClass} value={filters.method ?? ""} onChange={(e) => go({ method: e.target.value || null })}>
                 <option value="">Todos</option>
@@ -199,7 +220,7 @@ export function PaymentsList({ data }: { data: PaymentsListData }) {
               <span className="text-xs text-muted-foreground">{menuActive === 1 ? "1 filtro activo" : `${menuActive} filtros activos`}</span>
               <button
                 type="button"
-                onClick={() => go({ ...parsePaymentsFilters({}), q: filters.q })}
+                onClick={() => go({ ...parsePaymentsFilters({}), q: filters.q, groupBy: filters.groupBy })}
                 className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
               >
                 <X className="h-3 w-3" aria-hidden />
@@ -209,6 +230,15 @@ export function PaymentsList({ data }: { data: PaymentsListData }) {
           )}
         </div>
       </FilterMenu>
+      <GroupMenu
+        value={filters.groupBy ?? "none"}
+        noneKey="none"
+        options={[
+          { key: "none", label: "Sin agrupar" },
+          { key: "etiqueta", label: "Etiqueta" },
+        ]}
+        onSelect={(key) => go({ groupBy: key === "etiqueta" ? "etiqueta" : null, page: filters.page })}
+      />
       <ViewsMenu
         tableKey={PAYMENTS_TABLE_KEY}
         views={data.views.items}
@@ -246,6 +276,20 @@ export function PaymentsList({ data }: { data: PaymentsListData }) {
           </div>
         ) : (
           <>
+            {filters.groupBy === "etiqueta" && data.labelGroups && (
+              <LabelGroups
+                tableKey="payments_label_groups"
+                groups={data.labelGroups}
+                total={totals.count}
+                truncated={data.totalsTruncated}
+                noun={["pago", "pagos"]}
+                columns={PAYMENTS_GROUP_COLUMNS}
+                onPick={(label) => go({ label })}
+              />
+            )}
+            {filters.groupBy === "etiqueta" && !data.labelGroups && (
+              <p className="mb-3 text-xs text-muted-foreground">No pude armar el resumen por etiqueta. Recargá la página para intentarlo de nuevo.</p>
+            )}
             <DataTable
               className="hidden md:block"
               columns={columns}

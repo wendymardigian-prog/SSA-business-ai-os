@@ -63,6 +63,8 @@ export interface SaleSummary {
   paid: number;
   pending: number;
   nextDue: string | null;
+  /** La variante de la venta (por su snapshot): solo si se pidió para agrupar por etiqueta. */
+  variantId?: string | null;
 }
 
 function valueOf(s: SaleSummary, key: SalesSortKey): number | string | null {
