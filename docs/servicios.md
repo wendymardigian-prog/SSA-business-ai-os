@@ -49,6 +49,10 @@ por una automatización. El avance (`progress_pct`) y el paso de fase (`auto`, `
 base. Lo automático **nunca tumba lo que lo origina**: cada trigger va en `EXCEPTION WHEN OTHERS` y deja
 `svc.hook_failed` en el historial.
 
+El panel de cada paso explica sus campos: el Tipo (qué es y cómo se completa cada uno: `ITEM_KIND_HELP`, junto a
+`ITEM_KIND_LABELS` en `lib/services/availability.ts`; si cambia cómo se completa un tipo, se cambia ese texto en el
+mismo cambio), el Plazo (la fecha límite, con su resumen en palabras: `dueRuleSummary`) y el botón del portal.
+
 ### Fases cerradas (00503)
 
 - **Tildar a mano**: en la ficha del servicio, un paso pendiente se tilda aunque su fase esté cerrada (por ejemplo,

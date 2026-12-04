@@ -5,12 +5,13 @@ import { useRef, useState, useTransition, type DragEvent, type KeyboardEvent } f
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Copy, GripVertical, Loader2, Plus, Save, Trash2 } from "lucide-react";
 import { copyDuplicatedWorkflows, saveJourneyTemplate } from "@/lib/actions/services";
-import { ITEM_KINDS, ITEM_KIND_LABELS, type ItemKind } from "@/lib/services/availability";
+import { ITEM_KINDS, ITEM_KIND_HELP, ITEM_KIND_LABELS, type ItemKind } from "@/lib/services/availability";
 import { FUTURE_VISIBILITY, buttonDestination, defaultButtonLabel, type JourneyItem, type JourneyPhase, type JourneyTemplate } from "@/lib/services/journey-template";
 import {
   addItem,
   duplicateItem,
   duplicatePhase,
+  dueRuleSummary,
   addPhase,
   buttonEditorState,
   visibilityPatch,
@@ -49,6 +50,9 @@ const HELP = {
   advance: "Manual: la pasa una persona. Sola con los obligatorios: avanza cuando se completan los pasos obligatorios. Sola con todos: cuando se completan todos.",
   challenge: "La fase se ve como «Reto» en el portal del cliente y puede empezar cuando la arranca el cliente, una automatización o una fecha fija.",
   light: "0 = el mismo día que vence. Sin regla, un paso vencido no cambia el color.",
+  kind: "Qué clase de paso es. Define cómo se completa (solo, cuando pasa algo como un formulario enviado o una reunión agendada; a mano; o con una automatización) y a dónde lleva su botón en el portal. Al cambiarlo se borra lo que habías elegido para el tipo anterior (formulario, reunión, etc.).",
+  due: "La fecha límite de este paso: los días que pongas, contados desde lo que elijas (el inicio de la fase o del servicio, o cuando se completa otro paso). En una «Tarea del equipo», es también la fecha de vencimiento de la tarea en Tareas. Si llega ese día y el paso sigue sin completarse, queda atrasado: puede disparar la automatización «Paso vencido» y, si configurás el semáforo, pinta el servicio de amarillo o rojo. Vacío = sin fecha límite: nunca se atrasa.",
+  button: "El botón aparece en la tarjeta de este paso, dentro del camino que ve el cliente en su portal. Lo lleva directo a lo que tiene que hacer (el formulario, la agenda, la clase…). Se ve solo mientras el paso está pendiente: cuando se completa, desaparece.",
   points: "Puntos del portal al completarlo (solo si el programa tiene los puntos prendidos). Vacío = el valor del programa. En un paso que se repite, vale por cada repetición.",
 };
 
@@ -504,15 +508,18 @@ function ItemDrawer({
       <div className="space-y-4 p-4">
         <div>
           <label htmlFor="it-kind" className={label}>
-            Tipo
+            Tipo <InfoTooltip text={HELP.kind} />
           </label>
-          <select id="it-kind" value={item.kind} onChange={(e) => onChange({ kind: e.target.value as ItemKind, ref: {} })} className={input}>
+          <select id="it-kind" value={item.kind} onChange={(e) => onChange({ kind: e.target.value as ItemKind, ref: {} })} aria-describedby="it-kind-help" className={input}>
             {ITEM_KINDS.map((k) => (
               <option key={k} value={k}>
                 {ITEM_KIND_LABELS[k]}
               </option>
             ))}
           </select>
+          <p id="it-kind-help" className="mt-1 text-[11px] text-muted-foreground">
+            {ITEM_KIND_HELP[item.kind as ItemKind] ?? ""}
+          </p>
         </div>
         <div>
           <label htmlFor="it-name" className={label}>
@@ -680,7 +687,10 @@ function ItemDrawer({
         </div>
 
         <fieldset className="space-y-2">
-          <legend className={label}>Plazo</legend>
+          <legend className={label}>
+            Plazo <InfoTooltip text={HELP.due} />
+          </legend>
+          <p className="text-[11px] text-muted-foreground">Fecha límite del paso. Si llega y el paso sigue sin completarse, queda atrasado.</p>
           <div className="grid gap-2 sm:grid-cols-[6rem_1fr]">
             <input
               aria-label="Días del plazo"
@@ -714,6 +724,7 @@ function ItemDrawer({
               ))}
             </select>
           </div>
+          {dueRuleSummary(due, before) && <p className="text-[11px] font-medium text-foreground">{dueRuleSummary(due, before)}</p>}
         </fieldset>
 
         {itemLightAvailable(item) && (
@@ -763,8 +774,8 @@ function ButtonSection({ item, onChange, issues }: { item: JourneyItem; onChange
   return (
     <section aria-labelledby="it-button" className="space-y-3 rounded-xl border border-border p-3">
       <label className="flex items-center justify-between gap-3 text-sm">
-        <span id="it-button" className="font-medium">
-          Mostrar el botón en el portal
+        <span id="it-button" className="flex items-center gap-1 font-medium">
+          Mostrar el botón en el portal <InfoTooltip text={HELP.button} />
         </span>
         <input
           type="checkbox"
@@ -776,6 +787,7 @@ function ButtonSection({ item, onChange, issues }: { item: JourneyItem; onChange
           className="h-5 w-9 cursor-pointer accent-[var(--color-primary)] disabled:cursor-not-allowed"
         />
       </label>
+      <p className="-mt-1 text-xs text-muted-foreground">Agrega un botón en la tarjeta de este paso, en el camino que ve el cliente en su portal. Se ve solo mientras el paso está pendiente.</p>
       {st.disabledReason && <p className="text-xs text-muted-foreground">{st.disabledReason}</p>}
       {st.on && (
         <div className="space-y-2">
