@@ -233,6 +233,30 @@ export function itemsBefore(t: JourneyTemplate, key: string): JourneyItem[] {
   return out;
 }
 
+/**
+ * El plazo en palabras, debajo de sus campos: «Vence 7 días después de que empieza la fase». Sin regla, null. Con
+ * «después de completar…» y un paso que ya no está entre los anteriores, null (el editor ya marca el problema).
+ */
+export function dueRuleSummary(due: JourneyItem["due_rule"], before: JourneyItem[]): string | null {
+  if (!due || typeof due.days !== "number" || !Number.isFinite(due.days)) return null;
+  const n = due.days;
+  const when =
+    due.from === "phase_start"
+      ? "que empieza la fase"
+      : due.from === "service_start"
+        ? "que empieza el servicio"
+        : due.from === "service_created"
+          ? "que se creó el servicio"
+          : null;
+  if (due.from === "item_completed") {
+    const prev = before.find((b) => b.key === due.item_key);
+    if (!prev) return null;
+    return n === 0 ? `Vence el mismo día en que se completa «${prev.name}».` : `Vence ${n} ${n === 1 ? "día" : "días"} después de completar «${prev.name}».`;
+  }
+  if (!when) return null;
+  return n === 0 ? `Vence el mismo día en ${when}.` : `Vence ${n} ${n === 1 ? "día" : "días"} después de ${when}.`;
+}
+
 /** «4 fases · 17 pasos · 84 días» o «Sin camino». */
 export function journeySummaryText(t: JourneyTemplate | null | undefined): string {
   const phases = t?.phases ?? [];

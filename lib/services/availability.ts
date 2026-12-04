@@ -69,3 +69,24 @@ export const ITEM_KIND_LABELS: Record<ItemKind, string> = {
   open_module: "Se abre un módulo o clase",
   checkbox: "Casilla",
 };
+
+/**
+ * Qué es cada tipo de paso y cómo se completa, en una o dos oraciones (la ayuda del editor del camino). Tiene que
+ * decir lo mismo que la base: formularios en `svc_complete_by_form` / `svc_complete_portal_form`, la agenda por
+ * `complete_on`, las aperturas en `svc_check_open_items`, la tarea del equipo en `svc_ensure_task`.
+ */
+export const ITEM_KIND_HELP: Record<ItemKind, string> = {
+  form: "El cliente completa un formulario. El paso se completa solo cuando lo envía.",
+  survey: "El cliente responde una encuesta. El paso se completa solo cuando la envía.",
+  contract: "El cliente firma un contrato. El paso se completa solo cuando lo firma.",
+  booking: "El cliente agenda una reunión. El paso se completa solo al agendar, al asistir o cuando hay grabación (lo elegís abajo, en «Se completa»).",
+  quiz: "El cliente hace una evaluación. El paso se completa solo cuando la aprueba.",
+  activity: "El cliente entrega una actividad. El paso se completa solo cuando la entrega.",
+  program_item: "Una clase o un módulo del programa. El paso se completa solo cuando el cliente lo termina en el portal.",
+  team_task: "Algo que hace el equipo. Crea una tarea en Tareas para quien esté a cargo, y el paso se completa cuando se termina esa tarea.",
+  student_task: "Algo que tiene que hacer el cliente fuera del sistema. No crea una tarea: el paso lo tilda alguien del equipo o una automatización.",
+  certificate: "Entrega un certificado del Diseñador IA. El paso se completa cuando se emite el certificado.",
+  open_section: "Le abre al cliente una sección del portal. Se completa solo, apenas están completos todos los pasos anteriores de la fase.",
+  open_module: "Le abre al cliente un módulo o una clase. Se completa solo, apenas están completos todos los pasos anteriores de la fase.",
+  checkbox: "Un control simple, sin nada detrás. Se tilda a mano (alguien del equipo) o con una automatización.",
+};

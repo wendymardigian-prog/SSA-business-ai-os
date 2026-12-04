@@ -5,6 +5,7 @@ import {
   addPhase,
   duplicateItem,
   duplicatePhase,
+  dueRuleSummary,
   itemLightForm,
   journeyEditorIssues,
   journeySummaryText,
@@ -18,7 +19,8 @@ import {
   updateItem,
   updatePhase,
 } from "./journey-editor";
-import { EMPTY_TEMPLATE, type JourneyTemplate } from "../journey-template";
+import { EMPTY_TEMPLATE, type JourneyItem, type JourneyTemplate } from "../journey-template";
+import { ITEM_KINDS, ITEM_KIND_HELP } from "../availability";
 
 // Un generador fijo: las claves de la prueba son siempre las mismas.
 function seq() {
@@ -192,5 +194,27 @@ describe("duplicar (A4, F149)", () => {
     const it = r.template.phases[0].items[0];
     expect((it.ref as Record<string, unknown>).lock).toBeUndefined();
     expect(r.clearedDue).toContain("Dos");
+  });
+});
+
+describe("ayudas del paso", () => {
+  it("cada tipo de paso tiene su explicación", () => {
+    for (const k of ITEM_KINDS) expect(ITEM_KIND_HELP[k]?.trim().length ?? 0).toBeGreaterThan(20);
+  });
+
+  const prev = { key: "it_aaaaaa", name: "Onboarding", kind: "checkbox" } as JourneyItem;
+
+  it("resume el plazo en palabras", () => {
+    expect(dueRuleSummary(null, [])).toBeNull();
+    expect(dueRuleSummary(undefined, [])).toBeNull();
+    expect(dueRuleSummary({ from: "phase_start", days: 7 }, [])).toBe("Vence 7 días después de que empieza la fase.");
+    expect(dueRuleSummary({ from: "service_start", days: 1 }, [])).toBe("Vence 1 día después de que empieza el servicio.");
+    expect(dueRuleSummary({ from: "service_created", days: 0 }, [])).toBe("Vence el mismo día en que se creó el servicio.");
+    expect(dueRuleSummary({ from: "item_completed", item_key: "it_aaaaaa", days: 3 }, [prev])).toBe("Vence 3 días después de completar «Onboarding».");
+    expect(dueRuleSummary({ from: "item_completed", item_key: "it_aaaaaa", days: 0 }, [prev])).toBe("Vence el mismo día en que se completa «Onboarding».");
+  });
+
+  it("sin el paso de referencia no inventa nada", () => {
+    expect(dueRuleSummary({ from: "item_completed", item_key: "it_zzzzzz", days: 3 }, [prev])).toBeNull();
   });
 });
