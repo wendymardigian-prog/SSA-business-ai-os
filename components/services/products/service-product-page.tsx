@@ -57,12 +57,14 @@ export function ServiceProductPage({ product, userNames, timeZone, linksCard, ca
   const rows = product.variants.map((v) => variantRowView(product.id, v));
   const liveCount = rows.filter((r) => !r.archived).length;
 
-  function run(task: () => Promise<{ ok: boolean; error?: string }>) {
+  function run(task: () => Promise<{ ok: boolean; error?: string; data?: { warning?: string } }>) {
     setError(null);
     start(async () => {
       const res = await task();
-      if (!res.ok) setError(res.error ?? "No se pudo hacer");
-      else router.refresh();
+      if (!res.ok) return setError(res.error ?? "No se pudo hacer");
+      // Duplicar una variante puede salir bien a medias (la copia se creó, su configuración no): se avisa.
+      if (res.data?.warning) setError(res.data.warning);
+      router.refresh();
     });
   }
 

@@ -34,6 +34,10 @@ pedir la clave con la sesión; las tablas no tienen políticas de escritura.
   (`lib/contacts/quick-create.ts`, regla única; si ya existía, usa ese y avisa).
 - **Importar**: `/dashboard/clientes/importar` (CSV).
 - La única entrada es `app_servicio.svc_create_service`. Dos pagos a la vez crean uno solo.
+- **Duplicar una variante** (`duplicateVariant`) copia también su servicio, su camino y su portal con
+  `svc_copy_variant_setup` (la misma función de «Copiar de otra variante»; qué partes, `lib/services/variant-copy.ts`).
+  Sin `services.configure` (o `portal.sections` + `portal.access_rules` si tiene portal) no se crea la copia; si la
+  copia de la configuración falla, la variante queda y la pantalla avisa que se complete con «Copiar de otra variante».
 
 ## El camino
 

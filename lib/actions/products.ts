@@ -8,6 +8,8 @@ import { normalizeProductType, productInputSchema } from "@/lib/catalog/products
 import { checkPrice } from "@/lib/catalog/price";
 import { parseVariantInput } from "@/lib/catalog/variants";
 import type { CatalogResult } from "@/lib/catalog/result";
+import { svcRpc } from "@/lib/services/db"; // @plantilla-quitar(servicios)
+import { COPY_SETUP_WARNING, missingCopyPermission, variantSetupParts } from "@/lib/services/variant-copy"; // @plantilla-quitar(servicios)
 
 /**
  * Productos y variantes (F3 a F6).
@@ -327,11 +329,30 @@ async function setVariantArchived(id: string, archived: boolean): Promise<Catalo
 }
 
 /** Copia una variante con su precio. Queda como "<nombre> (copia)". */
-export async function duplicateVariant(id: string): Promise<CatalogResult<{ id: string }>> {
+export async function duplicateVariant(id: string): Promise<CatalogResult<{ id: string; warning?: string }>> {
   const ctx = await manage();
   if (!ctx) return { ok: false, error: NOT_ALLOWED };
   const source = await loadVariant(ctx, id);
   if (!source) return { ok: false, error: "No encontré esa variante" };
+
+  // @plantilla-desde(servicios)
+  // La copia sale también con su servicio, su camino y su portal (`svc_copy_variant_setup`, la misma de «Copiar de
+  // otra variante»). Sin permiso para copiar eso no se crea nada; si la copia de la configuración falla, la variante
+  // queda y vuelve `warning` (decisiones de producto).
+  const { data: setup, error: setupError } = await ctx.supabase
+    .from("product_variants")
+    .select("journey_template, service_settings, portal_settings")
+    .eq("id", id)
+    .eq("workspace_id", ctx.workspace.id)
+    .maybeSingle();
+  if (setupError) {
+    console.error("[products] no pude leer la configuración de la variante:", setupError.message);
+    return { ok: false, error: "No pude duplicar la variante" };
+  }
+  const setupParts = variantSetupParts(setup as Record<string, unknown> | null);
+  const missing = missingCopyPermission(setupParts, ctx.can);
+  if (missing) return { ok: false, error: missing };
+  // @plantilla-hasta(servicios)
 
   const { data: siblings } = await ctx.supabase.from("product_variants").select("display_order").eq("product_id", source.product_id);
   const order = (siblings ?? []).reduce((max, s) => Math.max(max, Number(s.display_order) || 0), -1) + 1;
@@ -359,8 +380,24 @@ export async function duplicateVariant(id: string): Promise<CatalogResult<{ id: 
     return { ok: false, error: "No pude duplicar la variante" };
   }
 
+  // @plantilla-desde(servicios)
+  let warning: string | undefined;
+  if (setupParts.length > 0) {
+    const copied = await svcRpc<{ status?: string }>(ctx.supabase, "svc_copy_variant_setup", {
+      p_from_variant_id: source.id,
+      p_to_variant_id: variant.id,
+      p_parts: setupParts,
+    });
+    if (!copied.ok || copied.data?.status !== "ok") {
+      console.error("[products] no pude copiar la configuración de Servicios de la variante:", copied.ok ? copied.data?.status : copied.error.technical ?? copied.error.message);
+      warning = COPY_SETUP_WARNING;
+    }
+  }
+  // @plantilla-hasta(servicios)
+  // @plantilla-sin(servicios): const warning: string | undefined = undefined;
+
   refresh(source.product_id);
-  return { ok: true, data: { id: variant.id } };
+  return { ok: true, data: warning ? { id: variant.id, warning } : { id: variant.id } };
 }
 
 // ── Precio ────────────────────────────────────────────────────────────────
