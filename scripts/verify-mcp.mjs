@@ -5,7 +5,8 @@
  * Usa tokens de sesión de usuarios de prueba (mismo JWT de Supabase que emite el servidor OAuth; sin `client_id`, la
  * conexión es «session»). Prueba:
  *   1. Sin token: 401 con el lugar de los metadatos OAuth. Los metadatos responden.
- *   2. Un rol sin «Usar el MCP»: 403.
+ *   2. Un rol sin «Usar el MCP»: entra en modo «solo ayuda» (solo el negocio, los permisos, «ayuda» y «pantallas»; ningún
+ *      dato ni acción), y «ayuda» responde con el manual.
  *   3. El Owner: lista de herramientas, negocio_actual, mis_permisos.
  *   4. Un rol con «Usar el MCP» pero sin `contacts.edit`: no puede editar un contacto (lo dice la acción, igual que la
  *      pantalla). El Owner sí, y queda en el historial con `metadata.via = "mcp"`.
@@ -13,7 +14,7 @@
  *      token, una vez; el mismo token dos veces, no; confirmar no saltea el permiso.
  *   6. consultar respeta la RLS (alcance «lo suyo») y el negocio activo; agrupar y contar.
  *   7. sql_owner: solo el Owner, solo lectura, sin `;` en el medio, sin claves (vault).
- *   9. Quitar «Usar el MCP» corta en el pedido siguiente; una conexión desconectada da 401.
+ *   9. Quitar «Usar el MCP» pasa a «solo ayuda» en el pedido siguiente; una conexión desconectada da 401.
  *  10. Si el Auth tiene el servidor OAuth prendido: el flujo de Claude de punta a punta (registro dinámico, autorizar,
  *      aprobar, cambiar el código por el token) y el token OAuth (con `client_id`) entra al conector.
  *
@@ -61,6 +62,8 @@ const fail = (m, extra) => {
   failures++;
 };
 const check = (cond, m, extra) => (cond ? ok(m) : fail(m, extra));
+// Las herramientas del modo «solo ayuda» (HELP_MODE_TOOLS en lib/mcp/server.ts), ordenadas.
+const HELP_ONLY = ["ayuda", "cambiar_negocio", "mis_permisos", "negocio_actual", "pantallas"];
 const stamp = Date.now();
 const cleanup = [];
 
@@ -152,10 +155,15 @@ try {
   }
 
   // ── 2 ───────────────────────────────────────────────────────────────────────────────────────────────────────
-  console.log("\n2. Un rol sin «Usar el MCP»");
+  console.log("\n2. Un rol sin «Usar el MCP»: solo ayuda");
   {
     const r = await mcp(sinMcp.jwt, "tools/list");
-    check(r.status === 403 && r.body?.error === "insufficient_scope", "Member de sistema: 403", JSON.stringify(r.body));
+    const names = (r.body?.result?.tools ?? []).map((t) => t.name).sort();
+    check(r.status === 200 && JSON.stringify(names) === JSON.stringify(HELP_ONLY), "Member de sistema: solo las herramientas de ayuda", JSON.stringify(names));
+    const help = await tool(sinMcp.jwt, "ayuda", { consulta: "cómo se asigna el responsable de un chat" });
+    check(!help.isError && /bandeja/.test(help.text) && /\/dashboard\/inbox/.test(help.text), "«ayuda» responde con el manual y el link", help.text.slice(0, 300));
+    const blocked = await tool(sinMcp.jwt, "consultar", { tabla: "contacts", columnas: ["id"] });
+    check(blocked.isError || Boolean(blocked.raw?.error), "«consultar» no existe en modo ayuda", blocked.text.slice(0, 200));
   }
 
   // ── 3 ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -251,7 +259,8 @@ try {
   {
     await svc.from("workspace_roles").update({ permissions: { keys: ["contacts.view"], scopes, channels } }).eq("id", roleLector.id);
     const r = await mcp(lector.jwt, "tools/list");
-    check(r.status === 403, "sin «Usar el MCP»: 403 en el pedido siguiente", r.status);
+    const names = (r.body?.result?.tools ?? []).map((t) => t.name).sort();
+    check(r.status === 200 && JSON.stringify(names) === JSON.stringify(HELP_ONLY), "sin «Usar el MCP»: solo ayuda en el pedido siguiente", JSON.stringify(names));
     await svc.from("mcp_connections").update({ revoked_at: new Date().toISOString() }).eq("user_id", admin.id);
     const r2 = await mcp(admin.jwt, "tools/list");
     check(r2.status === 401, "conexión desconectada: 401", r2.status);
