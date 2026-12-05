@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, X } from "lucide-react";
 import { updateSale, type SaleActionResult } from "@/lib/actions/sales";
@@ -30,7 +31,14 @@ export interface EditableSale {
   product_snapshot: unknown;
   product_variant_id: string;
   notes: string | null;
+  final_amount: unknown;
+  /** El inicio PREVISTO, guardado en la venta. Manda solo mientras la venta no tiene servicio. */
   service_starts_at: string | null;
+  /**
+   * El servicio de la venta, si tiene (no cancelado): su fecha es la que vale y se cambia desde su ficha. `href` es el
+   * link a esa ficha, solo para quien puede ver servicios.
+   */
+  service?: { startsOn: string | null; href: string | null } | null;
   attribution_line: string;
   updated_at: string;
 }
@@ -82,6 +90,15 @@ export function SaleEditDialog({ sale, contactName, config, onClose, openAttribu
   const discountChanged = discountValue !== initialDiscount || discountReason !== (sale.discount_reason ?? "");
   const pricingChanged = variantChanged || discountChanged;
   const discount = discountState(config, base, { productId: prodId, variantId, discountType, discountValue, discountReason, serviceStartsAt: "" });
+  // Sin tocar el precio se muestra lo guardado: un descuento viejo sobre el tope no aparece como error.
+  const totals = !pricingChanged
+    ? { discountAmount: Number(sale.discount_amount) || 0, finalAmount: Number(sale.final_amount) || 0 }
+    : discount.ok
+      ? { discountAmount: discount.discountAmount, finalAmount: discount.finalAmount }
+      : null;
+  const discountPercent = totals && base > 0 && totals.discountAmount > 0 ? Math.round((totals.discountAmount / base) * 1000) / 10 : null;
+  // Un producto sin duración no tiene servicio con fecha: el campo solo aparece si ya había una cargada.
+  const showServiceStart = !!sale.service || product?.timing !== "none" || !!sale.service_starts_at;
 
   function submit(confirmed = false) {
     setError(null);
@@ -99,7 +116,7 @@ export function SaleEditDialog({ sale, contactName, config, onClose, openAttribu
       ...(pricingChanged ? { discount: discountValue.trim() && raw > 0 ? { type: discountType, value: raw } : null, discountReason: discountReason.trim() || null } : {}),
       ...(variantChanged && variant?.price != null ? { variantId: variant.id, shownPrice: variant.price } : {}),
       ...(notes !== (sale.notes ?? "") ? { notes } : {}),
-      ...(serviceStart !== (sale.service_starts_at ?? "") ? { serviceStartsAt: serviceStart || null } : {}),
+      ...(!sale.service && serviceStart !== (sale.service_starts_at ?? "") ? { serviceStartsAt: serviceStart || null } : {}),
       ...(confirmed ? { confirmRepricing: true, repricingReason: repriceReason } : {}),
     };
     const saleChanged = canEditSale && !saleSaved && Object.keys(changes).length > 0;
@@ -247,17 +264,52 @@ export function SaleEditDialog({ sale, contactName, config, onClose, openAttribu
             </DialogField>
           </div>
         </div>
-        {pricingChanged && !locked && (
-          discount.ok
-            ? <p className="text-xs text-muted-foreground">Precio final: <strong>{formatMoney(discount.finalAmount)}</strong> (base {formatMoney(base)}). Lo ya cobrado no se toca.</p>
-            : <p role="alert" className="text-xs text-red-700 dark:text-red-400">{discount.error}</p>
+        {variantId && (
+          <div aria-live="polite" className="rounded-lg border border-border bg-muted/40 px-4 py-3">
+            <dl className="space-y-1 text-sm">
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-muted-foreground">Precio</dt>
+                <dd className="tabular-nums">{formatMoney(base)}</dd>
+              </div>
+              {totals && totals.discountAmount > 0 && (
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="min-w-0 text-muted-foreground">
+                    Descuento{discountPercent != null ? ` (${discountPercent.toLocaleString("es-AR")} %)` : ""}
+                    {discountReason.trim() && <span className="block truncate text-xs">{discountReason.trim()}</span>}
+                  </dt>
+                  <dd className="shrink-0 tabular-nums">−{formatMoney(totals.discountAmount)}</dd>
+                </div>
+              )}
+              <div className="flex items-baseline justify-between gap-3 border-t border-border pt-2">
+                <dt className="font-medium">Total de la venta</dt>
+                <dd className="text-lg font-semibold tabular-nums">{totals ? formatMoney(totals.finalAmount) : "—"}</dd>
+              </div>
+            </dl>
+            {!totals && !discount.ok && <p role="alert" className="mt-2 text-xs text-red-700 dark:text-red-400">{discount.error}</p>}
+            {pricingChanged && totals && !locked && <p className="mt-2 text-xs text-muted-foreground">Lo ya cobrado no se toca.</p>}
+          </div>
         )}
       </section>
 
       <section aria-label="Otros datos" className="grid gap-3 sm:grid-cols-2">
-        <DialogField label="Inicio del servicio">
-          <input type="date" className={fieldInput} disabled={locked} value={serviceStart} onChange={(e) => setServiceStart(e.target.value)} />
-        </DialogField>
+        {sale.service ? (
+          <div className="space-y-1 sm:col-span-2">
+            <p className="text-xs font-medium">Inicio del servicio</p>
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+              <span className="min-w-0 flex-1">{sale.service.startsOn ? formatDay(sale.service.startsOn) : <span className="text-muted-foreground">Se define al confirmar el servicio</span>}</span>
+              {sale.service.href ? (
+                <Link href={sale.service.href} className="text-xs font-medium text-primary-ink underline-offset-2 hover:underline">Cambiar en el servicio</Link>
+              ) : (
+                <span className="text-xs text-muted-foreground">Lo define el servicio</span>
+              )}
+            </div>
+            <p className="text-[11px] text-muted-foreground">Esta venta ya tiene su servicio: la fecha de inicio es la del servicio.</p>
+          </div>
+        ) : showServiceStart ? (
+          <DialogField label="Inicio previsto del servicio" hint="Con esta fecha nace el servicio si la variante arranca en la fecha de la venta. También la usa el contrato.">
+            <input type="date" className={fieldInput} disabled={locked} value={serviceStart} onChange={(e) => setServiceStart(e.target.value)} />
+          </DialogField>
+        ) : null}
         <div className="sm:col-span-2">
           <DialogField label="Notas internas">
             <textarea className={fieldInput} rows={3} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -275,4 +327,10 @@ export function SaleEditDialog({ sale, contactName, config, onClose, openAttribu
       </>)}
     </SaleModal>
   );
+}
+
+/** Una fecha civil (AAAA-MM-DD) para leer, sin correrla de día por la zona. */
+function formatDay(date: string): string {
+  const [y, m, d] = date.slice(0, 10).split("-").map(Number);
+  return new Intl.DateTimeFormat("es-AR", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(new Date(Date.UTC(y, m - 1, d)));
 }

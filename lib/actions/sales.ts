@@ -1,5 +1,6 @@
 "use server";
 
+import { loadSaleService } from "@/lib/sales/sale-service";
 import { workspaceMethods } from "@/lib/sales/workspace-methods";
 import { revalidatePath } from "next/cache";
 import { inheritContactAffiliate, saleAffiliatePreload } from "@/lib/affiliates/sale-inherit";
@@ -260,6 +261,11 @@ export async function updateSale(input: UpdateSaleInput): Promise<SaleActionResu
   if (input.attribution !== undefined) fields.push("attribution");
   if (input.discount !== undefined || input.variantId !== undefined) fields.push("pricing");
   if (input.serviceStartsAt !== undefined && input.serviceStartsAt !== sale.service_starts_at) fields.push("serviceStartsAt");
+  // Con servicio, la fecha de inicio es la del servicio (se cambia desde su ficha, con motivo): la de la venta ya no se
+  // edita, aunque alguien se saltee la pantalla. Se ignora, no es un error.
+  if (fields.includes("serviceStartsAt") && (await loadSaleService(await createServiceClient(), workspace.id, sale.id))) {
+    fields.splice(fields.indexOf("serviceStartsAt"), 1);
+  }
   const locked = lockedEditError(sale.status, fields);
   if (locked) return fail2("locked", locked);
 
