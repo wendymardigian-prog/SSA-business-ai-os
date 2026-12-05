@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { ConfigShell } from "./config-shell";
 import { ContentDialog, DialogField } from "@/components/content/dialog";
 import { Notice } from "@/components/agents/fields";
-import { AREA_COLORS, CATEGORY_DESCRIPTION_MAX, CATEGORY_NAME_MAX, canArchive, categoryTree, type CategoryRow } from "@/lib/scheduling/categories";
+import { AREA_COLORS, CATEGORY_DESCRIPTION_MAX, CATEGORY_NAME_MAX, canArchive, canOfferDelete, categoryTree, type CategoryRow } from "@/lib/scheduling/categories";
+import { DeleteButton } from "@/components/trash/delete-dialog";
 import { archiveCategory, createCategory, renameCategory, reorderCategory } from "@/lib/actions/scheduling/categories";
 
 /**
@@ -96,6 +97,7 @@ export function CategoriesView({
                     Archivar
                   </button>
                 )}
+                {canOfferDelete(area) && <DeleteButton entity="booking_category" id={area.id} label="Eliminar" className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-red-600 hover:bg-muted [&>svg]:h-3.5 [&>svg]:w-3.5" />}
               </span>
             )}
           </div>
@@ -112,6 +114,7 @@ export function CategoriesView({
                     <button type="button" disabled={pending || i === types.length - 1} aria-label={`Bajar ${type.name}`} onClick={() => run(() => reorderCategory({ id: type.id, toIndex: i + 1 }))} className="rounded px-1.5 py-1 text-muted-foreground hover:bg-muted disabled:opacity-30">↓</button>
                     <button type="button" onClick={() => { setName(type.name); setDescription(type.description ?? ""); setModal({ kind: "rename", category: type }); }} className="text-primary-ink">Renombrar</button>
                     <button type="button" disabled={pending} onClick={() => run(() => archiveCategory({ id: type.id }))} className="text-red-600">Archivar</button>
+                    {canOfferDelete(type) && <DeleteButton entity="booking_category" id={type.id} label="Eliminar" className="inline-flex items-center gap-1 text-red-600 [&>svg]:h-3.5 [&>svg]:w-3.5" />}
                   </span>
                 )}
               </li>
@@ -137,6 +140,7 @@ export function CategoriesView({
                       Restaurar
                     </button>
                   )}
+                  {canEdit && canOfferDelete(c) && <DeleteButton entity="booking_category" id={c.id} label="Eliminar" className="inline-flex items-center gap-1 text-xs text-red-600 [&>svg]:h-3.5 [&>svg]:w-3.5" />}
                 </li>
               ))}
             </ul>

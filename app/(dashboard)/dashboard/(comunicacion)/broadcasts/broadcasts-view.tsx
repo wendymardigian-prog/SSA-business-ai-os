@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ListFilter, Loader2, Plus, Radio, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -54,6 +55,8 @@ export function BroadcastsView({
   const [pending, start] = useTransition();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Lo que no se puede deshacer se confirma con el cuadro del sistema, no con el aviso del navegador.
+  const [ask, setAsk] = useState<{ title: string; message: string; label: string; go: () => void } | null>(null);
   const url = useInboxUrl();
   const totalAll = STATUS_FILTERS.reduce((n, f) => n + (counts[f.status] ?? 0), 0);
   // Bloque I (I4): el buscador de la barra filtra la lista que ya llego.
@@ -70,7 +73,15 @@ export function BroadcastsView({
   }
 
   function remove(b: BroadcastListItem) {
-    if (!window.confirm(`¿Eliminar «${b.name}»? No salió ningún mensaje: se borra junto con su cola y no se puede deshacer.`)) return;
+    setAsk({
+      title: `Eliminar «${b.name}»`,
+      message: "No salió ningún mensaje: se borra junto con su cola y no se puede deshacer.",
+      label: "Eliminar",
+      go: () => doRemove(b),
+    });
+  }
+
+  function doRemove(b: BroadcastListItem) {
     setError(null);
     setDeletingId(b.id);
     start(async () => {
@@ -216,6 +227,20 @@ export function BroadcastsView({
           </ul>
         )}
       </div>
+      <ConfirmDialog
+        open={!!ask}
+        title={ask?.title ?? ""}
+        message={ask?.message ?? ""}
+        confirmLabel={ask?.label ?? "Confirmar"}
+        cancelLabel="Cancelar"
+        destructive
+        onConfirm={() => {
+          const go = ask?.go;
+          setAsk(null);
+          go?.();
+        }}
+        onCancel={() => setAsk(null)}
+      />
     </div>
   );
 }

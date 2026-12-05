@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Loader2, MessageSquareText, Pause, Pencil, Play, Trash2, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -95,6 +96,8 @@ export function BroadcastProgress({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // Lo que no se puede deshacer se confirma con el cuadro del sistema, no con el aviso del navegador.
+  const [ask, setAsk] = useState<{ title: string; message: string; label: string; go: () => void } | null>(null);
   const status = BROADCAST_STATUS[broadcast.status];
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const open = counts.pending + counts.sending;
@@ -134,12 +137,15 @@ export function BroadcastProgress({
   }
 
   function reopen() {
-    if (
-      !window.confirm(
-        "¿Editar el broadcast? Vuelve a borrador y su cola se vacía: al programarlo de nuevo se arma otra vez la lista de a quiénes les llega. Mientras tanto no sale nada.",
-      )
-    )
-      return;
+    setAsk({
+      title: "Editar el broadcast",
+      message: "Vuelve a borrador y su cola se vacía: al programarlo de nuevo se arma otra vez la lista de a quiénes les llega. Mientras tanto no sale nada.",
+      label: "Editar",
+      go: doReopen,
+    });
+  }
+
+  function doReopen() {
     setError(null);
     start(async () => {
       const res = await reopenBroadcastAction(broadcast.id);
@@ -154,8 +160,11 @@ export function BroadcastProgress({
     return () => clearInterval(t);
   }, [live, router]);
 
-  function run(action: () => Promise<{ ok: true } | { ok: false; error: string }>, confirmText?: string) {
-    if (confirmText && !window.confirm(confirmText)) return;
+  function run(action: () => Promise<{ ok: true } | { ok: false; error: string }>, confirm?: { title: string; message: string; label: string }) {
+    if (confirm) {
+      setAsk({ ...confirm, go: () => run(action) });
+      return;
+    }
     setError(null);
     start(async () => {
       const res = await action();
@@ -165,7 +174,15 @@ export function BroadcastProgress({
   }
 
   function remove() {
-    if (!window.confirm("¿Eliminar este broadcast? No salió ningún mensaje: se borra junto con su cola y no se puede deshacer.")) return;
+    setAsk({
+      title: "Eliminar el broadcast",
+      message: "No salió ningún mensaje: se borra junto con su cola y no se puede deshacer.",
+      label: "Eliminar",
+      go: doRemove,
+    });
+  }
+
+  function doRemove() {
     setError(null);
     start(async () => {
       const res = await deleteBroadcastAction(broadcast.id);
@@ -207,7 +224,7 @@ export function BroadcastProgress({
           <button
             type="button"
             disabled={pending}
-            onClick={() => run(() => cancelBroadcastAction(broadcast.id), "¿Cancelar el broadcast? Lo que ya salió no se puede deshacer; lo que falta no se manda.")}
+            onClick={() => run(() => cancelBroadcastAction(broadcast.id), { title: "Cancelar el broadcast", message: "Lo que ya salió no se puede deshacer; lo que falta no se manda.", label: "Cancelar el broadcast" })}
             className={cn(btn, "text-red-700 dark:text-red-400")}
           >
             <XCircle className="h-4 w-4" aria-hidden /> Cancelar
@@ -425,6 +442,20 @@ export function BroadcastProgress({
           </div>
         )}
       </section>
+      <ConfirmDialog
+        open={!!ask}
+        title={ask?.title ?? ""}
+        message={ask?.message ?? ""}
+        confirmLabel={ask?.label ?? "Confirmar"}
+        cancelLabel="Cancelar"
+        destructive
+        onConfirm={() => {
+          const go = ask?.go;
+          setAsk(null);
+          go?.();
+        }}
+        onCancel={() => setAsk(null)}
+      />
     </div>
   );
 }

@@ -389,7 +389,7 @@ export default async function ContentPage({
         right={
           <>
             {/* Los pilares (y lo que se sume en el futuro): solo para quien puede cambiar la configuracion. */}
-            {can("settings.general") && <ContentSettingsButton pillars={pillarRows} />}
+            {can("settings.general") && <ContentSettingsButton pillars={pillarRows} canDelete={can("content.delete")} />}
             <Link href="/dashboard/content/ideas" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-2.5 text-sm hover:bg-accent" aria-label="Ideas: el banco con su estado y de dónde salió cada una">
               <Lightbulb className="h-4 w-4" aria-hidden />
               <span className="hidden sm:inline">Ideas</span>

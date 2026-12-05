@@ -6,6 +6,7 @@ import { deleteSticker, listStickers, setStickerFavorite } from "@/lib/actions/s
 import { defaultStickerTab, stickersForTab, type StickerTab, type StickerWithUrl } from "@/lib/stickers/format";
 import { cn } from "@/lib/utils";
 import { Tip } from "@/components/ui/tooltip";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 const TABS: { key: StickerTab; label: string }[] = [
   { key: "favorites", label: "Favoritos" },
@@ -135,6 +136,9 @@ export function StickerPicker({
     }
   }
 
+  // Se pregunta antes de sacar uno de la biblioteca: no hay forma de traerlo de vuelta desde acá.
+  const [confirmRemove, setConfirmRemove] = useState<StickerWithUrl | null>(null);
+
   async function remove(sticker: StickerWithUrl) {
     const result = await deleteSticker({ stickerId: sticker.id });
     if (!result.ok) {
@@ -252,7 +256,7 @@ export function StickerPicker({
                   {canDelete && (
                     <button
                       type="button"
-                      onClick={() => void remove(sticker)}
+                      onClick={() => setConfirmRemove(sticker)}
                       aria-label="Sacar de la biblioteca"
                       className="absolute bottom-0.5 right-0.5 rounded-full bg-background/80 p-0.5 text-muted-foreground opacity-0 hover:text-red-600 focus:opacity-100 group-hover/item:opacity-100"
                     >
@@ -270,6 +274,21 @@ export function StickerPicker({
           )}
         </div>
       )}
+      {/* Adentro de rootRef: un clic en el cuadro no cierra el selector. */}
+      <ConfirmDialog
+        open={!!confirmRemove}
+        title="Sacar el sticker de la biblioteca"
+        message="Deja de aparecer para todo el equipo. Los mensajes que ya lo mandaron no cambian."
+        confirmLabel="Sacar"
+        cancelLabel="Cancelar"
+        destructive
+        onConfirm={() => {
+          const sticker = confirmRemove;
+          setConfirmRemove(null);
+          if (sticker) void remove(sticker);
+        }}
+        onCancel={() => setConfirmRemove(null)}
+      />
     </div>
   );
 }

@@ -16,6 +16,7 @@ import { SettingsEmptyState } from "@/components/settings/settings-empty-state";
 import { SETTINGS_EMPTY_STATES } from "@/lib/settings/empty-states";
 import { cn } from "@/lib/utils";
 import { Tip } from "@/components/ui/tooltip";
+import { DeleteButton } from "@/components/trash/delete-dialog";
 
 export interface PillarRow {
   id: string;
@@ -36,7 +37,7 @@ export interface PillarRow {
  * selector sin tocar lo ya publicado, y por eso los archivados se pueden ver y
  * restaurar.
  */
-export function PillarsManager({ pillars }: { pillars: PillarRow[] }) {
+export function PillarsManager({ pillars, canDelete = false }: { pillars: PillarRow[]; /** Con `content.delete` (Papelera, 00550). */ canDelete?: boolean }) {
   const router = useRouter();
   const [newName, setNewName] = useState("");
   const [showArchived, setShowArchived] = useState(false);
@@ -209,6 +210,15 @@ export function PillarsManager({ pillars }: { pillars: PillarRow[] }) {
                       {row.archived ? <ArchiveRestore className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
                     </button>
                   </Tip>
+                  {canDelete && (
+                    <DeleteButton
+                      entity="pillar"
+                      id={row.id}
+                      variant="icon"
+                      label="Eliminar"
+                      className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400 [&>svg]:h-3.5 [&>svg]:w-3.5"
+                    />
+                  )}
                 </>
               )}
             </li>

@@ -18,5 +18,5 @@ export default async function ReglasPage({ searchParams }: { searchParams: Promi
 
   const data = await loadRulesForViewer(ctx, access);
   const role = pickRoleTab((await searchParams).rol, data.roles);
-  return <RulesScreen data={data} initialRole={role} />;
+  return <RulesScreen data={data} initialRole={role} canDelete={ctx.can("commissions.delete")} />;
 }

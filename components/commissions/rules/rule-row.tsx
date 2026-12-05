@@ -8,6 +8,7 @@ import type { RuleView } from "@/lib/commissions/rules-view";
 import { cn } from "@/lib/utils";
 import { STATE_CLASSES, btnIcon, btnSmall } from "./ui";
 import { Tip } from "@/components/ui/tooltip";
+import { DeleteButton } from "@/components/trash/delete-dialog";
 
 /**
  * Una regla en la lista: su lugar, su nombre, la frase en palabras, su estado y los avisos. Para quien administra
@@ -21,6 +22,8 @@ export interface RuleRowProps {
   shadowed: boolean;
   missingPerson: boolean;
   canManage: boolean;
+  /** Con `commissions.delete`: «Eliminar» (solo si nunca generó comisiones; lo decide la base). */
+  canDelete?: boolean;
   busy: boolean;
   dragging: boolean;
   /** Dónde se marca que cae lo que se arrastra. */
@@ -40,7 +43,7 @@ export interface RuleRowProps {
 }
 
 export function RuleRow({
-  view, index, total, shadowed, missingPerson, canManage, busy, dragging, dropMark, registerRow, hintId,
+  view, index, total, shadowed, missingPerson, canManage, canDelete = false, busy, dragging, dropMark, registerRow, hintId,
   onEdit, onDuplicate, onToggle, onArchive, onMove, onKeyDown, onDragStart, onDragEnd, onDragOver, onDrop,
 }: RuleRowProps) {
   const state = RULE_STATES[view.state];
@@ -136,6 +139,7 @@ export function RuleRow({
                 <Archive className="h-3.5 w-3.5" aria-hidden /> <span className="hidden sm:inline">Archivar</span><span className="sr-only sm:hidden">Archivar</span><span className="sr-only"> {view.name}</span>
               </button>
             </Tip>
+            {canDelete && <DeleteButton entity="commission_rule" id={view.id} variant="icon" label="Eliminar" className={btnIcon} />}
           </div>
         )}
       </div>

@@ -122,6 +122,14 @@ export function canArchive(category: Pick<CategoryRow, "is_system" | "parent_id"
   return { ok: true };
 }
 
+/**
+ * Si se muestra «Eliminar» (Papelera, 00550). Lo del sistema (Ventas, Servicio, Equipo, Otros y los tipos que traen
+ * creados) nunca; lo demás, solo si nunca se usó, y eso lo decide la base (`private.trash_plan`).
+ */
+export function canOfferDelete(category: Pick<CategoryRow, "is_system" | "system_key">): boolean {
+  return !category.is_system && !category.system_key;
+}
+
 /** Las áreas activas en orden, cada una con sus tipos activos en orden. */
 export function categoryTree(categories: CategoryRow[], includeArchived = false): Array<{ area: CategoryRow; types: CategoryRow[] }> {
   const keep = (c: CategoryRow) => includeArchived || !c.archived_at;

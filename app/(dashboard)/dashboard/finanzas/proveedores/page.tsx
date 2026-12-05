@@ -33,6 +33,7 @@ export default async function ProveedoresPage() {
       vendors={vendors}
       templatesByVendor={templatesByVendor}
       canManage={ctx.can("expenses.manage")}
+      canDelete={ctx.can("expenses.delete")}
       loadError={!!vendorsRes.error}
       totalsFailed={totalsRes.failed}
       totalsTruncated={totalsRes.truncated}

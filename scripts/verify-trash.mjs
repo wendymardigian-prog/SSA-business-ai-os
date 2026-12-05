@@ -12,6 +12,8 @@
  *   - restaurar no regenera nada (sin jobs nuevos de comisiones);
  *   - bloqueos: comisión en un gasto, gasto automático, producto vendido, contrato firmado, padre que ya no está;
  *   - la marca «Cliente», el estado de la venta, el tombstone de Fathom y la purga a los 30 días.
+ *   - lo que nunca se usó (00550, `--solo sin-uso`): variante, proveedor, regla de comisión, pilar, área de agenda y regla
+ *     de la bandeja se eliminan y vuelven; lo usado (vendido, con gastos, con comisiones, del sistema…) no.
  *
  *   DB_TARGET=local node scripts/verify-trash.mjs
  *   DB_TARGET=local node scripts/verify-trash.mjs --solo venta
@@ -427,6 +429,87 @@ if (want("otros")) {
     const rf = await del(f.owner, f.ws, "form", form.id);
     check(rf.ok && rf.counts["public.form_submissions"] === 1, "el formulario se va con su respuesta", JSON.stringify(rf));
     check((await restore(f.owner, f.ws, rf.item_id)).ok && same(subBefore, await rowsOf("public.form_submissions", "t.id = $1", [sub.id])), "y vuelve con ella");
+  });
+}
+
+// ── Lo que nunca se usó (00550): variante, proveedor, regla de comisión, pilar, agenda, regla de la bandeja ─────
+if (want("sin-uso")) {
+  await inTx("Variante: la que nunca se usó se elimina y vuelve; la vendida, la única o la de un link no", async () => {
+    const f = await fixture();
+    const [other] = await q(`INSERT INTO public.product_variants (workspace_id, product_id, name, price) VALUES ($1, $2, 'Premium', 2000) RETURNING id`, [f.ws, f.product]);
+    await q(`UPDATE public.contacts SET interest_product_id = $2, interest_variant_id = $3 WHERE id = $1`, [f.contact, f.product, other.id]);
+    const before = await rowsOf("public.product_variants", "t.id = $1", [other.id]);
+    check((await del(f.member, f.ws, "variant", other.id)).code === "forbidden", "un Member no elimina variantes");
+    const r = await del(f.owner, f.ws, "variant", other.id);
+    check(r.ok, "una variante sin ventas ni servicios se elimina", JSON.stringify(r));
+    const [c1] = await q(`SELECT interest_variant_id FROM public.contacts WHERE id = $1`, [f.contact]);
+    check(c1.interest_variant_id === null, "el contacto queda sin esa variante de interés");
+    check((await restore(f.owner, f.ws, r.item_id)).ok && same(before, await rowsOf("public.product_variants", "t.id = $1", [other.id])), "ida y vuelta: la variante vuelve igual");
+    const [c2] = await q(`SELECT interest_variant_id FROM public.contacts WHERE id = $1`, [f.contact]);
+    check(c2.interest_variant_id === other.id, "y el interés vuelve");
+    await newSale(f);
+    const sold = await preview(f.owner, f.ws, "variant", f.variant);
+    check(sold.ok && sold.blockers.includes("variant_sold"), "la variante vendida no se elimina", JSON.stringify(sold));
+    await q(`UPDATE public.products SET links = jsonb_build_array(jsonb_build_object('variant_id', $2::text)) WHERE id = $1`, [f.product, other.id]);
+    const linked = await preview(f.owner, f.ws, "variant", other.id);
+    check(linked.ok && linked.blockers.includes("variant_in_config"), "la de un link de afiliado no se elimina", JSON.stringify(linked));
+    const [solo] = await q(`INSERT INTO public.products (workspace_id, name) VALUES ($1, 'zz-test Solo') RETURNING id`, [f.ws]);
+    const [only] = await q(`INSERT INTO public.product_variants (workspace_id, product_id, name, price) VALUES ($1, $2, 'Única', 10) RETURNING id`, [f.ws, solo.id]);
+    const last = await preview(f.owner, f.ws, "variant", only.id);
+    check(last.ok && last.blockers.includes("variant_last"), "la única variante de un producto no se elimina", JSON.stringify(last));
+  });
+
+  await inTx("Producto: una venta suya en la Papelera también lo frena", async () => {
+    const f = await fixture();
+    const s = await newSale(f, { paid: 0, scheduled: 0 });
+    await q(`DELETE FROM public.commissions WHERE id = $1`, [s.commission]);
+    check((await del(f.owner, f.ws, "sale", s.sale)).ok, "se elimina la venta");
+    const pv = await preview(f.owner, f.ws, "product", f.product);
+    check(pv.ok && pv.blockers.includes("used_in_trash"), "el producto ya no se puede eliminar (la venta no se podría restaurar)", JSON.stringify(pv));
+  });
+
+  await inTx("Proveedor, regla de comisión, pilar, agenda y regla de la bandeja: sin uso se eliminan y vuelven", async () => {
+    const f = await fixture();
+    const [vendor] = await q(`INSERT INTO public.vendors (workspace_id, name) VALUES ($1, 'zz-test Proveedor') RETURNING id`, [f.ws]);
+    const [rule] = await q(`INSERT INTO public.commission_rules (workspace_id, name, role, position, calc_type, rate) VALUES ($1, 'zz-test Regla', 'vendedor', 1, 'percent', 10) RETURNING id`, [f.ws]);
+    const [pillar] = await q(`INSERT INTO public.content_pillars (workspace_id, name) VALUES ($1, 'zz-test Pilar') RETURNING id`, [f.ws]);
+    const [area] = await q(`INSERT INTO public.booking_categories (workspace_id, name) VALUES ($1, 'zz-test Área') RETURNING id`, [f.ws]);
+    const [type] = await q(`INSERT INTO public.booking_categories (workspace_id, name, parent_id) VALUES ($1, 'zz-test Tipo', $2) RETURNING id`, [f.ws, area.id]);
+    const [conv] = await q(`INSERT INTO public.conversation_assignment_rules (workspace_id, name) VALUES ($1, 'zz-test Regla bandeja') RETURNING id`, [f.ws]);
+    for (const [entity, id, table] of [
+      ["vendor", vendor.id, "public.vendors"],
+      ["commission_rule", rule.id, "public.commission_rules"],
+      ["pillar", pillar.id, "public.content_pillars"],
+      ["booking_category", area.id, "public.booking_categories"],
+      ["conversation_rule", conv.id, "public.conversation_assignment_rules"],
+    ]) {
+      check((await del(f.member, f.ws, entity, id)).code === "forbidden", `${entity}: un Member no lo elimina`);
+      const before = await rowsOf(table, "t.workspace_id = $1", [f.ws]);
+      const r = await del(f.owner, f.ws, entity, id);
+      check(r.ok, `${entity}: sin uso se elimina`, JSON.stringify(r));
+      check((await restore(f.owner, f.ws, r.item_id)).ok && same(before, await rowsOf(table, "t.workspace_id = $1", [f.ws])), `${entity}: ida y vuelta`);
+    }
+    check((await q(`SELECT 1 FROM public.booking_categories WHERE id = $1`, [type.id])).length === 1, "el área vuelve con su tipo");
+  });
+
+  await inTx("Los usados no se eliminan", async () => {
+    const f = await fixture();
+    const [vendor] = await q(`INSERT INTO public.vendors (workspace_id, name) VALUES ($1, 'zz-test Proveedor') RETURNING id`, [f.ws]);
+    await q(`INSERT INTO public.expenses (workspace_id, concept, category_key, status, origin, amount, scheduled_date, vendor_id) VALUES ($1, 'zz-test', 'marketing', 'programado', 'manual', 10, current_date, $2)`, [f.ws, vendor.id]);
+    check((await preview(f.owner, f.ws, "vendor", vendor.id)).blockers?.includes("vendor_used"), "proveedor con gastos");
+    const [auto] = await q(`INSERT INTO public.vendors (workspace_id, name, user_id) VALUES ($1, 'zz-test Equipo', $2) RETURNING id`, [f.ws, f.admin]);
+    check((await preview(f.owner, f.ws, "vendor", auto.id)).blockers?.includes("vendor_auto"), "proveedor de una persona del equipo");
+    const [rule] = await q(`INSERT INTO public.commission_rules (workspace_id, name, role, position, calc_type, rate) VALUES ($1, 'zz-test Regla', 'vendedor', 1, 'percent', 10) RETURNING id`, [f.ws]);
+    const s = await newSale(f);
+    await q(`UPDATE public.commissions SET rule_id = $2 WHERE id = $1`, [s.commission, rule.id]);
+    check((await preview(f.owner, f.ws, "commission_rule", rule.id)).blockers?.includes("commission_rule_used"), "regla que generó comisiones");
+    const [pillar] = await q(`INSERT INTO public.content_pillars (workspace_id, name) VALUES ($1, 'zz-test Pilar') RETURNING id`, [f.ws]);
+    await q(`INSERT INTO public.content_ideas (workspace_id, title, pillar_id) VALUES ($1, 'zz-test idea', $2)`, [f.ws, pillar.id]);
+    check((await preview(f.owner, f.ws, "pillar", pillar.id)).blockers?.includes("pillar_used"), "pilar con ideas");
+    const [sys] = await q(`SELECT id FROM public.booking_categories WHERE workspace_id = $1 AND system_key IS NOT NULL LIMIT 1`, [f.ws]);
+    if (sys) check((await preview(f.owner, f.ws, "booking_category", sys.id)).blockers?.includes("category_system"), "un área del sistema");
+    const [conv] = await q(`INSERT INTO public.conversation_assignment_rules (workspace_id, name, last_assigned_member_id) VALUES ($1, 'zz-test Usada', $2) RETURNING id`, [f.ws, f.admin]);
+    check((await preview(f.owner, f.ws, "conversation_rule", conv.id)).blockers?.includes("conversation_rule_used"), "regla de la bandeja que ya asignó");
   });
 }
 

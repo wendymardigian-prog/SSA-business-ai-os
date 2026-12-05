@@ -2,7 +2,9 @@
 
 Casi todo se puede eliminar desde su ficha o su fila: agendas, ventas, pagos, servicios, grabaciones,
 formularios y respuestas, reportes de fin de día, gastos, comisiones, productos, ideas y piezas de contenido y
-conversaciones. Contactos y tareas ya se eliminaban desde antes. Lo eliminado desaparece de todas las pantallas
+conversaciones. Desde la 00550, también lo que **nunca se usó** de seis listas que antes solo se archivaban:
+variantes de producto, proveedores, reglas de comisión, pilares de contenido, áreas y tipos de agenda y reglas de
+asignación de la bandeja. Contactos y tareas ya se eliminaban desde antes. Lo eliminado desaparece de todas las pantallas
 y números, y queda **30 días en Ajustes → Papelera**, desde donde se restaura tal como estaba. Después se borra
 solo y para siempre.
 
@@ -19,15 +21,17 @@ personalizado se le prenden de a uno.
 | Agendas | `bookings.delete` |
 | Ventas | `sales.delete` |
 | Pagos | `payments.delete` |
-| Productos | `products.delete` |
+| Productos y variantes | `products.delete` |
 | Servicios | `services.delete` |
 | Grabaciones | `calls.delete` |
 | Formularios | `forms.delete` |
 | Respuestas de formularios | `forms.delete_responses` |
 | Reportes de fin de día | `eod.delete` |
-| Gastos | `expenses.delete` |
-| Comisiones | `commissions.delete` |
-| Ideas y piezas de contenido | `content.delete` |
+| Gastos y proveedores | `expenses.delete` |
+| Comisiones y reglas de comisión | `commissions.delete` |
+| Ideas, piezas y pilares de contenido | `content.delete` |
+| Áreas y tipos de agenda | `scheduling.manage_categories` (la misma que las administra) |
+| Reglas de asignación de la bandeja | `assignment.manage` (la misma que las administra) |
 | Conversaciones | `conversations.delete` |
 | Contactos (ya existía) | `contacts.delete` |
 | Tareas (ya existía) | `tasks.delete` |
@@ -44,6 +48,16 @@ avisos y, si no se puede eliminar, el motivo:
 - **Comisión en un gasto** (venta, pago, comisión): primero hay que anular ese gasto o sacar la comisión de la liquidación.
 - **Gasto automático** (comisión del procesador, pauta de Meta, recurrente, liquidación): si se elimina, el sistema lo vuelve a crear, así que se anula.
 - **Producto vendido**: se archiva en vez de eliminarse.
+- **Algo en la Papelera lo usa** (`used_in_trash`): una venta, un servicio, un gasto, una agenda, una grabación o una
+  comisión eliminados que lo nombran. Si se eliminara, eso ya no se podría restaurar (vale también para el producto).
+- **Variante** (00550): vendida, con servicios, la única del producto (se elimina el producto entero) o nombrada en
+  un link de afiliado, los ajustes de otra variante o una clase en vivo.
+- **Proveedor:** con gastos o en los gastos automáticos, o el de una persona del equipo o un afiliado (el sistema lo
+  vuelve a crear).
+- **Regla de comisión:** ya generó comisiones. **Pilar:** tiene ideas o piezas. **Regla de la bandeja:** ya asignó
+  alguna conversación.
+- **Área o tipo de agenda:** las del sistema (Ventas, Servicio, Equipo, Otros y sus tipos) nunca; las demás, si un
+  evento, una agenda, una grabación, un rol, Fathom o una automatización las usa (un área se va con sus tipos).
 - **Pieza programada o publicándose**: primero se desprograma.
 - **Lo usa otro registro**: el motor lo detecta solo y nombra la tabla.
 
@@ -54,6 +68,8 @@ Avisos que no frenan:
 - Una venta con servicio ofrece «Eliminar también el servicio» (desmarcado por defecto).
 - Una grabación eliminada **no vuelve a entrar** cuando Fathom sincroniza ni al importar el historial.
 - En una conversación eliminada, si la persona vuelve a escribir, se abre una nueva.
+- Una variante que nombra una automatización (filtro o paso) o una regla de comisión se elimina igual: la
+  automatización muestra «ya no existe» y la condición de la regla deja de coincidir.
 
 ## Lo que se recalcula
 
@@ -64,7 +80,7 @@ Avisos que no frenan:
 
   Al restaurar, se recalcula todo de nuevo.
 - **Grabaciones:** queda su id en `calls_deleted_external`, que la ingesta de Fathom saltea. Restaurar la saca de ahí.
-- **Productos:** se suelta el «producto de interés» de los contactos y vuelve al restaurar.
+- **Productos y variantes:** se suelta el «producto de interés» de los contactos y vuelve al restaurar.
 
 ## Cómo funciona por dentro
 
@@ -125,6 +141,12 @@ conversación. Producción quedó igual después.
 Diferencias con RER: sin tickets (SSA no los tiene) y sin la cola de avisos de agenda (`discard_booking_send_queue`);
 una agenda eliminada cancela sus trabajos pendientes en `scheduled_jobs`. La lista de la Papelera no muestra los
 contactos que se unieron a otro con Fusionar (`metadata.merged_into`): no son algo eliminado.
+
+`00550_trash_unused_catalog` (los seis tipos de «nunca se usó» y el arreglo del producto con una venta en la
+Papelera): redefine `private.trash_can` y `private.trash_plan` desde la definición que estaba en la base (las viejas,
+completas en su cabecera) y suma `private.trash_snapshot_refs` y `private.trash_named_in_automations`. Aditiva: puede ir
+antes o después del código. **Aplicada y registrada** el 5/12/2026 UTC (versión `20261205160234`). Ensayada antes contra producción dentro de `BEGIN … ROLLBACK` (32 casos: cada
+tipo se elimina y vuelve igual, el Member no puede, y cada bloqueo responde).
 
 ## Verificación
 

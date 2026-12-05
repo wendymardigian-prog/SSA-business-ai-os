@@ -23,6 +23,7 @@ export function RuleList({
   role,
   rules,
   canManage,
+  canDelete = false,
   busy,
   onReorder,
   onSettled,
@@ -35,6 +36,8 @@ export function RuleList({
   role: CommissionRole;
   rules: RuleView[];
   canManage: boolean;
+  /** Con `commissions.delete`: eliminar una regla que nunca generó comisiones (Papelera, 00550). */
+  canDelete?: boolean;
   busy: boolean;
   onReorder: (ids: string[]) => Promise<OrderSaveResult>;
   /** Se guardó todo el orden pedido: el padre vuelve a pedir los datos. */
@@ -160,6 +163,7 @@ export function RuleList({
             shadowed={shadowed[index]}
             missingPerson={ruleMissingPerson(role, view.rule)}
             canManage={canManage}
+            canDelete={canDelete}
             busy={busy}
             dragging={dragId === view.id}
             dropMark={over && over.id === view.id && dragId && dragId !== view.id ? (over.after ? "after" : "before") : null}

@@ -2804,6 +2804,16 @@ Disparador programado sobre una PERSONA (`daily_agenda`, `subject: "member"`): a
 - **Reglas puras en `lib/scheduled-flows/daily-agenda.ts`**, carga en `daily-agenda-load.ts` (cliente de servicio). El WhatsApp de la persona sale de `profileWhatsapp`, como `{{booking.host_whatsapp}}`.
 - `00545_daily_agenda_trigger` (aditiva: solo el CHECK de `triggers.type`, partiendo del de la base) va **ANTES** de desplegar el código. **La próxima libre es la `00546`** (confirmar con `list_migrations` y las ramas locales).
 
+# Eliminar lo que nunca se usó (00550, 5/12/2026)
+
+Variantes de producto, proveedores, reglas de comisión, pilares, áreas y tipos de agenda y reglas de asignación de la bandeja se **eliminan por la Papelera** (30 días para restaurar) si nunca se usaron; lo usado se sigue archivando. Detalle en [docs/papelera.md](docs/papelera.md).
+
+- **«Usado» lo decide la base** (`private.trash_plan`): cada tipo frena con su código (`variant_sold`, `variant_last`, `vendor_auto`, `category_system`…) y `lib/trash/messages.ts` tiene el texto. **Lo que nombra un id dentro de un jsonb se busca como texto** (`position(id::text IN …)`): un uuid no se repite y no depende del nombre de la clave.
+- **Algo en la Papelera que lo nombra también frena** (`used_in_trash`, `private.trash_snapshot_refs`): si no, ese registro ya no se podría restaurar. Vale también para el producto.
+- **Permisos sin claves nuevas**: variante `products.delete`, proveedor `expenses.delete`, regla de comisión `commissions.delete`, pilar `content.delete`, agenda `scheduling.manage_categories`, regla de la bandeja `assignment.manage`. El Member no tiene ninguna.
+- **Un tipo nuevo de la Papelera** se suma en `TRASH_ENTITIES`, `ROOT_TABLE` (`lib/actions/trash.ts`), `private.trash_can` y `private.trash_plan` en el mismo cambio (`lib/trash/entities.test.ts` lo controla), y la migración parte de `pg_get_functiondef`, no de un archivo viejo.
+- `00550_trash_unused_catalog` es aditiva (puede ir antes o después del código): **aplicada y registrada** el 5/12/2026 UTC (versión `20261205160234`). **La próxima libre es la `00551`** (confirmar con `list_migrations` y las ramas locales).
+
 # Buenas practicas de desarrollo
 
 Un trabajo no esta terminado hasta cumplir la "Definicion de terminado" de `.claude/rules/00-protocolo-de-trabajo.md` (compila, lint, tests, pantalla mirada, `.env.example` al dia, migracion idempotente, sin secretos). No se dice "listo" si algo fallo.

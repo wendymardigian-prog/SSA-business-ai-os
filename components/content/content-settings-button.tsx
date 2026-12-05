@@ -14,7 +14,7 @@ import { Tip } from "@/components/ui/tooltip";
  * Solo lo ve quien puede cambiar la configuracion (`settings.general`): la
  * pagina no lo dibuja para el resto, y las acciones lo piden igual.
  */
-export function ContentSettingsButton({ pillars }: { pillars: PillarRow[] }) {
+export function ContentSettingsButton({ pillars, canDelete = false }: { pillars: PillarRow[]; /** Con `content.delete`: eliminar un pilar sin uso (Papelera, 00550). */ canDelete?: boolean }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -45,7 +45,7 @@ export function ContentSettingsButton({ pillars }: { pillars: PillarRow[] }) {
             </button>
           }
         >
-          <PillarsManager pillars={pillars} />
+          <PillarsManager pillars={pillars} canDelete={canDelete} />
         </ContentDialog>
       )}
     </>
