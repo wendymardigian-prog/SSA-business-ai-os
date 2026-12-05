@@ -1143,6 +1143,11 @@ operadores, `variableSchema`, `outputs`) y [docs/formularios.md](docs/formulario
 - **Va por el primer camino que se cumple**, en el orden en que están; si ninguno, "Si no".
   Los de abajo ni se miran. Un campo que no se puede leer es "no se cumple", nunca un
   error: el nodo no lanza.
+- **Una condición sin valor nunca se cumple y no se publica** (5/12/2026): el evaluador da `false` y
+  `branchNodeProblems` (dentro de `configProblems`) frena publicar un Condiciones a medio armar. Producto y
+  variante se comparan **por id** (`service.product_id`/`variant_id`, `sale.product_id`/`variant_id`, desplegables de
+  `lib/catalog/condition-options.ts`), no por nombre. Duplicar: `duplicateNodes` (lienzo) y `duplicateBranchPath`
+  (editor de pasos), siempre con ids nuevos; el disparador no se duplica.
 - **Ida y vuelta exacta árbol ↔ grafo** (`lib/automations/step-tree.ts`): `flowToTree` y
   `treeToFlow` conservan ids, tipos y datos de cada nodo (una sesión pausada en un
   "Esperar" no se pierde al guardar). Lo que no es árbol (fusión, ciclo, A/B, más de 3
