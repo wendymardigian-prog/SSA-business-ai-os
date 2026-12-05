@@ -1529,7 +1529,7 @@ evento canonico; comprobado en la base el 21/10/2026); su respaldo esta en `docs
 - **El vinculo anuncio ↔ pieza a mano vive solo en dos menus «⋯»** (detalle del anuncio y de la pieza), con `content.create` Y `dashboards.ads.view`, y
   queda en `audit_log` (entidad `meta_ad`). El automatico (`lib/meta/content-link.ts`) no cambio y no pisa un manual. La seccion «Publicidad» de la
   pieza solo existe con un anuncio vinculado; «Pautada» y `?pautada=si|no` solo los ve quien puede ver anuncios.
-- **«Enviar WhatsApp a un numero» no necesita contacto y no crea ninguno**: busca el numero con `find_only`; «no contactar» frena; nunca manda dos veces
+- **«Enviar WhatsApp a un numero» no necesita contacto y no crea ninguno**: busca el numero con `find_only`; si es de un contacto sin chat en ese canal, se lo abre (`ensureWhatsappChat`, al instante y en la cola) para que el mensaje quede en la bandeja; «no contactar» frena; nunca manda dos veces
   el mismo (sesion, paso, numero) (`flow_send_claims`); respeta los 200 mensajes por hora del canal. «Enviar email» suma el destino «la direccion de una
   variable» (validada al correr). `PUT /api/v1/flows/:id` valida un flujo publicado como al publicar.
 - **El lienzo guarda DIRECTO en `flows`** (no por la API): la validacion de `PUT` no lo alcanza (ver `docs/PENDIENTE-atribucion.md`).
