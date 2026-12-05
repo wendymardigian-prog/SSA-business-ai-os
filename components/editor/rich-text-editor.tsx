@@ -9,8 +9,8 @@ import { VariableMenu, variableName, type VariableOption } from "./variable-menu
 import { bodyToEditorHtml, editorHtmlToBody, normalizeLink } from "@/lib/editor/email-body";
 import { appendQueryParam, cleanParamName, insertAt } from "@/lib/editor/link-params";
 import { Tip } from "@/components/ui/tooltip";
-import { knownSystemLinkTargets, SystemLinkPicker, type SystemLinkPick } from "./system-link-picker";
-import { describeSystemLink, type EventPrefillField } from "@/lib/editor/system-links";
+import { ensureSystemLinkTargets, knownSystemLinkTargets, SystemLinkPicker, type SystemLinkPick } from "./system-link-picker";
+import { describeSystemLink, formLinkHref, publicFormSlug, type EventPrefillField, type SystemLinkForm, type SystemLinkTargets } from "@/lib/editor/system-links";
 
 /**
  * Editor de texto con formato para el cuerpo de un email (y, mas adelante, el
@@ -252,7 +252,7 @@ function Toolbar({
   const [paramName, setParamName] = useState("");
   const [paramVariable, setParamVariable] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
-  const linkInput = useRef<HTMLInputElement | null>(null);
+  const linkInput = useRef<HTMLTextAreaElement | null>(null);
   // Dónde estaba el cursor en el campo del enlace (el menú de variables le saca el foco al elegir).
   const linkCaret = useRef<{ start: number | null; end: number | null }>({ start: null, end: null });
   const [, force] = useState(0);
@@ -323,6 +323,30 @@ function Toolbar({
   };
 
   const linkDescription = linkOpen && linkValue ? describeSystemLink(linkValue, knownSystemLinkTargets()) : null;
+
+  // Un link PÚBLICO a un formulario de este negocio pegado a mano (`…/f/<slug>`): no sabe quién es la persona. Se avisa y
+  // se ofrece cambiarlo por el link personal. La lista de formularios se pide una sola vez por página.
+  const pastedFormSlug = linkOpen && systemLinks ? publicFormSlug(linkValue) : null;
+  const [formTargets, setFormTargets] = useState<SystemLinkTargets | null>(() => knownSystemLinkTargets());
+  const needsTargets = pastedFormSlug !== null && formTargets === null;
+  useEffect(() => {
+    if (!needsTargets) return;
+    let alive = true;
+    void ensureSystemLinkTargets().then((targets) => {
+      if (alive && targets) setFormTargets(targets);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [needsTargets]);
+  const publicForm = pastedFormSlug ? (formTargets?.forms.find((f) => f.slug.toLowerCase() === pastedFormSlug) ?? null) : null;
+
+  const applyPersonalLink = (form: SystemLinkForm) => {
+    setLinkValue(formLinkHref(form.slug));
+    setLinkError(false);
+    linkCaret.current = { start: null, end: null };
+    requestAnimationFrame(() => linkInput.current?.focus());
+  };
 
   const applyLink = () => {
     const href = normalizeLink(linkValue);
@@ -396,10 +420,10 @@ function Toolbar({
       </div>
       {linkOpen && (
         <div className="mt-1 flex flex-wrap items-center gap-1.5 px-1 pb-1">
-          <input
+          <textarea
             ref={linkInput}
+            rows={1}
             autoFocus
-            type="text"
             value={linkValue}
             onSelect={rememberCaret}
             onKeyUp={rememberCaret}
@@ -408,7 +432,8 @@ function Toolbar({
             aria-invalid={linkError}
             placeholder={variables && variables.length > 0 ? "https://…, ana@correo.com o una variable" : "https://… o ana@correo.com"}
             onChange={(event) => {
-              setLinkValue(event.target.value);
+              // Una dirección es un solo renglón: lo pegado con saltos se junta.
+              setLinkValue(event.target.value.replace(/[\r\n]+/g, ""));
               setLinkError(false);
             }}
             onKeyDown={(event) => {
@@ -422,50 +447,39 @@ function Toolbar({
                 editor.commands.focus();
               }
             }}
-            className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-xs"
+            className="min-h-8 w-full min-w-0 resize-none break-all rounded-md border border-input bg-background px-2 py-1.5 text-xs leading-snug [field-sizing:content]"
           />
-          {variables && variables.length > 0 && (
-            <select
-              aria-label="Usar una variable como destino del enlace"
-              value=""
-              onChange={(event) => {
-                if (!event.target.value) return;
-                insertLinkVariable(event.target.value);
-              }}
-              className="h-8 max-w-[12rem] rounded-md border border-input bg-background px-2 text-xs"
-            >
-              <option value="">Una variable…</option>
-              {variables.map((v) => (
-                <option key={variableName(v)} value={variableName(v)}>
-                  {typeof v === "string" ? v : v.label}
-                </option>
-              ))}
-            </select>
-          )}
-          <button type="button" onClick={applyLink} className="h-8 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground">
-            Aplicar
-          </button>
-          <button type="button" onClick={() => setLinkOpen(false)} className="h-8 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent">
-            Cancelar
-          </button>
-          {systemLinks && (
-            <button
-              type="button"
-              onClick={() => {
-                setPickerOpen((v) => !v);
-                setParamOpen(false);
-              }}
-              aria-expanded={pickerOpen}
-              className="h-8 rounded-md border border-border px-2 text-xs font-medium hover:bg-accent"
-            >
-              Elegir del sistema
-            </button>
-          )}
-          {variables && variables.length > 0 && !paramOpen && (
-            <button type="button" onClick={() => setParamOpen(true)} className="h-8 rounded-md px-2 text-xs text-primary-ink hover:bg-accent">
-              Agregar parámetro
-            </button>
-          )}
+          <div className="flex w-full flex-wrap items-center gap-1.5">
+            {variables && variables.length > 0 && (
+              <VariableMenu variables={variables} onPick={insertLinkVariable} label="Insertar variable en la dirección del enlace" />
+            )}
+            {systemLinks && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPickerOpen((v) => !v);
+                  setParamOpen(false);
+                }}
+                aria-expanded={pickerOpen}
+                className="h-8 rounded-md border border-border px-2 text-xs font-medium hover:bg-accent"
+              >
+                Elegir del sistema
+              </button>
+            )}
+            {variables && variables.length > 0 && !paramOpen && (
+              <button type="button" onClick={() => setParamOpen(true)} className="h-8 rounded-md px-2 text-xs text-primary-ink hover:bg-accent">
+                Agregar parámetro
+              </button>
+            )}
+            <div className="ml-auto flex items-center gap-1.5">
+              <button type="button" onClick={() => setLinkOpen(false)} className="h-8 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent">
+                Cancelar
+              </button>
+              <button type="button" onClick={applyLink} className="h-8 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground">
+                Aplicar
+              </button>
+            </div>
+          </div>
           {paramOpen && variables && variables.length > 0 && (
             <div className="w-full space-y-1.5 rounded-md border border-border p-2">
               <div className="flex items-center gap-1.5">
@@ -517,6 +531,16 @@ function Toolbar({
             <p className="w-full text-xs text-muted-foreground">
               Destino: <span className="font-medium text-foreground">{linkDescription.label}</span>
             </p>
+          )}
+          {publicForm && (
+            <div role="status" className="w-full space-y-1.5 rounded-md border border-border bg-muted/40 p-2 text-xs">
+              <p className="text-muted-foreground">
+                Este es el link público de «<span className="font-medium text-foreground">{publicForm.name}</span>»: no sabe quién es la persona, así que la respuesta no va a quedar unida a su ficha, su servicio ni su venta (lo que se le suma a la dirección, como un id, se ignora).
+              </p>
+              <button type="button" onClick={() => applyPersonalLink(publicForm)} className="h-8 rounded-md border border-border px-2 text-xs font-medium text-primary-ink hover:bg-accent">
+                Usar el link personal
+              </button>
+            </div>
           )}
           {pickerOpen && systemLinks && <SystemLinkPicker eventFields={systemLinks.eventFields} onPick={pickSystemLink} onClose={() => setPickerOpen(false)} />}
           {linkError && <p role="alert" className="w-full text-xs text-destructive">Ese enlace no es válido. Probá con https://…, un email o una variable.</p>}

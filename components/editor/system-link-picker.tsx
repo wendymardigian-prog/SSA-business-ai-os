@@ -30,6 +30,14 @@ export function knownSystemLinkTargets(): SystemLinkTargets | null {
   return lastTargets;
 }
 
+/** Pide la lista (una sola vez por página) sin abrir el selector: para reconocer un link público pegado a mano. */
+export async function ensureSystemLinkTargets(): Promise<SystemLinkTargets | null> {
+  const result = await loadOnce();
+  if (!result.ok) return null;
+  lastTargets = result.targets;
+  return result.targets;
+}
+
 export interface SystemLinkPick {
   /** El destino del enlace. */
   href: string;

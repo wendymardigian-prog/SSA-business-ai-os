@@ -19,11 +19,14 @@ export function VariableMenu({
   onPick,
   disabled = false,
   align = "start",
+  label = "Insertar variable",
 }: {
   variables: readonly VariableOption[];
   onPick: (name: string) => void;
   disabled?: boolean;
   align?: "start" | "end";
+  /** El nombre accesible del botón (por ejemplo, cuando la variable va en la dirección de un enlace). */
+  label?: string;
 }) {
   if (variables.length === 0) return null;
   if (disabled) {
@@ -35,7 +38,7 @@ export function VariableMenu({
   }
   return (
     <Popover
-      label="Insertar variable"
+      label={label}
       align={align}
       closeOnSelect
       panelClassName="w-64 p-1"
