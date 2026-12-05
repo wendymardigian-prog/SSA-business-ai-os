@@ -338,7 +338,7 @@ export function StepTreeEditor({
               {hasBranch && !helpSeen && (
                 <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
                   <p className="flex-1">
-                    Cada camino termina en sí mismo: lo que viene después de Condiciones va adentro de un camino. Para repetir un paso en varios caminos, usá «Duplicar paso» en su menú.
+                    Cada camino termina en sí mismo: lo que viene después de Condiciones va adentro de un camino. Para repetir un paso en varios caminos, usá «Duplicar paso» en su menú; para repetir un camino entero, el botón de copiar del camino.
                   </p>
                   <button
                     type="button"

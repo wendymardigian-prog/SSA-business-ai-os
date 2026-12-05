@@ -12,6 +12,8 @@ import {
   branchLevelOf,
   canAddBranchAt,
   canDuplicate,
+  canDuplicateBranchPath,
+  duplicateBranchPath,
   canInsertAt,
   canMove,
   convertGate,
@@ -331,5 +333,38 @@ describe("armar Condiciones con un campo que existe", () => {
     const t = tree([newBranchStep([], undefined, () => 0.25)]);
     const next = addBranchPathWithDefault(t, t.steps[0].id, inputs, () => 0.6);
     expect((next.steps[0] as BranchStep).paths[1].conditions).toEqual([{ field: "answer.facturacion", operator: "is", valueType: "single_select", value: "" }]);
+  });
+});
+
+describe("duplicateBranchPath («Duplicar camino»)", () => {
+  it("copia el camino con sus condiciones y todos sus pasos (anidados incluidos), con ids nuevos, justo despues", () => {
+    const t = tree([branch("b", [path("p1", [act("x"), branch("c", [path("q1", [act("y")])], [act("z")])]), path("p2")], [act("e")])]);
+    const next = ok(duplicateBranchPath(t, "b", "p1", () => 0.3));
+    const b = next.steps[0] as BranchStep;
+    expect(b.paths.map((p) => p.label)).toEqual(["p1", "Copia de p1", "p2"]);
+    const copy = b.paths[1];
+    expect(copy.id).not.toBe("p1");
+    expect(copy.conditions).toEqual([cond]);
+    expect(copy.conditions).not.toBe(b.paths[0].conditions);
+    // Los pasos de la copia: mismos tipos y datos, ids nuevos, sin choques en todo el arbol.
+    const inner = copy.steps;
+    expect(inner.map((s) => s.kind)).toEqual(["action", "branch"]);
+    expect(inner.map((s) => s.id)).not.toContain("x");
+    expect((inner[0] as ActionStep).data).toEqual({ actionType: "addTag", tagName: "x" });
+    expect((inner[1] as BranchStep).otherwise).toHaveLength(1);
+    expect(new Set(allIds(next)).size).toBe(allIds(next).length);
+    // El original no cambia.
+    expect((t.steps[0] as BranchStep).paths).toHaveLength(2);
+  });
+
+  it("con el tope de caminos no se puede", () => {
+    const full = tree([branch("b", Array.from({ length: MAX_PATHS }, (_, i) => path(`p${i}`)))]);
+    expect(canDuplicateBranchPath(full.steps[0] as BranchStep)).toBe(false);
+    expect(duplicateBranchPath(full, "b", "p0")).toBe(full);
+  });
+
+  it("un camino que no existe no cambia nada", () => {
+    const t = tree([branch("b", [path("p1")])]);
+    expect(duplicateBranchPath(t, "b", "nada")).toBe(t);
   });
 });

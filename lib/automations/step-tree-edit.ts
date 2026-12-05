@@ -11,8 +11,8 @@
  *  - Cada camino termina en si mismo.
  */
 
-import { addPath, blankBranchPath, movePath, patchPath, removePath, renamePath } from "./branch-edit";
-import { newPathId } from "@/lib/flow-engine/branch-paths";
+import { addPath, blankBranchPath, canAddPath, movePath, patchPath, pathDisplayLabel, removePath, renamePath } from "./branch-edit";
+import { MAX_LABEL_LENGTH, newPathId } from "@/lib/flow-engine/branch-paths";
 import { availableConditionFields, type ConditionFieldGroup } from "@/lib/flow-engine/condition-catalog";
 import { blankCondition, offeredFields } from "./condition-builder-model";
 import type { ConditionCatalogInputs } from "./condition-catalog-inputs";
@@ -292,6 +292,51 @@ export function renameBranchPath(tree: StepTree, branchId: string, pathId: strin
 
 export function moveBranchPath(tree: StepTree, branchId: string, pathId: string, direction: -1 | 1): StepTree {
   return mapBranch(tree, branchId, (b) => ({ ...b, paths: movePath(b.paths, pathId, direction) }));
+}
+
+/** Una copia de unos pasos con ids nuevos (los de paso se suman a `taken`; los de camino, unicos dentro de su Condiciones). */
+function cloneSteps(steps: Step[], taken: Set<string>, random?: () => number): Step[] {
+  return steps.map((step): Step => {
+    const id = newStepId(taken, random);
+    taken.add(id);
+    if (step.kind === "action") return { ...step, id, data: structuredClone(step.data) };
+    if (step.kind === "gate") return { ...step, id, data: structuredClone(step.data), steps: cloneSteps(step.steps, taken, random) };
+    const pathIds: string[] = [];
+    return {
+      ...step,
+      id,
+      data: structuredClone(step.data),
+      paths: step.paths.map((p) => {
+        const pathId = newPathId(pathIds, random);
+        pathIds.push(pathId);
+        return { ...p, id: pathId, conditions: structuredClone(p.conditions), steps: cloneSteps(p.steps, taken, random) };
+      }),
+      otherwise: cloneSteps(step.otherwise, taken, random),
+    };
+  });
+}
+
+/** Se puede duplicar un camino mientras no se llegue al tope de caminos. */
+export function canDuplicateBranchPath(branch: BranchStep): boolean {
+  return canAddPath(branch.paths.length);
+}
+
+/**
+ * «Duplicar camino»: una copia del camino (sus condiciones y TODOS sus pasos, con ids nuevos) justo despues del
+ * original, como «Copia de X». Es la forma de repetir una logica entera sin romper el arbol (una Condiciones tiene que
+ * ser el ultimo paso de su lista, asi que una copia de la Condiciones entera no tendria lugar).
+ */
+export function duplicateBranchPath(tree: StepTree, branchId: string, pathId: string, random?: () => number): StepTree {
+  return mapBranch(tree, branchId, (b) => {
+    const index = b.paths.findIndex((p) => p.id === pathId);
+    if (index < 0 || !canDuplicateBranchPath(b)) return b;
+    const original = b.paths[index];
+    const taken = new Set(allIds(tree));
+    const id = newPathId(b.paths.map((p) => p.id), random);
+    const label = `Copia de ${pathDisplayLabel(original, index)}`.slice(0, MAX_LABEL_LENGTH);
+    const copy: BranchPathStep = { ...original, id, label, conditions: structuredClone(original.conditions), steps: cloneSteps(original.steps, taken, random) };
+    return { ...b, paths: [...b.paths.slice(0, index + 1), copy, ...b.paths.slice(index + 1)] };
+  });
 }
 
 /** Cambia las condiciones o el "y / o" de un camino. */

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, MoreHorizontal, Plus, Split, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, MoreHorizontal, Plus, Split, Trash2 } from "lucide-react";
 import { PopoverMenu, type MenuItem } from "@/components/automations/popover-menu";
 import { PathConditions } from "@/components/automations/path-conditions";
 import { StepList } from "@/components/automations/step-list";
@@ -11,7 +11,9 @@ import { canAddPath, canRemovePath, pathDisplayLabel } from "@/lib/automations/b
 import { conditionProblem, describePathConditions, fieldOfCondition, looksIncomplete, recognizedFields } from "@/lib/automations/condition-builder-model";
 import {
   addBranchPathWithDefault,
+  canDuplicateBranchPath,
   conditionGroupsFor,
+  duplicateBranchPath,
   convertGate,
   moveBranchPath,
   patchBranchPath,
@@ -136,6 +138,17 @@ export function BranchCard({ step }: { step: BranchStep }) {
               >
                 <ArrowDown className="h-3.5 w-3.5" />
               </button>
+              <Tip content={canDuplicateBranchPath(step) ? "Duplicar el camino con todos sus pasos" : `Máximo ${MAX_PATHS} caminos`}>
+                <button
+                  type="button"
+                  disabled={disabled || !canDuplicateBranchPath(step)}
+                  aria-label={`Duplicar el camino ${name}`}
+                  onClick={() => edit((t) => duplicateBranchPath(t, step.id, path.id))}
+                  className={iconButton}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                </button>
+              </Tip>
               <Tip content={canRemovePath(step.paths.length) ? null : "Tiene que quedar al menos un camino"}>
                 <button
                   type="button"
