@@ -2812,7 +2812,7 @@ Variantes de producto, proveedores, reglas de comisión, pilares, áreas y tipos
 - **Algo en la Papelera que lo nombra también frena** (`used_in_trash`, `private.trash_snapshot_refs`): si no, ese registro ya no se podría restaurar. Vale también para el producto.
 - **Permisos sin claves nuevas**: variante `products.delete`, proveedor `expenses.delete`, regla de comisión `commissions.delete`, pilar `content.delete`, agenda `scheduling.manage_categories`, regla de la bandeja `assignment.manage`. El Member no tiene ninguna.
 - **Un tipo nuevo de la Papelera** se suma en `TRASH_ENTITIES`, `ROOT_TABLE` (`lib/actions/trash.ts`), `private.trash_can` y `private.trash_plan` en el mismo cambio (`lib/trash/entities.test.ts` lo controla), y la migración parte de `pg_get_functiondef`, no de un archivo viejo.
-- `00550_trash_unused_catalog` es aditiva (puede ir antes o después del código). **La próxima libre es la `00551`** (confirmar con `list_migrations` y las ramas locales).
+- `00550_trash_unused_catalog` es aditiva (puede ir antes o después del código): **aplicada y registrada** el 5/12/2026 UTC (versión `20261205160234`). **La próxima libre es la `00551`** (confirmar con `list_migrations` y las ramas locales).
 
 # Buenas practicas de desarrollo
 

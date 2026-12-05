@@ -145,7 +145,7 @@ contactos que se unieron a otro con Fusionar (`metadata.merged_into`): no son al
 `00550_trash_unused_catalog` (los seis tipos de «nunca se usó» y el arreglo del producto con una venta en la
 Papelera): redefine `private.trash_can` y `private.trash_plan` desde la definición que estaba en la base (las viejas,
 completas en su cabecera) y suma `private.trash_snapshot_refs` y `private.trash_named_in_automations`. Aditiva: puede ir
-antes o después del código. Ensayada contra producción el 5/12/2026 dentro de `BEGIN … ROLLBACK` (32 casos: cada
+antes o después del código. **Aplicada y registrada** el 5/12/2026 UTC (versión `20261205160234`). Ensayada antes contra producción dentro de `BEGIN … ROLLBACK` (32 casos: cada
 tipo se elimina y vuelve igual, el Member no puede, y cada bloqueo responde).
 
 ## Verificación
