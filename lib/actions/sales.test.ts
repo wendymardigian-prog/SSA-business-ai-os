@@ -32,6 +32,8 @@ vi.mock("@/lib/workspace", () => ({
 vi.mock("@/lib/supabase/server", () => ({
   createServiceClient: async () => ({
     from: (t: string) => (db.client as unknown as { from: (t: string) => unknown }).from(t),
+    // `app_servicio.services` vive en la misma base en memoria, como tabla `services`.
+    schema: () => ({ from: (t: string) => (db.client as unknown as { from: (t: string) => unknown }).from(t) }),
     rpc: async (name: string, args: Record<string, unknown>) => {
       rpcCalls.push({ name, args });
       if (name === "record_contact_touch") return { data: memoryRecordTouch(args, db), error: null };
@@ -60,6 +62,7 @@ const seed = () =>
     contact_touches: [],
     content_posts: [{ id: U(50), workspace_id: WS, title: "Reel: 3 errores", deleted_at: null }],
     product_variants: [], products: [],
+    services: [],
   });
 
 beforeEach(() => { role = "admin"; roleId = null; rpcCalls.length = 0; audits.length = 0; db = seed(); });
@@ -124,6 +127,24 @@ describe("updateSale", () => {
     expect(s.plan_unbalanced).toBe(true);
     expect(db.rows("payments").map((p) => p.amount)).toEqual([400, 600]);
     expect(audits.some((a) => a.action === "sale.repriced")).toBe(true);
+  });
+
+  it("sin servicio, la fecha de inicio prevista se guarda en la venta", async () => {
+    expect(await updateSale({ saleId: SALE, serviceStartsAt: "2026-10-15" })).toEqual({ ok: true });
+    expect(db.rows("sales")[0].service_starts_at).toBe("2026-10-15");
+  });
+
+  it("con servicio, la fecha de la venta no se toca: la define el servicio", async () => {
+    db.rows("services").push({ id: U(60), workspace_id: WS, sale_id: SALE, status: "active", starts_on: "2026-10-05", created_at: "2026-10-02T00:00:00Z" });
+    expect(await updateSale({ saleId: SALE, serviceStartsAt: "2026-10-15", notes: "x" })).toEqual({ ok: true });
+    expect(db.rows("sales")[0].service_starts_at).toBeNull();
+    expect(db.rows("sales")[0].notes).toBe("x");
+  });
+
+  it("un servicio cancelado no cuenta: la fecha se vuelve a editar en la venta", async () => {
+    db.rows("services").push({ id: U(61), workspace_id: WS, sale_id: SALE, status: "cancelled", starts_on: "2026-10-05", created_at: "2026-10-02T00:00:00Z" });
+    expect(await updateSale({ saleId: SALE, serviceStartsAt: "2026-10-15" })).toEqual({ ok: true });
+    expect(db.rows("sales")[0].service_starts_at).toBe("2026-10-15");
   });
 
   it("si la venta cambió mientras se editaba: conflicto y no pisa", async () => {

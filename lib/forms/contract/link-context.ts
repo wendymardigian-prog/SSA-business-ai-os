@@ -8,6 +8,8 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database";
+import { loadSaleService } from "@/lib/sales/sale-service";
+import { effectiveServiceStart } from "@/lib/sales/service-start-effective";
 import { contractLinkValues, type ContractPayment } from "@/lib/sales/contract";
 import type { ContractLinkContext } from "./variables";
 
@@ -49,6 +51,10 @@ export async function loadContractLinkContext(
       : Promise.resolve({ data: null }),
     service.from("workspaces").select("timezone").eq("id", workspaceId).maybeSingle(),
   ]);
-  const payments = sale && link.saleId ? await loadSalePayments(service, workspaceId, link.saleId) : undefined;
-  return contractLinkValues(sale ? { ...sale, payments } : null, contact ?? null, workspace?.timezone || "UTC");
+  const [payments, linkedService] = sale && link.saleId
+    ? await Promise.all([loadSalePayments(service, workspaceId, link.saleId), loadSaleService(service, workspaceId, link.saleId)])
+    : [undefined, null];
+  // Si la venta ya tiene su servicio, `{{venta.inicio_servicio}}` es la fecha del servicio, no la prevista de la venta.
+  const serviceStart = sale ? effectiveServiceStart(sale.service_starts_at, linkedService).date : null;
+  return contractLinkValues(sale ? { ...sale, service_starts_at: serviceStart, payments } : null, contact ?? null, workspace?.timezone || "UTC");
 }
