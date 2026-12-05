@@ -291,11 +291,12 @@ function evalText(op: string, actual: FieldValue, c: BranchCondition): boolean {
   const empty = isBlank(actual);
   const have = norm(asText(actual));
   const want = norm(c.value ?? "");
+  if (op === "is_empty") return empty;
+  if (op === "is_not_empty") return !empty;
+  // Sin valor con que comparar, la condicion esta a medio armar: no deja pasar a nadie
+  // (`contains ""` y `is_not ""` antes se cumplian para todos).
+  if (want === "") return false;
   switch (op) {
-    case "is_empty":
-      return empty;
-    case "is_not_empty":
-      return !empty;
     case "is":
       return !empty && have === want;
     case "is_not":
@@ -341,13 +342,15 @@ function evalNumber(op: string, actual: FieldValue, c: BranchCondition): boolean
 function evalSingle(op: string, actual: FieldValue, c: BranchCondition): boolean {
   const empty = isBlank(actual);
   const have = norm(asText(actual));
+  const want = norm(c.value ?? "");
   switch (op) {
     case "is_empty":
       return empty;
     case "is":
-      return !empty && have === norm(c.value ?? "");
+      return want !== "" && !empty && have === want;
     case "is_not":
-      return empty || have !== norm(c.value ?? "");
+      // Sin valor elegido, la condicion esta a medio armar: no deja pasar a nadie.
+      return want !== "" && (empty || have !== want);
     case "is_any_of": {
       const wanted = asList(c.values ?? []);
       return !empty && wanted.length > 0 && wanted.includes(have);
@@ -362,10 +365,15 @@ function evalMulti(op: string, actual: FieldValue, c: BranchCondition): boolean 
   switch (op) {
     case "is_empty":
       return have.length === 0;
-    case "includes":
-      return have.includes(norm(c.value ?? ""));
-    case "not_includes":
-      return !have.includes(norm(c.value ?? ""));
+    case "includes": {
+      const want = norm(c.value ?? "");
+      return want !== "" && have.includes(want);
+    }
+    case "not_includes": {
+      // Sin valor elegido, la condicion esta a medio armar: no deja pasar a nadie.
+      const want = norm(c.value ?? "");
+      return want !== "" && !have.includes(want);
+    }
     case "includes_any": {
       const wanted = asList(c.values ?? []);
       return wanted.length > 0 && wanted.some((w) => have.includes(w));
