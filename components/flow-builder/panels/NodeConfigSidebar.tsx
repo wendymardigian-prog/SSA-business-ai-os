@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { X, Trash2, Zap, MessageSquare, GitBranch, Clock, Cog, Sparkles, Split, UserRoundPlus } from "lucide-react";
+import { X, Copy, Trash2, Zap, MessageSquare, GitBranch, Clock, Cog, Sparkles, Split, UserRoundPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Edge, Node } from "@xyflow/react";
 
@@ -39,6 +39,8 @@ interface NodeConfigSidebarProps {
   onChange: (nodeId: string, data: Record<string, unknown>) => void;
   onClose: () => void;
   onDelete: (nodeId: string) => void;
+  /** «Duplicar paso»: una copia al costado, sin conectar. */
+  onDuplicate?: (nodeId: string) => void;
   /** "Convertir a Condiciones" en un nodo `condition`. */
   onConvert?: (nodeId: string) => void;
   /** Abre el selector de disparador. */
@@ -182,7 +184,7 @@ const nodeTypeConfig: Record<string, { label: string; icon: typeof Cog; color: s
   },
 };
 
-export function NodeConfigSidebar({ flowId, flowName, attributionDefaults, node, nodes, edges, onChange, onClose, onDelete, onConvert, onChangeTrigger }: NodeConfigSidebarProps) {
+export function NodeConfigSidebar({ flowId, flowName, attributionDefaults, node, nodes, edges, onChange, onClose, onDelete, onDuplicate, onConvert, onChangeTrigger }: NodeConfigSidebarProps) {
   const nodeType = node.type || "action";
   const triggerNodeData = nodes.find((n) => n.type === "trigger")?.data as Record<string, unknown> | undefined;
   const { paths: schemaPaths, labels: schemaLabels, customFields } = useTriggerSchemaPaths(flowId, triggerNodeData);
@@ -295,6 +297,18 @@ export function NodeConfigSidebar({ flowId, flowName, attributionDefaults, node,
         </div>
         <div className="flex items-center gap-1">
           {/* El disparador no se borra: toda automatizacion arranca por uno. Se cambia con "Cambiar disparador". */}
+          {nodeType !== "trigger" && onDuplicate && (
+            <Tip asChild content="Duplicar paso (Ctrl/Cmd + D)">
+              <button
+                type="button"
+                onClick={() => onDuplicate(node.id)}
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                aria-label="Duplicar paso"
+              >
+                <Copy className="h-4 w-4" />
+              </button>
+            </Tip>
+          )}
           {nodeType !== "trigger" && (
             <Tip asChild content="Borrar paso">
               <button

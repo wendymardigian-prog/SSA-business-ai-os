@@ -1202,6 +1202,19 @@ a propósito o por falta de revisión.
 - **Un campo personalizado cuyo slug coincide con un campo reservado** (`platform`,
   `is_subscribed`...) queda tapado por el reservado (ya era así en el `condition`).
 
+### Lo que la revisión del evaluador dejó afuera (5/12/2026)
+
+- **Números con coma o separador de miles** (`"1.500"`, `"10,5"`, `"$100"`) no se leen como número: `asNumber`
+  usa `Number()`. El editor manda números limpios; el riesgo es una variable de texto o una respuesta HTTP.
+- **Fechas con zona horaria** en `before` / `after` / `between`: se comparan por día UTC, así que
+  `2026-10-12T22:30-03:00` cae el 13. Sin test de desfasajes.
+- **Booleanos** «verdadero» / «falso» no se reconocen.
+- **El «Solo si…» de un formulario usa otro evaluador** (`lib/forms/visibility.ts`), con diferencias
+  documentadas en los tests de paridad de `condition-eval.test.ts`.
+- **`has_active_sale:` pide el id del producto como texto libre**, aunque la lista de productos ya está cargada.
+- **Copiar y pegar pasos entre automatizaciones distintas** no existe: «Duplicar» trabaja dentro de la misma.
+- **«Duplicar camino» no abre el camino nuevo**: queda cerrado, abajo del original.
+
 ### Caminos planos, sin grupos anidados
 
 - **Qué quedó:** un camino es una lista de condiciones con un solo "y / o". "Esto o aquello,

@@ -59,3 +59,12 @@ describe("las variables nuevas del servicio (5/12/2026)", () => {
     expect(interpolateVariables("{{service.start_on}} {{service.status}}", vars)).toBe("2026-11-17 active");
   });
 });
+
+describe("producto y variante por id (los compara «Condiciones»)", () => {
+  it("planos y anidados; sin ids, vacíos", () => {
+    const vars = serviceFlowVariables({ ...service, product_id: "prod-1", product_variant_id: "var-1" }, SALE_ID);
+    expect(vars["service.product_id"]).toBe("prod-1");
+    expect((vars.service as Record<string, string>).variant_id).toBe("var-1");
+    expect(serviceVariables(service)["service.variant_id"]).toBe("");
+  });
+});

@@ -23,6 +23,7 @@ import {
 import { loadServiceVariables } from "@/lib/services/variables-load";
 import { loadSaleFlowVariables } from "@/lib/sales/automation/load-variables";
 import { salesVariableSchema } from "@/lib/sales/automation/variable-schema";
+import { loadProductVariantOptions, productVariantConditionFields } from "@/lib/catalog/condition-options";
 import type { TriggerEventArgs } from "./types";
 import { METRIC_TRIGGER, METRIC_VARIABLE_FIELDS, metricFlowVariables } from "@/lib/services/metric-trigger";
 
@@ -72,8 +73,14 @@ for (const type of SERVICE_TRIGGER_TYPES) {
 
     dedupeKeyFor: (args) => serviceDedupeKey(type, args.event.id),
 
-    variableSchema: () => [
+    variableSchema: async (_config, ctx) => [
       ...SERVICE_VARIABLE_FIELDS.map((f) => ({ path: f.path, label: f.label, type: "text" as const, group: "Del servicio" })),
+      // Producto y variante para elegir de la lista (por id: no se rompen si se renombran).
+      ...productVariantConditionFields(
+        { product: "service.product_id", variant: "service.variant_id" },
+        await loadProductVariantOptions(ctx.supabase, ctx.workspaceId),
+        "Del servicio",
+      ),
       // La venta de la que nació el servicio (estado, financiamiento, vendedor, origen…): solo los `sale.*`.
       // Sin «Estado anterior de la venta»: en un servicio siempre está vacío.
       ...salesVariableSchema("sale_created").filter((f) => f.path !== "sale.from_status"),

@@ -56,6 +56,30 @@ describe("texto", () => {
   });
 });
 
+describe("una condicion sin valor no deja pasar a nadie", () => {
+  it("texto: is, is_not, contains y not_contains con el valor vacio no se cumplen", () => {
+    for (const op of ["is", "is_not", "contains", "not_contains"]) {
+      expect(ev(c(op, "text", { value: "" }), "hola")).toBe(false);
+      expect(ev(c(op, "text", { value: "   " }), "hola")).toBe(false);
+      expect(ev(c(op, "text"), "")).toBe(false);
+    }
+  });
+  it("seleccion unica: is e is_not sin opcion elegida no se cumplen", () => {
+    expect(ev(c("is", "single_select", { value: "" }), "a")).toBe(false);
+    expect(ev(c("is_not", "single_select", { value: "" }), "a")).toBe(false);
+    expect(ev(c("is_not", "single_select"), "")).toBe(false);
+  });
+  it("seleccion multiple: includes y not_includes sin opcion elegida no se cumplen", () => {
+    expect(ev(c("includes", "multi_select", { value: "" }), ["a"])).toBe(false);
+    expect(ev(c("not_includes", "multi_select", { value: "" }), ["a"])).toBe(false);
+    expect(ev(c("not_includes", "multi_select"), [])).toBe(false);
+  });
+  it("is_empty / is_not_empty no necesitan valor y siguen andando", () => {
+    expect(ev(c("is_empty", "text"), "")).toBe(true);
+    expect(ev(c("is_not_empty", "text"), "a")).toBe(true);
+  });
+});
+
 describe("numero", () => {
   it('compara el valor, no el texto: "12" > 9 y "12" < "9" como texto no ocurre', () => {
     expect(ev(c("gt", "number", { value: "9" }), "12")).toBe(true);

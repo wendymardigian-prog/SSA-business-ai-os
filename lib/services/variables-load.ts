@@ -21,7 +21,7 @@ import { pickCurrentService, todayIn } from "./variables";
 
 type Db = SupabaseClient<any, any, any>;
 
-const SERVICE_COLUMNS = "id, contact_id, status, product_snapshot, product_variant_id, starts_on, ends_on, light, sale_id, owner_user_id, created_at";
+const SERVICE_COLUMNS = "id, contact_id, status, product_snapshot, product_id, product_variant_id, starts_on, ends_on, light, sale_id, owner_user_id, created_at";
 const CANDIDATE_STATUSES = ["active", "paused", "pending_confirmation", "completed"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -30,6 +30,7 @@ export interface ServiceRow {
   contact_id: string;
   status: string;
   product_snapshot: ServiceForVariables["product_snapshot"];
+  product_id: string | null;
   product_variant_id: string | null;
   starts_on: string | null;
   ends_on: string | null;

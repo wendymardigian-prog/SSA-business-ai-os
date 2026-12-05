@@ -250,6 +250,9 @@ export interface ServiceForVariables {
   id: string;
   status: string;
   product_snapshot: { product_name?: string; variant_name?: string; duration_type?: string | null; duration_value?: number | null } | null;
+  /** Los ids del producto y la variante: los compara «Condiciones» (no cambian si se renombran). */
+  product_id?: string | null;
+  product_variant_id?: string | null;
   starts_on: string | null;
   ends_on: string | null;
   light: string | null;
@@ -270,6 +273,8 @@ export function serviceVariables(s: ServiceForVariables | null): Record<string, 
     "service.status": s.status,
     "service.product": s.product_snapshot?.product_name ?? "",
     "service.variant": s.product_snapshot?.variant_name ?? "",
+    "service.product_id": s.product_id ?? "",
+    "service.variant_id": s.product_variant_id ?? "",
     "service.product_description": s.descriptions?.product ?? "",
     "service.variant_description": s.descriptions?.variant ?? "",
     "service.start_on": s.starts_on ?? "",

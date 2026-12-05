@@ -20,6 +20,7 @@
  * que `requires` de cada nodo del registro.
  */
 
+import { branchNodeProblems } from "./branch-problems";
 import { sendWindowProblem, type SendWindowData } from "./send-window";
 import { deliveryProblem } from "@/lib/send-queue/automation/settings";
 import { canonicalNodeType } from "./node-outputs";
@@ -216,6 +217,8 @@ export function configProblems(nodes: GraphNodeLike[], edges: GraphEdgeLike[]): 
     const ownerProblem = serviceOwnerFallbackProblem({ type: canonicalNodeType({ type: String(node.type ?? ""), data: node.data }), data: node.data });
     if (ownerProblem) problems.add(ownerProblem);
     // @plantilla-hasta(servicios)
+    // «Condiciones» con una condición a medio armar: nunca se cumpliría y ese camino no recibiría a nadie.
+    if (node.type === "branch") for (const problem of branchNodeProblems(node as { data?: unknown })) problems.add(problem);
     // «Enviar WhatsApp a un número» con un horario de envío mal armado (de 21:00 a 08:00, o horas que no son horas).
     if ((node.data as { actionType?: string } | undefined)?.actionType === "send_whatsapp_number" || node.type === "send_whatsapp_number") {
       const windowProblem = sendWindowProblem(node.data as SendWindowData | undefined);

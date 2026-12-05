@@ -1094,3 +1094,25 @@ En un email (lienzo y editor de pasos), el correo de la copia de un contrato y u
 - **«Enviar WhatsApp a un número» firma el `{{form_link…}}`** con el contacto del flujo o el del número (antes lo mandaba crudo). Sin contacto, o si no se puede firmar, se saca del texto.
 - **Red de seguridad** (`lib/flow-engine/link-problems.ts`): publicar (y guardar desde un editor de pasos) se frena si un enlace apunta a una variable que no es una dirección (`{{service.id}}`: el email saldría sin link) o a un formulario sin publicar (en el editor de pasos, solo si la automatización ya corre). Qué variable sola es una dirección lo decide `isLinkVariable`.
 - En el correo de la copia del contrato, los «Link a…» ya no son variables: van por el mismo botón.
+
+## Condiciones: producto y variante de la lista, incompletas y duplicar (5/12/2026, sin migración)
+
+- **«Producto (de la lista)» y «Variante (de la lista)»**: los disparadores de servicio (`service.product_id`,
+  `service.variant_id`) y de venta/pago (`sale.product_id`, `sale.variant_id`) los ofrecen como `single_select`
+  por id. Las opciones salen de `loadProductVariantOptions` (`lib/catalog/condition-options.ts`; incluye lo
+  archivado, la variante se lee «Producto · Variante»); si la lectura falla, esos dos campos no se ofrecen. Los
+  campos por nombre (`service.variant`, `sale.variant_name`) siguen como estaban: comparar por nombre se rompe si
+  alguien renombra la variante, por id no. Las variables las arman `serviceVariables` y `salesVariables`.
+- **Una condición sin valor nunca se cumple** (`condition-eval.ts`): `is`, `is_not`, `contains`, `not_contains`,
+  `includes` y `not_includes` con el valor vacío dan `false` (antes `is_not ""` y `contains ""` dejaban pasar a
+  todos). Los seis operadores viejos guardados sin tipo no cambiaron.
+- **No se publica un Condiciones a medio armar** (`branchNodeProblems`, `lib/flow-engine/branch-problems.ts`,
+  dentro de `configProblems`): sin dato, sin operador, sin valor, sin «hasta» o un camino sin condiciones. Solo
+  mira los pasos que se alcanzan desde el disparador. El editor de pasos ya lo frenaba con `treeConditionProblems`.
+- **Duplicar en el lienzo** (`duplicateNodes`, `lib/automations/canvas-duplicate.ts`): botón «Duplicar paso» del
+  panel o Ctrl/Cmd + D sobre lo seleccionado. Copias con ids nuevos, corridas al costado y sin conectar a lo
+  anterior; se copian solo las flechas entre los pasos copiados. Un Condiciones copiado recibe ids de camino
+  nuevos (y sus flechas se remapean). «Crear tarea» con clave sale sin clave, con aviso. El disparador no se duplica.
+- **Duplicar un camino** en el editor de pasos (`duplicateBranchPath`, `lib/automations/step-tree-edit.ts`):
+  condiciones y todos sus pasos (anidados incluidos) con ids nuevos, como «Copia de X», hasta el tope de caminos.
+  Una Condiciones entera no se duplica ahí porque tiene que ser el último paso de su lista.
