@@ -7,6 +7,7 @@ import { messageOriginVariables } from "@/lib/messages/origin-context";
 import { seedContactVariables } from "./variable-catalog";
 import { seedBuiltContactVariables, type SeedMode } from "./contact-variables";
 import { loadContactVariables } from "./contact-variables-load";
+import { loadServiceVariables, mergeServiceVariables, serviceRefFromVariables } from "@/lib/services/variables-load"; // @plantilla-quitar(servicios)
 import type { AutomationSource, FlowRuntime } from "./registry/types";
 import { snapshotVariables, stepInput, stepOutput } from "./step-io";
 import { finalStepStatus, mergeStepNote, noteSessionEnd, noteSessionVersion, noteWaitExit, noteWaitResumed, recordStep, stepExitHandle, stepExitLabel, stepLabel, type SessionEndReason, type StepNote } from "./run-log";
@@ -237,8 +238,33 @@ async function withContactVariables(
   if (!loaded) return variables;
   let next = loaded.built ? seedBuiltContactVariables(variables, loaded.built, mode) : variables;
   next = seedContactVariables(next, null, { name: loaded.workspaceName });
+  next = await withServiceVariables(supabase, next, contactId, workspaceId, mode); // @plantilla-quitar(servicios)
   return next;
 }
+
+// @plantilla-desde(servicios)
+/**
+ * Las variables del servicio (`{{service.start}}`, `{{service.owner}}`…, `lib/services/variables-load.ts`) en TODOS los
+ * flujos con contacto, no solo en los de Servicios. Qué servicio: el que ya nombra el flujo (el del evento, o el mismo
+ * al retomar), si no el de su venta (`sale.id`), si no el vigente de la persona. Sin servicio, o si la lectura falla, el
+ * flujo sigue igual (la variable queda vacía o con su respaldo).
+ */
+async function withServiceVariables(
+  supabase: SupabaseClient<Database>,
+  variables: Record<string, unknown>,
+  contactId: string | null,
+  workspaceId: string,
+  mode: SeedMode
+): Promise<Record<string, unknown>> {
+  const ref = serviceRefFromVariables(variables);
+  if (!contactId && !ref.serviceId) return variables;
+  // Al arrancar, un flujo de Servicios ya trae las de SU servicio armadas (`registry/service-triggers.ts`): no se relee.
+  if (mode === "existing-wins" && variables["service.start"] !== undefined) return variables;
+  const loaded = await loadServiceVariables(supabase, { workspaceId, contactId, serviceId: ref.serviceId, saleId: ref.saleId });
+  // Los ids solo si el flujo ya nombraba el servicio: si no, sus links firmados (`{{form_link.*}}`) no cambian.
+  return loaded ? mergeServiceVariables(variables, loaded, mode, { withIds: ref.named }) : variables;
+}
+// @plantilla-hasta(servicios)
 
 /** Cuantos saltos de "Ir a otro flujo" seguidos se permiten antes de cortar. */
 const MAX_FLOW_JUMPS = 10;

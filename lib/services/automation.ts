@@ -10,6 +10,7 @@
  */
 
 import { productScopeMatches, readProductScope } from "@/lib/automations/product-scope";
+import { serviceDateText, serviceDaysLeft, serviceDurationText, serviceStatusLabel } from "./variables";
 
 export const SERVICE_TRIGGER_TYPES = [
   "service_created",
@@ -203,34 +204,67 @@ export function serviceDedupeKey(type: string, eventId: string): string {
   return `${type}:${eventId}`;
 }
 
-/** Las variables que el flujo puede usar ({{service.*}}). */
+/**
+ * Las variables que el flujo puede usar ({{service.*}}). Las de texto legible (`start`, `end`, `duration`, `owner`,
+ * `status_label`, `days_left`) son para los mensajes; `start_on` / `end_on` siguen en AAAA-MM-DD porque las leen las
+ * condiciones («Solo si…», «Condiciones»): cambiarlas rompería las que ya existen.
+ */
 export const SERVICE_VARIABLE_FIELDS = [
-  { path: "service.id", label: "Id del servicio" },
-  { path: "service.status", label: "Estado del servicio" },
   { path: "service.product", label: "Producto" },
   { path: "service.variant", label: "Variante" },
   { path: "service.product_description", label: "Descripción del producto" },
   { path: "service.variant_description", label: "Descripción de la variante" },
-  { path: "service.start_on", label: "Fecha de inicio" },
-  { path: "service.end_on", label: "Fecha de fin" },
-  { path: "service.light", label: "Semáforo" },
+  { path: "service.start", label: "Fecha de inicio" },
+  { path: "service.end", label: "Fecha de fin" },
+  { path: "service.duration", label: "Duración" },
+  { path: "service.owner", label: "Responsable" },
+  { path: "service.status_label", label: "Estado" },
+  { path: "service.days_left", label: "Días que faltan para terminar" },
   { path: "service.phase", label: "Fase en curso" },
+  { path: "service.status", label: "Estado (código, para condiciones)" },
+  { path: "service.start_on", label: "Fecha de inicio (AAAA-MM-DD, para condiciones)" },
+  { path: "service.end_on", label: "Fecha de fin (AAAA-MM-DD, para condiciones)" },
+  { path: "service.light", label: "Semáforo" },
+  { path: "service.id", label: "Id del servicio" },
+] as const;
+
+/**
+ * Las que se ofrecen en TODOS los flujos con contacto (y en secuencias y broadcasts): las de leer, del servicio vigente
+ * de la persona (`lib/services/variables-load.ts`). Sin ids ni códigos: esos solo en los flujos de Servicios.
+ */
+export const SERVICE_MESSAGE_VARIABLES = [
+  "service.product",
+  "service.variant",
+  "service.product_description",
+  "service.variant_description",
+  "service.start",
+  "service.end",
+  "service.duration",
+  "service.owner",
+  "service.status_label",
+  "service.days_left",
+  "service.phase",
 ] as const;
 
 export interface ServiceForVariables {
   id: string;
   status: string;
-  product_snapshot: { product_name?: string; variant_name?: string } | null;
+  product_snapshot: { product_name?: string; variant_name?: string; duration_type?: string | null; duration_value?: number | null } | null;
   starts_on: string | null;
   ends_on: string | null;
   light: string | null;
   phase_name?: string | null;
   /** La descripción de HOY del producto y de la variante del servicio (00549). Sin leerla, vacías. */
   descriptions?: { product: string | null; variant: string | null } | null;
+  /** El nombre del responsable (`owner_user_id` → miembro del equipo). Sin asignar o que ya no está, vacío. */
+  owner_name?: string | null;
+  /** Hoy (AAAA-MM-DD) en la zona del negocio, para `days_left`. Sin él, vacío. */
+  today?: string | null;
 }
 
 export function serviceVariables(s: ServiceForVariables | null): Record<string, string> {
   if (!s) return {};
+  const daysLeft = serviceDaysLeft(s.ends_on, s.today ?? null);
   return {
     "service.id": s.id,
     "service.status": s.status,
@@ -242,6 +276,12 @@ export function serviceVariables(s: ServiceForVariables | null): Record<string, 
     "service.end_on": s.ends_on ?? "",
     "service.light": s.light ?? "",
     "service.phase": s.phase_name ?? "",
+    "service.start": serviceDateText(s.starts_on),
+    "service.end": serviceDateText(s.ends_on),
+    "service.duration": serviceDurationText(s.product_snapshot?.duration_type, s.product_snapshot?.duration_value),
+    "service.owner": s.owner_name?.trim() ?? "",
+    "service.status_label": serviceStatusLabel(s.status),
+    "service.days_left": daysLeft === null ? "" : String(daysLeft),
   };
 }
 

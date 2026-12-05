@@ -16,6 +16,7 @@
 
 import { isGreetingPlaceholder } from "@/lib/contacts/anonymous";
 import { preferredName } from "./variable-aliases";
+import { SERVICE_MESSAGE_VARIABLES } from "@/lib/services/automation"; // @plantilla-quitar(servicios)
 
 /** Los disparadores de mensaje: el texto del mensaje y su origen. */
 const MESSAGE_VARIABLES = ["message", "message_origin.ad_id", "message_origin.ad_title", "message_origin.is_story_mention"];
@@ -129,6 +130,8 @@ export function pickerVariables(input: PickerVariablesInput): string[] {
     for (const v of CONTACT_VARIABLES) push(v);
     for (const v of CONTACT_EXTRA_VARIABLES) push(v);
     for (const slug of input.customFieldSlugs ?? []) push(`contact.custom.${slug}`);
+    // Las del servicio vigente de la persona (o el del flujo de Servicios): el motor las siembra en todo flujo con contacto.
+    for (const v of SERVICE_MESSAGE_VARIABLES) push(v); // @plantilla-quitar(servicios)
   }
   for (const v of WORKSPACE_VARIABLES) push(v);
   return out;

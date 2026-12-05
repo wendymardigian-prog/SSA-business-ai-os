@@ -44,3 +44,15 @@ describe("groupVariables y el buscador", () => {
     expect(filterVariableGroups(groups, "")).toHaveLength(4);
   });
 });
+
+// @plantilla-desde(servicios)
+describe("las variables del servicio", () => {
+  it("cada una tiene nombre y va al grupo Servicio", async () => {
+    const { SERVICE_MESSAGE_VARIABLES } = await import("@/lib/services/automation");
+    for (const v of SERVICE_MESSAGE_VARIABLES) {
+      expect(variableLabel(v), v).not.toBe(v);
+      expect(variableGroup(v), v).toBe("Servicio");
+    }
+  });
+});
+// @plantilla-hasta(servicios)
