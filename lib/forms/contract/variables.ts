@@ -9,11 +9,14 @@
  * `{{venta.plan_pagos}}` es la única con VARIOS renglones (un pago por renglón): sola en su renglón se vuelve una
  * lista numerada; dentro de una frase, una sola línea separada por «; ».
  *
+ * `{{venta.descripcion_producto}}` y `{{venta.descripcion_variante}}` (00549, la descripción de HOY) son texto con
+ * párrafos: sola en su renglón conserva los párrafos y los saltos de línea; dentro de una frase, una sola línea.
+ *
  * El texto final lo arma SIEMPRE el servidor (`renderContractTemplate`) con la plantilla congelada de la versión y
  * las respuestas ya validadas; la base comprueba con `contract_render_matches` (la gemela de `renderMatchesTemplate`)
  * que sea la plantilla con solo los huecos completados. Lo que manda el navegador nunca entra.
  */
-import { escapeInline } from "./editor-markdown";
+import { escapeInline, escapeLineStart } from "./editor-markdown";
 
 /** `{{respuesta.empresa}}`, `{{ fecha }}`. Mismo patrón que la base (00242). */
 export const VARIABLE_PATTERN = /\{\{\s*([a-zA-Z][\w.]*)\s*\}\}/g;
@@ -24,6 +27,8 @@ export const FIXED_VARIABLES: ReadonlyArray<{ name: string; label: string; needs
   { name: "contacto.telefono", label: "Teléfono del contacto", needsLink: true },
   { name: "venta.producto", label: "Producto de la venta", needsLink: true },
   { name: "venta.variante", label: "Variante de la venta", needsLink: true },
+  { name: "venta.descripcion_producto", label: "Descripción del producto", needsLink: true },
+  { name: "venta.descripcion_variante", label: "Descripción de la variante", needsLink: true },
   { name: "venta.monto", label: "Monto de la venta (USD)", needsLink: true },
   { name: "venta.inicio_servicio", label: "Inicio del servicio", needsLink: true },
   { name: "venta.plan_pagos", label: "Plan de pagos de la venta", needsLink: true },
@@ -64,6 +69,33 @@ export function markdownValue(value: string | null | undefined): string {
 /** El valor de una variable: un texto, o varios renglones (el plan de pagos). */
 export type ContractValue = string | readonly string[] | null | undefined;
 
+/**
+ * Las variables de texto con párrafos: sola en su renglón conservan párrafos y saltos de línea. SOLO estas: una
+ * respuesta de varios renglones (`respuesta.*`) sigue en una línea, como siempre (ningún contrato de antes cambia).
+ */
+export const PARAGRAPH_VARIABLES: ReadonlySet<string> = new Set(["venta.descripcion_producto", "venta.descripcion_variante"]);
+
+/** Un texto con párrafos dentro del Markdown: cada renglón escapado (formato y comienzo de título o lista). */
+export function paragraphsValue(value: string | null | undefined): string {
+  const lines = (value ?? "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.trim());
+  const blocks: string[] = [];
+  let current: string[] = [];
+  for (const line of lines) {
+    if (line) current.push(escapeLineStart(escapeInline(line)));
+    else if (current.length > 0) {
+      blocks.push(current.join("\n"));
+      current = [];
+    }
+  }
+  if (current.length > 0) blocks.push(current.join("\n"));
+  return blocks.length > 0 ? blocks.join("\n\n") : MISSING_VALUE;
+}
+
+const hasText = (value: ContractValue): boolean => typeof value === "string" && value.trim() !== "";
+
 /** Una variable sola en su renglón (sin nada más que espacios alrededor). */
 const ALONE_ON_LINE = /^(\s*)\{\{\s*([a-zA-Z][\w.]*)\s*\}\}\s*$/;
 
@@ -79,7 +111,10 @@ function inlineValue(value: ContractValue): string {
  */
 export function renderContractTemplate(template: string, values: Readonly<Record<string, ContractValue>>): string {
   // Sin ningún valor de varios renglones, exactamente el reemplazo de siempre (los contratos de antes no cambian ni un byte).
-  if (!Object.values(values).some((value) => Array.isArray(value) && value.length > 0)) {
+  const hasBlocks =
+    Object.values(values).some((value) => Array.isArray(value) && value.length > 0) ||
+    templateVariables(template).some((name) => PARAGRAPH_VARIABLES.has(name) && hasText(values[name]));
+  if (!hasBlocks) {
     return template.replace(VARIABLE_PATTERN, (_token, name: string) => inlineValue(values[name]));
   }
   return template
@@ -87,6 +122,9 @@ export function renderContractTemplate(template: string, values: Readonly<Record
     .map((line) => {
       const alone = ALONE_ON_LINE.exec(line.replace(/\r$/, ""));
       const value = alone ? values[alone[2]] : undefined;
+      if (alone && PARAGRAPH_VARIABLES.has(alone[2]) && hasText(value)) {
+        return line.replace(/\{\{\s*[a-zA-Z][\w.]*\s*\}\}/, () => paragraphsValue(value as string));
+      }
       if (alone && Array.isArray(value) && value.length > 0) {
         const items = value.map((item, i) => `${i + 1}. ${markdownValue(item)}`).join("\n");
         return line.replace(/\{\{\s*[a-zA-Z][\w.]*\s*\}\}/, () => items);
@@ -132,6 +170,9 @@ export interface ContractLinkContext {
   venta?: {
     producto?: string | null;
     variante?: string | null;
+    /** La descripción de HOY del producto y de la variante (00549). */
+    descripcion_producto?: string | null;
+    descripcion_variante?: string | null;
     monto?: string | null;
     inicio_servicio?: string | null;
     /** Un renglón por pago (`paymentPlanLines`); null si no se pudieron leer. */
@@ -155,6 +196,8 @@ export function contractValues(input: {
   values["contacto.telefono"] = c?.telefono ?? null;
   values["venta.producto"] = v?.producto ?? null;
   values["venta.variante"] = v?.variante ?? null;
+  values["venta.descripcion_producto"] = v?.descripcion_producto ?? null;
+  values["venta.descripcion_variante"] = v?.descripcion_variante ?? null;
   values["venta.monto"] = v?.monto ?? null;
   values["venta.inicio_servicio"] = v?.inicio_servicio ?? null;
   values["venta.plan_pagos"] = v?.plan_pagos ?? null;

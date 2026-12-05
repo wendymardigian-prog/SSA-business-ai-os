@@ -34,6 +34,8 @@ export interface ContractSale {
   service_starts_at: string | null;
   /** Los pagos de la venta, para `{{venta.plan_pagos}}`. Sin ellos (o null si no se pudieron leer), la variable queda en «—». */
   payments?: readonly ContractPayment[] | null;
+  /** La descripción de HOY del producto y de la variante (00549). Sin ella, «—». */
+  descriptions?: { product: string | null; variant: string | null } | null;
 }
 
 /** Un pago de la venta tal como lo lee el link firmado (`lib/forms/contract/link-context.ts`). */
@@ -86,6 +88,9 @@ export function contractLinkValues(sale: ContractSale | null, contact: ContractC
       ? {
           producto: valueOf("product", sale, c),
           variante: valueOf("variant", sale, c),
+          ...(sale.descriptions !== undefined
+            ? { descripcion_producto: sale.descriptions?.product ?? null, descripcion_variante: sale.descriptions?.variant ?? null }
+            : {}),
           monto: valueOf("amount", sale, c),
           inicio_servicio: valueOf("service_start", sale, c),
           ...(sale.payments !== undefined ? { plan_pagos: sale.payments ? paymentPlanLines(sale.payments, timeZone) : null } : {}),

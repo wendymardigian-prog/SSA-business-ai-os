@@ -3,7 +3,8 @@
  * servidor: lee con el cliente de servicio, filtrando SIEMPRE por el workspace del formulario. La venta solo cuenta si
  * es de ese mismo contacto (la misma regla que `submit_form_response` usa para el `sale_id`).
  *
- * Los pagos (`{{venta.plan_pagos}}`) se leen solo si la venta es válida. Un error al leerlos deja la variable en «—»:
+ * Los pagos (`{{venta.plan_pagos}}`) y las descripciones de hoy del producto y la variante
+ * (`{{venta.descripcion_*}}`, 00549) se leen solo si la venta es válida. Un error al leerlos deja la variable en «—»:
  * nunca frena la firma.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -11,6 +12,7 @@ import type { Database } from "@/lib/types/database";
 import { loadSaleService } from "@/lib/sales/sale-service";
 import { effectiveServiceStart } from "@/lib/sales/service-start-effective";
 import { contractLinkValues, type ContractPayment } from "@/lib/sales/contract";
+import { loadCatalogDescriptions } from "@/lib/catalog/descriptions";
 import type { ContractLinkContext } from "./variables";
 
 type Db = SupabaseClient<Database>;
@@ -43,7 +45,7 @@ export async function loadContractLinkContext(
     link.saleId
       ? service
           .from("sales")
-          .select("product_snapshot, final_amount, service_starts_at")
+          .select("product_snapshot, product_variant_id, final_amount, service_starts_at")
           .eq("id", link.saleId)
           .eq("workspace_id", workspaceId)
           .eq("contact_id", link.contactId)
@@ -51,10 +53,14 @@ export async function loadContractLinkContext(
       : Promise.resolve({ data: null }),
     service.from("workspaces").select("timezone").eq("id", workspaceId).maybeSingle(),
   ]);
-  const [payments, linkedService] = sale && link.saleId
-    ? await Promise.all([loadSalePayments(service, workspaceId, link.saleId), loadSaleService(service, workspaceId, link.saleId)])
-    : [undefined, null];
+  const [payments, linkedService, descriptions] = sale && link.saleId
+    ? await Promise.all([
+        loadSalePayments(service, workspaceId, link.saleId),
+        loadSaleService(service, workspaceId, link.saleId),
+        loadCatalogDescriptions(service, workspaceId, sale.product_variant_id),
+      ])
+    : [undefined, null, null];
   // Si la venta ya tiene su servicio, `{{venta.inicio_servicio}}` es la fecha del servicio, no la prevista de la venta.
   const serviceStart = sale ? effectiveServiceStart(sale.service_starts_at, linkedService).date : null;
-  return contractLinkValues(sale ? { ...sale, service_starts_at: serviceStart, payments } : null, contact ?? null, workspace?.timezone || "UTC");
+  return contractLinkValues(sale ? { ...sale, service_starts_at: serviceStart, payments, descriptions } : null, contact ?? null, workspace?.timezone || "UTC");
 }

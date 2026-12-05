@@ -39,6 +39,7 @@ export function formFrom(v: CatalogVariant, productType: string): VariantFormVal
     billingInterval: v.billing_interval ?? "",
     priceUsd: "",
     labels: v.labels ?? [],
+    description: v.description ?? "",
   };
 }
 
@@ -247,6 +248,9 @@ export function ProductDetail({
                         <span className="mt-1 block text-xs text-muted-foreground">
                           {[row.missingEventDate ? null : row.timing, row.billing].filter(Boolean).join(" · ")}
                         </span>
+                        {variant.description && (
+                          <span className="mt-1 line-clamp-2 block whitespace-pre-line text-xs text-muted-foreground">{variant.description}</span>
+                        )}
                         {row.missingEventDate && (
                           <span className="mt-1 block text-xs text-amber-700 dark:text-amber-300">Falta la fecha del evento: editala para cargarla.</span>
                         )}

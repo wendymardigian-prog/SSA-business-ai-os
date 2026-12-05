@@ -94,6 +94,14 @@ Cada variante puede llevar etiquetas libres (hasta 10), para juntar las métrica
 - **El resumen por etiqueta** (`groupByLabel`, `lib/catalog/variant-labels.ts`; `components/sales/label-groups.tsx`) sale de la misma pasada completa que los totales del pie: en Ventas, vendido, cobrado y pendiente; en Pagos, cobrado, por cobrar, en mora y comisión. **Una venta con varias etiquetas cuenta en cada una**, así que la suma de las filas puede pasar el total (la pantalla lo avisa). Lo que no tiene etiqueta o no tiene variante va a «Sin etiqueta», al final.
 - Comisiones, Finanzas y el dashboard de anuncios todavía no agrupan por etiqueta.
 
+## Descripción de variante (00549, 5/12/2026)
+
+Cada variante puede llevar una descripción (texto con párrafos, hasta 2000 caracteres), como ya la tiene el producto. Se escribe en el diálogo de la variante (Ajustes → Productos y la página de la variante en Servicios) y se ve recortada en la lista de variantes.
+
+- **Es una variable**: en el contrato, `{{venta.descripcion_producto}}` y `{{venta.descripcion_variante}}`; en las automatizaciones, `{{sale.product_description}}` / `{{sale.variant_description}}` y `{{service.product_description}}` / `{{service.variant_description}}`.
+- **Se usa la de HOY**: no se copia al snapshot de la venta (`buildProductSnapshot` y `create_sale` no cambiaron). Se lee al armar el contrato o correr el flujo (`loadCatalogDescriptions`, `lib/catalog/descriptions.ts`, nunca lanza). Un contrato ya firmado no cambia: su texto quedó guardado.
+- `parseVariantInput` solo toca `description` si llega en el pedido (`normalizeVariantDescription`: saltos uniformes, vacía = null). El historial lo escribe `catalog_audit`.
+
 ## Permisos
 
 `sales.view`, `sales.manage`, `payments.manage`, y el alcance `sales` (`own` / `all`). El Member de sistema carga y cobra lo suyo (alcance `own`); Owner y Admin ven todo. Ajustes > Actividad es de Owner/Admin.

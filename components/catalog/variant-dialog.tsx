@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { createVariant, listVariantLabels, updateVariant } from "@/lib/actions/products";
 import { variantTiming } from "@/lib/catalog/products";
-import { BILLING_INTERVAL_LABELS, DURATION_LABELS, DURATION_TYPES, EVENT_DURATION_TYPES, BILLING_INTERVALS } from "@/lib/catalog/variants";
+import { BILLING_INTERVAL_LABELS, DURATION_LABELS, DURATION_TYPES, EVENT_DURATION_TYPES, BILLING_INTERVALS, VARIANT_DESCRIPTION_MAX } from "@/lib/catalog/variants";
 import { ContentDialog, DialogField, fieldInput } from "@/components/content/dialog";
 import { CategoryInput } from "@/components/ui/category-input";
 
@@ -21,6 +21,8 @@ export interface VariantFormValues {
   priceUsd: string;
   /** Las etiquetas (00546): agrupan las métricas de Ventas y Pagos. */
   labels: string[];
+  /** La descripción (00549): texto con párrafos, variable de contratos y automatizaciones. */
+  description: string;
 }
 
 export const EMPTY_VARIANT_FORM: VariantFormValues = {
@@ -32,6 +34,7 @@ export const EMPTY_VARIANT_FORM: VariantFormValues = {
   billingInterval: "",
   priceUsd: "",
   labels: [],
+  description: "",
 };
 
 /** Lo que arranca el formulario de una variante nueva: un evento no puede durar «de por vida». */
@@ -89,6 +92,7 @@ export function VariantDialog({
         billingType: form.billingType,
         billingInterval: form.billingType === "recurring" ? form.billingInterval : "",
         labels: form.labels,
+        description: form.description,
       };
       const result = editing
         ? await updateVariant({ id: initial.id!, ...common })
@@ -178,6 +182,20 @@ export function VariantDialog({
           </DialogField>
         )}
       </div>
+
+      <DialogField
+        label="Descripción (opcional)"
+        hint={`Qué incluye esta variante. Se puede usar en contratos y automatizaciones. ${form.description.length}/${VARIANT_DESCRIPTION_MAX}`}
+      >
+        <textarea
+          value={form.description}
+          onChange={(e) => set({ description: e.target.value })}
+          maxLength={VARIANT_DESCRIPTION_MAX}
+          rows={4}
+          placeholder="Por ejemplo: 6 meses de acompañamiento, 2 llamadas por mes y acceso al portal."
+          className={`${fieldInput} resize-y`}
+        />
+      </DialogField>
 
       <div>
         <p className="mb-1.5 text-xs font-semibold">Etiquetas</p>

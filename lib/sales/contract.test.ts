@@ -67,6 +67,14 @@ describe("contractLinkValues (variables del contrato en modo Contrato)", () => {
     });
   });
 
+  it("con las descripciones de hoy (00549); sin leerlas, no aparecen", () => {
+    expect(contractLinkValues({ ...sale, descriptions: { product: "Qué es", variant: null } }, contact).venta).toMatchObject({
+      descripcion_producto: "Qué es",
+      descripcion_variante: null,
+    });
+    expect(contractLinkValues({ ...sale, descriptions: null }, contact).venta).toMatchObject({ descripcion_producto: null, descripcion_variante: null });
+  });
+
   it("sin venta, solo el contacto; sin nada, todo vacío", () => {
     expect(contractLinkValues(null, contact).venta).toEqual({});
     expect(contractLinkValues(null, null).contacto).toEqual({ nombre: null, email: null, telefono: null });

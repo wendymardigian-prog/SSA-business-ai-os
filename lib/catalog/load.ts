@@ -42,6 +42,8 @@ export interface CatalogVariant {
   event_date: string | null;
   /** Las etiquetas de la variante (00546), para agrupar Ventas y Pagos. */
   labels: string[];
+  /** La descripción de la variante (00549); null si no tiene. */
+  description: string | null;
   billing_type: string;
   billing_interval: string | null;
   display_order: number;
@@ -74,7 +76,7 @@ export async function loadProductDetail(supabase: Db, workspaceId: string, produ
 
   const { data: variants } = await supabase
     .from("product_variants")
-    .select("id, name, duration_type, duration_value, event_date, labels, billing_type, billing_interval, display_order, price, archived_at")
+    .select("id, name, duration_type, duration_value, event_date, labels, description, billing_type, billing_interval, display_order, price, archived_at")
     .eq("product_id", productId)
     .eq("workspace_id", workspaceId)
     .order("display_order");

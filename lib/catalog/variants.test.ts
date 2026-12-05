@@ -88,3 +88,21 @@ it("archivar la única variante activa deja el producto sin poder venderse", () 
   expect(archiveLeavesProductUnsellable(vs, "a")).toBe(true);
   expect(archiveLeavesProductUnsellable([...vs, { id: "c", archived_at: null }], "a")).toBe(false);
 });
+
+describe("la descripción de la variante (00549)", () => {
+  const base = { name: "6 meses", durationType: "months", durationValue: 6, billingType: "one_time" };
+  it("se normaliza: saltos uniformes, sin espacios al final ni líneas en blanco de más", () => {
+    const r = parse({ ...base, description: "  Uno  \r\n\r\n\r\n\r\nDos\n" });
+    expect(r.ok && r.fields.description).toBe("Uno\n\nDos");
+  });
+  it("vacía se borra (null); sin mandar, no se toca", () => {
+    const empty = parse({ ...base, description: "   " });
+    expect(empty.ok && empty.fields.description).toBeNull();
+    const missing = parse(base);
+    expect(missing.ok && "description" in missing.fields).toBe(false);
+  });
+  it("más de 2000 caracteres se rechaza", () => {
+    const r = parse({ ...base, description: "a".repeat(2001) });
+    expect(r.ok).toBe(false);
+  });
+});

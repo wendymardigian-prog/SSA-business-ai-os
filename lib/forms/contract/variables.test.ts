@@ -125,3 +125,45 @@ describe("el plan de pagos ({{venta.plan_pagos}})", () => {
     expect(unknownVariables("{{venta.plan_pagos}}", [])).toEqual([]);
   });
 });
+
+describe("la descripción del producto y de la variante (00549)", () => {
+  const desc = "Seis meses de acompañamiento.\n- 2 llamadas por mes\n\n# Incluye **portal**";
+
+  it("están en el menú de variables", () => {
+    expect(availableVariables([])).toEqual(expect.arrayContaining(["venta.descripcion_producto", "venta.descripcion_variante"]));
+  });
+
+  it("sola en su renglón conserva párrafos y saltos, con el formato escapado", () => {
+    const template = "Qué incluye:\n\n{{venta.descripcion_variante}}\n\nFin.";
+    const rendered = renderContractTemplate(template, { "venta.descripcion_variante": desc });
+    expect(rendered).toBe("Qué incluye:\n\nSeis meses de acompañamiento.\n\\- 2 llamadas por mes\n\n\\# Incluye \\*\\*portal\\*\\*\n\nFin.");
+    expect(renderMatchesTemplate(template, rendered)).toBe(true);
+    const blocks = renderContractMarkdown(rendered);
+    expect(blocks.map((b) => b.type)).toEqual(["paragraph", "paragraph", "paragraph", "paragraph"]);
+  });
+
+  it("dentro de una frase queda en una sola línea", () => {
+    expect(renderContractTemplate("Incluye: {{venta.descripcion_producto}}.", { "venta.descripcion_producto": "Uno\n\nDos" })).toBe("Incluye: Uno Dos.");
+  });
+
+  it("sin descripción, —", () => {
+    expect(renderContractTemplate("{{venta.descripcion_variante}}", { "venta.descripcion_variante": null })).toBe("—");
+    expect(renderContractTemplate("{{venta.descripcion_variante}}", { "venta.descripcion_variante": "  \n " })).toBe("—");
+  });
+
+  it("una respuesta de varios renglones sigue en una línea aunque haya descripción", () => {
+    const template = "{{respuesta.notas}}\n{{venta.descripcion_variante}}";
+    expect(renderContractTemplate(template, { "respuesta.notas": "a\nb", "venta.descripcion_variante": "x\ny" })).toBe("a b\nx\ny");
+  });
+
+  it("un contrato que no usa la descripción queda igual aunque la venta la tenga", () => {
+    const template = "Entre {{respuesta.empresa}}\n{{ respuesta.empresa \n}} y {{venta.monto}}.";
+    const values = { "respuesta.empresa": "Acme", "venta.monto": "10.00", "venta.descripcion_variante": "x\ny" };
+    expect(renderContractTemplate(template, values)).toBe(renderContractTemplate(template, { "respuesta.empresa": "Acme", "venta.monto": "10.00" }));
+  });
+
+  it("contractValues las toma del link", () => {
+    const values = contractValues({ answers: {}, link: { venta: { descripcion_producto: "P", descripcion_variante: "V" } }, businessName: "N", date: "hoy" });
+    expect(values).toMatchObject({ "venta.descripcion_producto": "P", "venta.descripcion_variante": "V" });
+  });
+});

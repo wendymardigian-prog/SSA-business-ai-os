@@ -36,6 +36,12 @@ describe("serviceFlowVariables", () => {
     for (const [key, value] of Object.entries(serviceVariables(service))) expect(vars[key]).toBe(value);
   });
 
+  it("la descripción de hoy del producto y de la variante (00549)", () => {
+    const vars = serviceFlowVariables({ ...service, descriptions: { product: "El programa", variant: "Seis meses" } }, SALE_ID);
+    expect(interpolateVariables("{{service.product_description}} / {{service.variant_description}}", vars)).toBe("El programa / Seis meses");
+    expect(serviceVariables(service)["service.variant_description"]).toBe("");
+  });
+
   it("sin servicio no devuelve nada", () => {
     expect(serviceFlowVariables(null, SALE_ID)).toEqual({});
   });

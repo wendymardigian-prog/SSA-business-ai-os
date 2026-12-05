@@ -23,6 +23,13 @@ describe("salesVariables", () => {
     expect(v.payment).toMatchObject({ id: "p1", amount: "$997,00", due_date: "26 de octubre de 2026", days_overdue: "3", method: "Wise", from_status: "Programado", to_status: "Moroso" });
   });
 
+  it("la descripción de hoy del producto y de la variante (00549); sin leerla, vacías", () => {
+    const v = salesVariables({ sale, descriptions: { product: "Qué es", variant: "Qué incluye\n\nY más" } });
+    expect(v.sale).toMatchObject({ product_description: "Qué es", variant_description: "Qué incluye\n\nY más" });
+    expect(salesVariables({ sale }).sale).toMatchObject({ product_description: "", variant_description: "" });
+    expect(SALES_VARIABLE_KEYS).toEqual(expect.arrayContaining(["sale.product_description", "sale.variant_description"]));
+  });
+
   it("el estado «desde» de la venta sale solo de un evento de venta", () => {
     expect(salesVariables({ sale, event: { sale_id: "s1", from_status: "paid", to_status: "cancelled" } }).sale.from_status).toBe("Pagada");
     expect(salesVariables({ sale, event: { sale_id: "s1", payment_id: "p1", from_status: "scheduled" } }).sale.from_status).toBe("");

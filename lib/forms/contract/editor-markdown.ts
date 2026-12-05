@@ -106,7 +106,7 @@ export function escapeInline(text: string): string {
 }
 
 /** Un renglón que empieza como título o como ítem de lista y no lo es: se escapa su primer carácter. */
-function escapeLineStart(line: string): string {
+export function escapeLineStart(line: string): string {
   if (/^#{1,6}\s/.test(line) || /^[-+]\s/.test(line)) return `\\${line}`;
   const numbered = /^(\d+)([.)])(\s)/.exec(line);
   if (numbered) return `${numbered[1]}\\${numbered[2]}${line.slice(numbered[1].length + 1)}`;
