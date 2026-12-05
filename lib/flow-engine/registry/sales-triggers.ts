@@ -29,7 +29,8 @@ import {
   type SalesTriggerType,
 } from "@/lib/sales/automation/triggers";
 import { loadSaleFlowVariables } from "@/lib/sales/automation/load-variables";
-import { salesVariableSchema } from "@/lib/sales/automation/variable-schema";
+import { SALES_GROUP, salesVariableSchema } from "@/lib/sales/automation/variable-schema";
+import { loadProductVariantOptions, productVariantConditionFields } from "@/lib/catalog/condition-options";
 
 type Db = SupabaseClient<Database>;
 
@@ -98,8 +99,16 @@ for (const type of SALES_TRIGGER_TYPES) {
     sourceType: "sale",
     eventTypes: EVENT_TYPES_OF[type],
 
-    // Lo que un camino condicional puede comparar de la venta o el pago (solo texto: ver el modulo).
-    variableSchema: () => salesVariableSchema(type),
+    // Lo que un camino condicional puede comparar de la venta o el pago (texto: ver el modulo), mas el producto y la
+    // variante para elegir de la lista (por id: no se rompen si se renombran).
+    variableSchema: async (_config, ctx) => [
+      ...salesVariableSchema(type),
+      ...productVariantConditionFields(
+        { product: "sale.product_id", variant: "sale.variant_id" },
+        await loadProductVariantOptions(ctx.supabase, ctx.workspaceId),
+        SALES_GROUP,
+      ),
+    ],
 
     eventMatches: async (args) => {
       const payload = (args.event.payload ?? {}) as Record<string, unknown>;

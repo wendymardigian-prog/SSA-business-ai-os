@@ -213,3 +213,33 @@ describe("variableSchema de los triggers", () => {
   });
   // @plantilla-hasta(formularios)
 });
+
+// @plantilla-desde(servicios)
+describe("Producto y Variante de la lista: un flujo de servicio elige el camino por id", () => {
+  it("service.variant_id y service.product_id resuelven con las variables reales del servicio y pickPath elige bien", async () => {
+    const { serviceFlowVariables } = await import("@/lib/services/automation");
+    const { pickPath } = await import("../condition-eval");
+    const variables = serviceFlowVariables(
+      { id: "s1", status: "active", product_snapshot: { product_name: "Academy", variant_name: "6 meses" }, product_id: "prod-1", product_variant_id: "var-6m", starts_on: null, ends_on: null, light: null },
+      "sale-1",
+    );
+    expect(await typed("service.variant_id", { variables })).toBe("var-6m");
+    expect(await typed("service.product_id", { variables })).toBe("prod-1");
+    const paths = [
+      { id: "p_lite00", label: "Lite", logic: "and" as const, conditions: [{ field: "service.variant_id", operator: "is", value: "var-lite", valueType: "single_select" as const }] },
+      { id: "p_6meses", label: "6 meses", logic: "and" as const, conditions: [
+        { field: "service.product_id", operator: "is", value: "prod-1", valueType: "single_select" as const },
+        { field: "service.variant_id", operator: "is_any_of", values: ["var-6m", "var-12m"], valueType: "single_select" as const },
+      ] },
+    ];
+    const values = new Map<string, unknown>([["service.variant_id", "var-6m"], ["service.product_id", "prod-1"]]);
+    const resolve = (f: string) => values.get(f) as string;
+    expect(pickPath(paths, resolve).path?.label).toBe("6 meses");
+    values.set("service.variant_id", "var-lite");
+    expect(pickPath(paths, resolve).path?.label).toBe("Lite");
+    // Otra variante (o sin variante): ninguno se cumple y va por «Si no».
+    values.set("service.variant_id", "");
+    expect(pickPath(paths, resolve).path).toBeNull();
+  });
+});
+// @plantilla-hasta(servicios)

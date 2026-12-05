@@ -18,7 +18,7 @@ import { ATTRIBUTION_TYPE_LABELS, FINANCING_TYPE_LABELS, paymentStatusLabel, sal
 import { formatMoney } from "@/lib/shared/format";
 import { saleBalance } from "../sale-math";
 import { paymentMethodName } from "../payment-methods";
-import { snapshotText } from "../sale-text";
+import { snapshotProductId, snapshotText, snapshotVariantId } from "../sale-text";
 import { firstNameOf } from "@/lib/flow-engine/variable-catalog";
 
 export const SALES_VARIABLE_KEYS = [
@@ -100,6 +100,9 @@ export function salesVariables(input: SalesVariablesInput): SalesVariables {
     id: sale?.id ?? "",
     product_name: sale ? s(snapshot.product_name) || snapshotText(sale.product_snapshot) : "",
     variant_name: s(snapshot.variant_name),
+    // Los ids (los compara «Condiciones»: no cambian si se renombra el producto o la variante).
+    product_id: sale ? snapshotProductId(sale.product_snapshot) ?? "" : "",
+    variant_id: sale ? snapshotVariantId(sale.product_snapshot) ?? "" : "",
     product_description: sale ? input.descriptions?.product ?? "" : "",
     variant_description: sale ? input.descriptions?.variant ?? "" : "",
     final_amount: sale ? formatMoney(sale.final_amount) : "",

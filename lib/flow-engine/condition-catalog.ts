@@ -297,7 +297,7 @@ export function upstreamOf<N extends GraphNodeLike>(graph: { nodes: N[]; edges: 
 // ------------------------------------------------------------
 
 /** Las rutas cuyo catalogo es dinamico: si ya no estan, la condicion quedo colgada. */
-const DYNAMIC_PREFIXES = ["answer.", "form.", "submission.", "booking.", "sale.", "payment."];
+const DYNAMIC_PREFIXES = ["answer.", "form.", "submission.", "booking.", "sale.", "payment.", "service."];
 
 function isCatalogOwned(path: string): boolean {
   // Los del contacto (tags, secuencias, temperatura) siempre estan.
