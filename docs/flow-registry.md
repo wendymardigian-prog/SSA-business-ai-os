@@ -446,7 +446,12 @@ direcciones fijas: queda anotado en `docs/PENDIENTE-atribucion.md`).
 3. **Contacto** (`findContact`, modo `find_only`: nunca crea nada; un error de la base no se toma como «no es de nadie»):
    - marcado «no contactar» → no se manda y queda anotado;
    - con conversación en ese canal → sale por `sendChannelMessage` + `recordSend` y queda guardado en su conversación;
-   - de nadie, o sin conversación en ese canal → `sendEvolutionDirect` (el tramo final de `sendViaEvolution`, extraído sin cambios):
+   - un contacto SIN conversación en ese canal (agendó o llenó un formulario y nunca escribió) → se le abre el chat con
+     `ensureWhatsappChat` (`lib/inbox/start-whatsapp.ts`, lo mismo que los broadcasts: pregunta si el número tiene WhatsApp, lo
+     vincula y abre la conversación sin no leídos) y sale como el caso anterior. Lo mismo hace la cola al entregar un envío a un
+     número de un contacto (`deliverToNumber`). Hasta el 5/12/2026 salía «por afuera» y el chat arrancaba con la respuesta del lead;
+     lo viejo se recuperó con `scripts/backfill-whatsapp-number-sends.mjs`;
+   - de nadie, o si no se le pudo abrir el chat (sin WhatsApp, el número es de otro contacto, un error) → `sendEvolutionDirect`:
      no crea contacto ni conversación; queda en el historial del flujo (`analytics_events`: `whatsapp_number_sent` / `whatsapp_number_failed`
      con el número, el texto —hasta 500 caracteres— y el resultado).
 4. **Nunca dos veces**: la reserva `(sesión, paso, número)` en `flow_send_claims` (00222, índice único) va ANTES de mandar.

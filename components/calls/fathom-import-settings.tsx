@@ -8,7 +8,7 @@ import type { CategoryGroup } from "@/lib/calls/catalog";
 import { FATHOM_MODE_LABELS, fathomSettingsForm, fathomSettingsFromForm, type FathomMode, type FathomSettings, type FathomSettingsForm } from "@/lib/fathom/settings";
 
 const MODE_HELP: Record<FathomMode, string> = {
-  auto: "Entra todo lo que grabes, cada 10 minutos.",
+  auto: "Entra todo lo que ve tu Fathom, cada 10 minutos.",
   rules: "Entra solo lo que cumple las reglas de abajo. Lo demás no se guarda.",
   manual: "No entra nada solo. Traés las llamadas con Importar historial.",
 };

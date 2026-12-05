@@ -11,6 +11,8 @@ import { buildPrefillLink } from "@/lib/forms/prefill";
 import { signFormLink } from "@/lib/forms/signed-link";
 import { buildContractPrefill, contractMessage, type ContractPrefill } from "@/lib/sales/contract";
 import { createServiceClient } from "@/lib/supabase/server";
+import { loadSaleService } from "@/lib/sales/sale-service";
+import { effectiveServiceStart } from "@/lib/sales/service-start-effective";
 
 /**
  * Enviar el contrato desde la venta (plano F26b). Pide `sales.manage` y que la persona VEA la
@@ -56,7 +58,10 @@ async function loadSale(ctx: Ctx, saleId: string) {
     .eq("workspace_id", ctx.workspace.id)
     .is("deleted_at", null)
     .maybeSingle();
-  return contact ? { sale, contact } : null;
+  if (!contact) return null;
+  // Si la venta ya tiene su servicio, el contrato prellena la fecha del servicio, no la prevista de la venta.
+  const linkedService = await loadSaleService(await createServiceClient(), ctx.workspace.id, sale.id);
+  return { sale: { ...sale, service_starts_at: effectiveServiceStart(sale.service_starts_at, linkedService).date }, contact };
 }
 
 async function loadContractForm(ctx: Ctx, formId: string) {

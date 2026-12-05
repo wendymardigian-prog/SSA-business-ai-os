@@ -1,15 +1,14 @@
 /**
- * Los correos con los que una persona graba en Fathom, para saber que llamadas
- * son suyas (F4). Puro.
+ * Quien del equipo grabo cada reunion de Fathom. Puro.
  *
- * Entra lo que grabo quien conecto su Fathom: con el correo de su cuenta del
- * sistema, con el de su cuenta de Fathom si se conoce (`/users/me` no esta en la
- * documentacion de Fathom y puede no contestar) o con uno de los que ella misma
- * cargo en Mi Fathom. Quien lo puede usar lo decide el rol (`calls.view`), no una
- * marca aparte. Lo que le comparten a la persona en Fathom no entra.
+ * La conexion trae TODO lo que su cuenta de Fathom puede ver (lo que grabo la
+ * persona, lo que le compartieron y lo de su equipo de Fathom): no se le pide a
+ * nadie que escriba con que correo graba. Fathom no dice de quien es la cuenta
+ * conectada (`/users/me` no esta documentado), asi que cada reunion queda a nombre
+ * de la persona del equipo cuyo correo coincide con el de quien la grabo (el de su
+ * cuenta del sistema o uno de `workspace_members.closer_emails`, que ya no se pide
+ * en pantalla pero se sigue usando) y, si ninguno coincide, a nombre de quien conecto.
  */
-
-export const MAX_RECORDER_EMAILS = 5;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -35,13 +34,8 @@ export interface RecorderCandidate {
   userId: string;
   /** El correo de la cuenta (auth.users). */
   email: string | null;
-  /** Los otros correos que cargo en Mi Fathom (`workspace_members.closer_emails`). */
+  /** Otros correos de la persona (`workspace_members.closer_emails`). */
   extraEmails: string[];
-}
-
-/** Con que correos entran las grabaciones de esta persona. `accountLabel` es la etiqueta de su conexion de Fathom. */
-export function recorderEmailsFor(candidate: RecorderCandidate, accountLabel?: string | null): string[] {
-  return cleanRecorderEmails([candidate.email, accountLabel, ...candidate.extraEmails]);
 }
 
 /** Los correos de todo el equipo: una persona con uno de estos en la reunion no es el lead. */
@@ -49,20 +43,16 @@ export function teamEmailsOf(candidates: RecorderCandidate[]): string[] {
   return cleanRecorderEmails(candidates.flatMap((c) => [c.email, ...c.extraEmails]));
 }
 
-export type RecorderEmailCheck = { ok: true; emails: string[] } | { ok: false; error: string };
-
 /**
- * Valida los correos que una persona quiere cargar: validos, sin repetir, hasta 5 y
- * que ninguno sea de OTRA persona. El error no dice de quien es: lo ve cualquiera del
- * equipo que escriba un correo, y no tiene por que saberlo.
+ * A nombre de quien queda una reunion: la persona del equipo que la grabo, si se la
+ * reconoce por su correo; si no (alguien de afuera, sin correo, o un correo que no
+ * es de nadie del equipo), quien conecto. Si el correo es de mas de una persona,
+ * gana quien conecto cuando es una de ellas; si no, la primera.
  */
-export function validateRecorderEmails(userId: string, raw: unknown, candidates: RecorderCandidate[]): RecorderEmailCheck {
-  const emails = cleanRecorderEmails(raw);
-  if (emails.length > MAX_RECORDER_EMAILS) {
-    return { ok: false, error: `Podés cargar hasta ${MAX_RECORDER_EMAILS} correos` };
-  }
-  const others = new Set(teamEmailsOf(candidates.filter((c) => c.userId !== userId)));
-  const taken = emails.find((e) => others.has(e));
-  if (taken) return { ok: false, error: `${taken} ya es de otra persona del equipo` };
-  return { ok: true, emails };
+export function attributeRecorder(recorderEmail: unknown, candidates: RecorderCandidate[], connectorUserId: string): string {
+  const email = normalizeFathomEmail(recorderEmail);
+  if (!email) return connectorUserId;
+  const owners = candidates.filter((c) => cleanRecorderEmails([c.email, ...c.extraEmails]).includes(email));
+  if (owners.length === 0) return connectorUserId;
+  return owners.some((c) => c.userId === connectorUserId) ? connectorUserId : owners[0].userId;
 }

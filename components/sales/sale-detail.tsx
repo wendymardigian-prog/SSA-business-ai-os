@@ -17,6 +17,7 @@ import { describeAttribution, type SaleAttribution } from "@/lib/attribution/att
 import type { SaleAttributionViewModel } from "@/lib/sales/attribution-view";
 import type { SaleNumbers } from "@/lib/sales/detail";
 import { isLockedForEdit } from "@/lib/sales/edit";
+import { effectiveServiceStart } from "@/lib/sales/service-start-effective";
 import { formatMoney } from "@/lib/shared/format";
 import { ATTRIBUTION_TYPE_LABELS, FINANCING_TYPE_LABELS, PAYMENT_TYPE_LABELS, paymentStatusLabel, type AttributionType, type FinancingType, type PaymentType } from "@/lib/sales/labels";
 import { PaymentPlan } from "@/components/sales/payment-plan";
@@ -72,6 +73,11 @@ export interface SaleDetailData {
   origin: SaleAttributionViewModel;
   /** Con `commissions.manage`: ofrece «Ajustar comisiones de este reembolso» en los reembolsos cobrados (Extra I, F64). */
   canAdjustCommissions?: boolean;
+  /**
+   * El servicio de la venta, si tiene uno vivo: su fecha de inicio manda sobre la de la venta (`effectiveServiceStart`).
+   * `href` es el link a su ficha, solo para quien puede ver servicios.
+   */
+  saleService?: { startsOn: string | null; href: string | null } | null;
 }
 
 function formatDate(date: string | null): string {
@@ -90,6 +96,7 @@ export function SaleDetail({ data, wizard, contracts, commissions, services, aff
   // «Cambiar» en «De dónde vino» abre la edicion con la atribucion ya desplegada.
   const [editAttribution, setEditAttribution] = useState(false);
   const closed = isLockedForEdit(sale.status) || sale.status === "subscription_cancelled";
+  const serviceStart = effectiveServiceStart(sale.service_starts_at, data.saleService);
   const isSubscription = sale.financing_type === "subscription";
   const attribution = sale.attribution_type === "none" ? null : (sale.attribution as SaleAttribution | null);
   const attributionLine = attribution ? describeAttribution(attribution, new Date(), data.timeZone) : "Sin atribución";
@@ -113,7 +120,9 @@ export function SaleDetail({ data, wizard, contracts, commissions, services, aff
     product_snapshot: sale.product_snapshot,
     product_variant_id: sale.product_variant_id,
     notes: sale.notes,
+    final_amount: sale.final_amount,
     service_starts_at: sale.service_starts_at,
+    service: data.saleService ?? null,
     attribution_line: `${ATTRIBUTION_TYPE_LABELS[sale.attribution_type as AttributionType] ?? sale.attribution_type}: ${attributionLine}`,
     updated_at: sale.updated_at,
   };
@@ -195,7 +204,7 @@ export function SaleDetail({ data, wizard, contracts, commissions, services, aff
           >
             <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
               <Row label="Fecha de la venta" value={formatDate(sale.sale_date)} />
-              <Row label="Inicio del servicio" value={formatDate(sale.service_starts_at)} />
+              <Row label="Inicio del servicio" value={serviceStart.source === "service" ? `${formatDate(serviceStart.date)} · del servicio` : formatDate(serviceStart.date)} />
               <Row label="Financiamiento" value={FINANCING_TYPE_LABELS[sale.financing_type as FinancingType] ?? sale.financing_type} />
               <Row label="Descuento" value={Number(sale.discount_amount) > 0 ? `${formatMoney(sale.discount_amount)}${sale.discount_reason ? ` · ${sale.discount_reason}` : ""}` : "Sin descuento"} />
               <Row label="Setter" value={<TeamPerson userId={sale.setter_id} name={sale.setter_id ? data.names[sale.setter_id] : null} role="Setter" />} />

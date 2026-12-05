@@ -4,6 +4,8 @@
  * Un solo camino por destino, siempre los de siempre:
  *   - conversación → `sendChannelMessage` (la rama por proveedor y el tope único de 200/h del número) y `recordSend` (el
  *     mensaje queda en la conversación con su adjunto, como cualquier envío de una automatización);
+ *   - número de un contacto → se le abre la conversación en ese número si no la tenía (`ensureWhatsappChat`) y sale por
+ *     ahí, así queda en la bandeja; si no se puede abrir, como un número suelto;
  *   - número suelto → `sendEvolutionDirect`, sin crear contacto ni conversación (lo que ya hacía «Enviar WhatsApp a un
  *     número»);
  *   - grupo → `sendToGroup`.
@@ -130,7 +132,16 @@ async function deliverToConversation(service: Db, item: QueueItem, payload: Queu
   if (contact.do_not_contact) return { kind: "discarded", code: "do_not_contact", reason: "El contacto está marcado «no contactar»: no se envió." };
   const capped = await capBlock(service, item, cap, "contact", { contactId: contact.id, phone: contact.phone ?? null });
   if (capped) return capped;
+  return sendIntoConversation(service, item, payload, conv);
+}
 
+/** Manda por la conversación y la deja guardada en el chat. Quien llama ya miró «no contactar» y el tope por contacto. */
+async function sendIntoConversation(
+  service: Db,
+  item: QueueItem,
+  payload: QueuePayload,
+  conv: { id: string; contact_id: string; channel_id: string },
+): Promise<DeliverOutcome> {
   const ctx: SendContext = {
     workspaceId: item.workspace_id,
     channelId: conv.channel_id,
@@ -170,6 +181,24 @@ async function deliverToNumber(service: Db, item: QueueItem, payload: QueuePaylo
   }
   const capped = await capBlock(service, item, cap, "contact", { contactId: found.contactId ?? null, phone });
   if (capped) return capped;
+
+  // Es de un contacto: el mensaje va por su conversación en este número, abriéndola si todavía no escribió, así queda en
+  // la bandeja (antes salía «por afuera» y el chat arrancaba con su respuesta). Si no se puede abrir (sin WhatsApp, el
+  // número es de otro contacto, un error), sale como siempre, sin guardar: no se pierde el envío.
+  if (found.contactId) {
+    // Import dinámico: `start-whatsapp` importa `lib/inbound`, que importa el motor de flujos.
+    const { ensureWhatsappChat } = await import("@/lib/inbox/start-whatsapp");
+    const chat = await ensureWhatsappChat(service, {
+      workspaceId: item.workspace_id,
+      channel: { id: item.channel_id, evolutionInstance: instance },
+      contactId: found.contactId,
+      phone,
+      preview: payload.text?.trim() || "📎 Archivo",
+    });
+    if (chat.ok) return sendIntoConversation(service, item, payload, { id: chat.conversationId, contact_id: found.contactId, channel_id: item.channel_id });
+    if (chat.reason === "error") console.error("[send-queue] no pude abrir el chat del contacto, mando sin guardar:", chat.message);
+  }
+
   const config = await getEvolutionConfig(service, item.workspace_id);
   if (!config || !instance) return { kind: "failed", errorKind: "rejected", message: "WhatsApp no está configurado en este entorno.", laneFatal: true };
   const { data: allowed, error: capError } = await service.rpc("claim_automated_send", { p_channel_id: item.channel_id, p_limit: WHATSAPP_HOURLY_LIMIT });

@@ -7,10 +7,11 @@
  *
  *   - El destino es un número fijo o el de una variable (`{{webhook.payload.telefono}}`), normalizado con `lib/phone.ts`.
  *   - El canal es un WhatsApp conectado del workspace (por Evolution) que se ELIGE en el paso.
- *   - Se busca el número con la función única de contactos (`find_only`: nunca crea nada). Si es de un contacto marcado
- *     «no contactar», no se manda. Si es de un contacto con conversación en ese canal, el mensaje se guarda ahí como
- *     cualquier envío. Si no es de nadie (o no tiene conversación), se manda igual sin crear contacto ni conversación y
- *     queda en el historial del flujo (a qué número, qué texto y el resultado).
+ *   - Se busca el número con la función única de contactos (`find_only`: nunca crea un contacto). Si es de un contacto
+ *     marcado «no contactar», no se manda. Si es de un contacto, el mensaje se guarda en su conversación en ese canal
+ *     como cualquier envío; si todavía no la tenía (agendó y nunca escribió), se la abre (`ensureWhatsappChat`, como los
+ *     broadcasts). Si no es de nadie (o no se le pudo abrir el chat), se manda igual sin crear contacto ni conversación
+ *     y queda en el historial del flujo (a qué número, qué texto y el resultado).
  *   - Un mismo paso, en la misma sesión, nunca manda dos veces al mismo número (`flow_send_claims`, 00222).
  *   - Respeta el tope de 200 mensajes automáticos por hora del canal (`claim_automated_send`).
  *
@@ -243,7 +244,24 @@ async function execute({ supabase, data, context, node, sessionId }: NodeExecuti
     }
   };
 
-  // 7a. Es de un contacto con conversación en este canal: sale como cualquier envío y queda en su conversación.
+  // 7a. Es de un contacto sin conversación en este canal (agendó o llenó un formulario y nunca escribió): se le abre el
+  //     chat ahora, como en los broadcasts, así el mensaje queda en la bandeja. Antes salía «por afuera» y el chat
+  //     arrancaba con su respuesta, sin lo que le habíamos mandado. Si no se puede abrir, sale como siempre (7c).
+  if (contactId && !conversationId) {
+    // Import dinámico: `start-whatsapp` importa `lib/inbound`, que importa el motor de flujos (y este nodo).
+    const { ensureWhatsappChat } = await import("@/lib/inbox/start-whatsapp");
+    const chat = await ensureWhatsappChat(supabase, {
+      workspaceId: context.workspaceId,
+      channel: { id: channel.id, evolutionInstance: channel.evolution_instance },
+      contactId,
+      phone,
+      preview: text || "📎 Archivo",
+    });
+    if (chat.ok) conversationId = chat.conversationId;
+    else if (chat.reason === "error") console.error("[flow-engine] no pude abrir el chat del contacto, mando sin guardar:", chat.message);
+  }
+
+  // 7b. Es de un contacto con conversación en este canal: sale como cualquier envío y queda en su conversación.
   if (contactId && conversationId) {
     const sendContext = { workspaceId: context.workspaceId, channelId: channel.id, contactId, conversationId, flowId: context.flowId, nodeId: node.id, origin: "flow" as const };
     const outcome = await sendChannelMessage(supabase, sendContext, message);
@@ -253,7 +271,7 @@ async function execute({ supabase, data, context, node, sessionId }: NodeExecuti
     return;
   }
 
-  // 7b. No es de nadie (o no tiene conversación acá): se manda sin crear contacto ni conversación.
+  // 7c. No es de nadie (o no se le pudo abrir el chat): se manda sin crear contacto ni conversación.
   const config = await getEvolutionConfig(supabase, context.workspaceId);
   if (!config) {
     await recordInHistory(false, "WhatsApp no está configurado en este entorno.");

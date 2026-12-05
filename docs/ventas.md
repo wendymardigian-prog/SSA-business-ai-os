@@ -44,6 +44,10 @@ La venta guarda una **copia congelada** del último toque del contacto (o de otr
 
 Asistente de tres pasos (contacto y asignación → producto, descuento y financiación → plan de pagos con cuadre). El servidor **relee el catálogo**: si el precio que mostró el asistente ya no es el de la variante, rechaza con el precio nuevo (`price_changed`). El descuento sobre el tope pide motivo y alcance `all`. Un Member con alcance `own` tiene que quedar como setter o vendedor (si no, no vería lo que creó).
 
+## Inicio del servicio (5/12/2026, sin migración)
+
+`sales.service_starts_at` es el inicio **previsto**: con él nace el servicio cuando la variante arranca «en la fecha de la venta» y lo usa el contrato mientras no hay servicio. Cuando la venta tiene su servicio (no cancelado), **manda la fecha del servicio**: la ficha, «Editar venta» y `{{venta.inicio_servicio}}` la muestran (`effectiveServiceStart`, `lib/sales/service-start-effective.ts`; el servicio lo lee `loadSaleService`, que nunca lanza). En «Editar venta» queda de solo lectura con «Cambiar en el servicio», y `updateSale` ignora el campo si hay servicio. La de la venta nunca se reescribe desde el servicio. «Editar venta» muestra además el total (precio, descuento y total de la venta) siempre; sin tocar el precio, con lo guardado.
+
 ## Pagos y mora
 
 - Cobrar, revertir un cobro, agregar una cuota, reprogramar, marcar incobrable y reembolsar viven en `lib/sales/payments-core.ts`, con un actor **usuario o sistema**: lo usan las Server Actions y los nodos de flow, así hacen lo mismo venga quien venga y la auditoría dice quién fue («Job de mora», el nombre del flow o la persona).

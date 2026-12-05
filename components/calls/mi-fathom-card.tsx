@@ -156,7 +156,7 @@ export function MiFathomCard({
 
         {embedded && view.connected && (
           <Link href="/dashboard/llamadas/mi-fathom" className="mt-3 inline-block text-sm text-primary-ink underline-offset-2 hover:underline">
-            Elegir qué entra, importar historial y ver tus correos
+            Elegir qué entra e importar el historial
           </Link>
         )}
         {message && <p role="status" className="mt-3 text-sm text-emerald-700 dark:text-emerald-300">{message}</p>}

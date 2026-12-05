@@ -19,6 +19,13 @@ describe("listMeetings", () => {
     expect(page).toEqual({ items: [{ recording_id: 1 }], nextCursor: "C2" });
   });
 
+  it("sin recordedBy no pide recorded_by[]: trae todo lo que ve la conexion", async () => {
+    const fetchImpl = vi.fn(async () => json({ items: [] }));
+    await listMeetings(deps(fetchImpl), { createdAfter: "2026-10-01T00:00:00Z" });
+    const url = new URL((fetchImpl.mock.calls[0] as unknown as [string])[0]);
+    expect(url.searchParams.has("recorded_by[]")).toBe(false);
+  });
+
   it("manda el token en la cabecera, nunca en la URL", async () => {
     const fetchImpl = vi.fn(async () => json({ items: [] }));
     await listMeetings(deps(fetchImpl), { recordedBy: [] });

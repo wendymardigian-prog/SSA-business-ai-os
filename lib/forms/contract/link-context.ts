@@ -9,6 +9,8 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database";
+import { loadSaleService } from "@/lib/sales/sale-service";
+import { effectiveServiceStart } from "@/lib/sales/service-start-effective";
 import { contractLinkValues, type ContractPayment } from "@/lib/sales/contract";
 import { loadCatalogDescriptions } from "@/lib/catalog/descriptions";
 import type { ContractLinkContext } from "./variables";
@@ -51,8 +53,14 @@ export async function loadContractLinkContext(
       : Promise.resolve({ data: null }),
     service.from("workspaces").select("timezone").eq("id", workspaceId).maybeSingle(),
   ]);
-  const [payments, descriptions] = sale && link.saleId
-    ? await Promise.all([loadSalePayments(service, workspaceId, link.saleId), loadCatalogDescriptions(service, workspaceId, sale.product_variant_id)])
-    : [undefined, null];
-  return contractLinkValues(sale ? { ...sale, payments, descriptions } : null, contact ?? null, workspace?.timezone || "UTC");
+  const [payments, linkedService, descriptions] = sale && link.saleId
+    ? await Promise.all([
+        loadSalePayments(service, workspaceId, link.saleId),
+        loadSaleService(service, workspaceId, link.saleId),
+        loadCatalogDescriptions(service, workspaceId, sale.product_variant_id),
+      ])
+    : [undefined, null, null];
+  // Si la venta ya tiene su servicio, `{{venta.inicio_servicio}}` es la fecha del servicio, no la prevista de la venta.
+  const serviceStart = sale ? effectiveServiceStart(sale.service_starts_at, linkedService).date : null;
+  return contractLinkValues(sale ? { ...sale, service_starts_at: serviceStart, payments, descriptions } : null, contact ?? null, workspace?.timezone || "UTC");
 }

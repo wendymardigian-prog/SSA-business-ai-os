@@ -6,10 +6,12 @@
  *
  * Reglas que no se rompen:
  *  - Solo corre si la persona sigue en el equipo y tiene `calls.view`.
- *  - Pagina (`cursor`), pide solo lo nuevo (`created_after` con 2 h de
- *    solapamiento sobre la marca de agua) y solo lo que grabo esa persona
- *    (`recorded_by[]`), con un doble control en codigo: lo que le comparten en
- *    Fathom no entra.
+ *  - Pagina (`cursor`) y pide solo lo nuevo (`created_after` con 2 h de
+ *    solapamiento sobre la marca de agua). Entra TODO lo que ve la conexion
+ *    (lo que grabo la persona, lo que le compartieron y lo de su equipo de
+ *    Fathom): nadie tiene que cargar con que correo graba. Cada llamada queda a
+ *    nombre de quien la grabo si es del equipo, si no de quien conecto
+ *    (`attributeRecorder`).
  *  - Presupuesto de 9 pedidos por corrida; si queda trabajo, guarda el cursor y
  *    se REENCOLA a +70 s. La marca de agua solo avanza al terminar una pasada.
  *  - Un 429 o un 5xx NUNCA pasan la conexion a `error`.
@@ -46,7 +48,7 @@ import { FathomError } from "./errors";
 import { INITIAL_WINDOW_MS } from "./history-state";
 import { CONTINUATION_DELAY_MS, createRequestBudget, type RequestBudget } from "./rate-budget";
 import { requeueFathomSync } from "./queue";
-import { normalizeFathomEmail, recorderEmailsFor, teamEmailsOf, type RecorderCandidate } from "./recorder-emails";
+import { attributeRecorder, normalizeFathomEmail, teamEmailsOf, type RecorderCandidate } from "./recorder-emails";
 import { meetingPassesRules, parseFathomSettings, syncCreatedAfter, type FathomSettings } from "./settings";
 
 /** `calls_deleted_external` (00474) todavía no está en los tipos generados. */
@@ -79,20 +81,19 @@ export interface IngestDeps extends FathomDeps {
   onLinked?: (info: { callId: string; contactId: string; workspaceId: string }) => Promise<void>;
 }
 
-export type SyncOutcome = "complete" | "continued" | "rate_limited" | "temporary_error" | "reconnect" | "inactive" | "no_permission" | "no_emails" | "manual";
+export type SyncOutcome = "complete" | "continued" | "rate_limited" | "temporary_error" | "reconnect" | "inactive" | "no_permission" | "manual";
 
 export interface SyncResult {
   outcome: SyncOutcome;
   ingested: number;
   skippedExisting: number;
-  skippedOtherRecorder: number;
   /** No cumplian las reglas de la conexion: no se guardaron. */
   skippedByRules?: number;
   requests: number;
   error?: string;
 }
 
-const empty = (outcome: SyncOutcome): SyncResult => ({ outcome, ingested: 0, skippedExisting: 0, skippedOtherRecorder: 0, requests: 0 });
+const empty = (outcome: SyncOutcome): SyncResult => ({ outcome, ingested: 0, skippedExisting: 0, requests: 0 });
 
 // ── Quien graba ───────────────────────────────────────────────────────────
 
@@ -179,10 +180,10 @@ export interface FathomRun {
   connection: RunConnection;
   /** Que importa esta conexion. */
   settings: FathomSettings;
-  /** Quien conecto: a su nombre queda cada llamada. */
+  /** Quien conecto: a su nombre queda lo que no grabo nadie reconocible del equipo. */
   recorderId: string;
-  /** Con que correos graba: solo se pide y solo entra lo de estos. */
-  emails: string[];
+  /** Las personas del equipo con sus correos: para saber quien grabo cada llamada. */
+  candidates: RecorderCandidate[];
   /** Los correos de todo el equipo: quien tenga uno de estos no es el lead. */
   teamEmails: string[];
   budget: RequestBudget;
@@ -193,7 +194,7 @@ export interface FathomRun {
 
 export type OpenFathomRun =
   | { ok: true; run: FathomRun }
-  | { ok: false; outcome: "inactive" | "no_permission" | "no_emails" }
+  | { ok: false; outcome: "inactive" | "no_permission" }
   | { ok: false; outcome: "token_error"; connectionId: string; error: unknown };
 
 export async function openFathomRun(deps: IngestDeps, connectionId: string): Promise<OpenFathomRun> {
@@ -221,8 +222,6 @@ export async function openFathomRun(deps: IngestDeps, connectionId: string): Pro
   const allowed = await membersWithPermission(db, connection.workspace_id, "calls.view");
   if (!allowed.includes(recorder.userId)) return { ok: false, outcome: "no_permission" };
 
-  const emails = recorderEmailsFor(recorder, connection.account_label);
-  if (emails.length === 0) return { ok: false, outcome: "no_emails" };
 
   const tokenFor = deps.tokenProvider ?? { get: (id: string) => getFathomAccessToken(deps, id), force: (id: string) => forceFathomRefresh(deps, id) };
   let accessToken: string;
@@ -253,8 +252,8 @@ export async function openFathomRun(deps: IngestDeps, connectionId: string): Pro
       connection,
       settings,
       recorderId: recorder.userId,
-      emails,
-      teamEmails: cleanTeamEmails(candidates, emails),
+      candidates,
+      teamEmails: cleanTeamEmails(candidates, connection.account_label),
       budget,
       withAuth,
       api: () => ({ accessToken, budget, fetchImpl: deps.fetchImpl, now: () => now.getTime() }),
@@ -262,12 +261,14 @@ export async function openFathomRun(deps: IngestDeps, connectionId: string): Pro
   };
 }
 
-function cleanTeamEmails(candidates: RecorderCandidate[], emails: string[]): string[] {
-  return [...new Set([...teamEmailsOf(candidates), ...emails])];
+/** Los correos del equipo, mas el de la cuenta de Fathom si la conexion lo sabe (casi nunca: `/users/me` no esta documentado). */
+function cleanTeamEmails(candidates: RecorderCandidate[], accountLabel: string | null): string[] {
+  const label = normalizeFathomEmail(accountLabel);
+  return [...new Set([...teamEmailsOf(candidates), ...(label ? [label] : [])])];
 }
 
 /** Lo que va saliendo de una corrida. Se suma aca para no perderlo si la corrida se corta a mitad de una pagina. */
-export type IngestTally = Pick<SyncResult, "ingested" | "skippedExisting" | "skippedOtherRecorder" | "skippedByRules">;
+export type IngestTally = Pick<SyncResult, "ingested" | "skippedExisting" | "skippedByRules">;
 
 /**
  * Guarda las reuniones de una pagina que grabo esa persona y todavia no estan.
@@ -283,11 +284,10 @@ export async function ingestItems(
 ): Promise<void> {
   const db = deps.supabase;
 
-  // Doble control: solo las que grabo quien conecto.
+  // Entra todo lo que ve la conexion, salvo lo que no cumple sus reglas.
   const mine: Array<{ m: FathomMeeting; externalId: string }> = [];
   for (const m of items) {
     if (m.recording_id === null || m.recording_id === undefined || m.recording_id === "") continue; // sin id no se puede guardar
-    if (!run.emails.includes(normalizeFathomEmail(m.recorded_by?.email) ?? "")) { tally.skippedOtherRecorder++; continue; }
     // Antes de pedir la transcripcion: lo que no cumple las reglas no gasta un pedido a Fathom.
     const passes = meetingPassesRules(run.settings, {
       title: m.meeting_title || m.title || null,
@@ -371,7 +371,7 @@ export async function syncFathomConnection(deps: IngestDeps, connectionId: strin
 
   try {
     for (;;) {
-      const page = await run.withAuth(() => listMeetings(run.api(), { createdAfter, recordedBy: run.emails, cursor: pageCursor }));
+      const page = await run.withAuth(() => listMeetings(run.api(), { createdAfter, cursor: pageCursor }));
       progressed = true;
 
       for (const m of page.items) if (m.created_at && (!maxCreated || m.created_at > maxCreated)) maxCreated = m.created_at;
@@ -410,10 +410,12 @@ async function saveCall(
 ): Promise<"created" | "exists"> {
   const db = deps.supabase;
   const now = (deps.now ?? (() => new Date()))();
-  const { connection, recorderId, teamEmails } = run;
+  const { connection, teamEmails } = run;
   const attendees = toAttendees(m.calendar_invitees);
   const recordedAt = m.recording_start_time ?? m.created_at ?? now.toISOString();
   const recorderEmail = normalizeFathomEmail(m.recorded_by?.email);
+  // A nombre de quien la grabo si es del equipo; si no, de quien conecto.
+  const recorderId = attributeRecorder(recorderEmail, run.candidates, run.recorderId);
 
   const external = externalEmailsOf(attendees, { teamEmails, recorderEmail });
   const contacts = await loadContactCandidates(db, connection.workspace_id, external);
