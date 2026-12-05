@@ -17,6 +17,8 @@ import { isModuleEnabled } from "@/lib/services/module"; // @plantilla-quitar(se
 import { loadContactServices } from "@/lib/services/screens/load-services"; // @plantilla-quitar(servicios)
 import { loadNewServiceOptions } from "@/lib/services/screens/load-new-service"; // @plantilla-quitar(servicios)
 import { ServicesSection } from "@/components/services/clients/services-section"; // @plantilla-quitar(servicios)
+import { serviceHref } from "@/lib/services/screens/record-url"; // @plantilla-quitar(servicios)
+import { loadSaleService } from "@/lib/sales/sale-service"; // @plantilla-quitar(servicios)
 
 export const dynamic = "force-dynamic";
 
@@ -90,6 +92,13 @@ export default async function VentaPage({ params, searchParams }: { params: Prom
 
   const closed = ["cancelled", "refunded", "subscription_cancelled"].includes(sale.status);
   // @plantilla-desde(servicios)
+  // Si la venta ya tiene su servicio, la fecha de inicio es la del servicio (se cambia desde su ficha). La venta ya se
+  // comprobó con la sesión: el servicio se lee con el cliente de servicio, del negocio de la sesión.
+  const linkedService = await loadSaleService(service, workspace.id, sale.id);
+  if (linkedService) {
+    const canOpen = isModuleEnabled(workspace as { services_enabled?: boolean | null }) && ctx.can("services.view");
+    data.saleService = { startsOn: linkedService.startsOn, href: canOpen ? serviceHref(linkedService.id) : null };
+  }
   // F33: la seccion «Servicio» de la venta, solo con el modulo prendido y services.view.
   let servicesSection: React.ReactNode = undefined;
   if (isModuleEnabled(workspace as { services_enabled?: boolean | null }) && ctx.can("services.view")) {
