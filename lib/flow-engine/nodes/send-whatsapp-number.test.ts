@@ -9,9 +9,13 @@ import { memoryDb, type MemoryDb } from "@/lib/agent/testing/memory-db";
 import type { FlowExecutionContext } from "../types";
 
 const sendText = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => ({ id: "wamid-1" })));
+/** ¿Tiene WhatsApp? Lo que contesta Evolution antes de abrirle el chat a un contacto que nunca escribió. */
+const checkWhatsappNumber = vi.hoisted(() =>
+  vi.fn(async (_config: unknown, _instance: unknown, phone: string): Promise<{ exists: boolean; jid: string | null }> => ({ exists: true, jid: `${phone.replace("+", "")}@s.whatsapp.net` })),
+);
 vi.mock("@/lib/evolution-client", async () => {
   const actual = await vi.importActual<typeof import("@/lib/evolution-client")>("@/lib/evolution-client");
-  return { ...actual, sendText, sendMedia: vi.fn(async () => ({ id: "wamid-media" })), sendWhatsAppAudio: vi.fn(async () => ({ id: "wamid-audio" })) };
+  return { ...actual, sendText, checkWhatsappNumber, sendMedia: vi.fn(async () => ({ id: "wamid-media" })), sendWhatsAppAudio: vi.fn(async () => ({ id: "wamid-audio" })) };
 });
 const evolutionConfig = vi.hoisted(() => ({ value: { baseUrl: "https://evo.test", apiKey: "k", instancePrefix: "t" } as { baseUrl: string; apiKey: string; instancePrefix: string } | null }));
 vi.mock("@/lib/evolution-config", () => ({
@@ -51,7 +55,10 @@ function world(extra: Record<string, Array<Record<string, unknown>>> = {}) {
       ...extra,
     },
     {
-      unique: { flow_send_claims: (a, b) => a.session_id === b.session_id && a.node_id === b.node_id && a.target === b.target },
+      unique: {
+        flow_send_claims: (a, b) => a.session_id === b.session_id && a.node_id === b.node_id && a.target === b.target,
+        contact_channels: (a, b) => a.channel_id === b.channel_id && a.platform_sender_id === b.platform_sender_id,
+      },
       rpc: {
         // La función única de contactos en modo `find_only`: solo busca por teléfono.
         find_or_create_contact: (args, d) => {
@@ -194,12 +201,41 @@ describe("Enviar WhatsApp a un número", () => {
     expect(db.rows("conversations")).toHaveLength(1);
   });
 
-  it("un contacto sin conversación en ese canal: se manda directo y no se crea una conversación", async () => {
+  it("un contacto sin conversación en ese canal (agendó y nunca escribió): se le abre el chat y el mensaje queda guardado ahí", async () => {
+    await run({ to: "fixed", fixedPhone: "+5491100001111", channelId: CH, text: "Hola, te confirmo la llamada" });
+    expect(checkWhatsappNumber).toHaveBeenCalledTimes(1);
+    expect(sendText).toHaveBeenCalledTimes(1);
+    const conv = db.rows("conversations").find((c) => c.contact_id === "c-sinconv");
+    expect(conv).toMatchObject({ channel_id: CH, workspace_id: WS });
+    expect(db.rows("contact_channels")).toContainEqual(expect.objectContaining({ contact_id: "c-sinconv", channel_id: CH, platform_sender_id: "+5491100001111" }));
+    expect(db.rows("messages")).toEqual([
+      expect.objectContaining({ conversation_id: conv?.id, direction: "outbound", text: "Hola, te confirmo la llamada", status: "sent", sent_by_flow_id: "flow-1", sent_by_node_id: "n1" }),
+    ]);
+    expect(events("whatsapp_number_sent")[0]).toMatchObject({ contact_id: "c-sinconv" });
+  });
+
+  it("si ese número no tiene WhatsApp, o no se puede comprobar, sale igual como antes: directo y sin abrir chat", async () => {
+    checkWhatsappNumber.mockResolvedValueOnce({ exists: false, jid: null });
+    await run({ to: "fixed", fixedPhone: "+5491100001111", channelId: CH, text: "Hola" });
+    checkWhatsappNumber.mockRejectedValueOnce(new Error("evolution caído"));
+    await run({ to: "fixed", fixedPhone: "+5491100001111", channelId: CH, text: "Hola" }, ctx(), "sess-2");
+    expect(sendText).toHaveBeenCalledTimes(2);
+    expect(db.rows("conversations")).toHaveLength(1);
+    expect(db.rows("messages")).toHaveLength(0);
+    expect(events("whatsapp_number_sent")).toHaveLength(2);
+  });
+
+  it("si el número ya está vinculado a OTRO contacto en ese canal, no se toca su chat: sale directo", async () => {
+    db = world({
+      contact_channels: [
+        { channel_id: CH, contact_id: "c-ana", platform_sender_id: "5491122334455@s.whatsapp.net" },
+        { channel_id: CH, contact_id: "c-otro", platform_sender_id: "+5491100001111" },
+      ],
+    });
     await run({ to: "fixed", fixedPhone: "+5491100001111", channelId: CH, text: "Hola" });
     expect(sendText).toHaveBeenCalledTimes(1);
     expect(db.rows("conversations")).toHaveLength(1);
     expect(db.rows("messages")).toHaveLength(0);
-    expect(events("whatsapp_number_sent")[0]).toMatchObject({ contact_id: "c-sinconv" });
   });
 
   it("nunca dos veces: el mismo paso, en la misma sesión y al mismo número, manda una sola", async () => {
