@@ -22,6 +22,8 @@ export interface ServiceVariant extends VariantFacts {
   eventDate: string | null;
   /** Las etiquetas de la variante (00546). */
   labels: string[];
+  /** La descripción (00549); null si no tiene. */
+  description: string | null;
   billingType: string;
   billingInterval: string | null;
   rawPrice: number;
@@ -40,7 +42,7 @@ export interface ServiceProduct extends ProductCardInput {
 }
 
 const VARIANT_COLS =
-  "id, product_id, name, display_order, price, archived_at, duration_type, duration_value, event_date, labels, billing_type, billing_interval, service_settings, service_settings_rev, journey_template, journey_template_rev, portal_settings, portal_settings_rev";
+  "id, product_id, name, display_order, price, archived_at, duration_type, duration_value, event_date, labels, description, billing_type, billing_interval, service_settings, service_settings_rev, journey_template, journey_template_rev, portal_settings, portal_settings_rev";
 
 async function activeServicesByVariant(supabase: Db, workspaceId: string, productId?: string): Promise<Map<string, number>> {
   let q = svcSchema(supabase).from("services").select("product_variant_id").eq("workspace_id", workspaceId).in("status", ["active", "paused"]);
@@ -67,6 +69,7 @@ function toVariant(v: Record<string, unknown>, counts: Map<string, number>): Ser
     durationValue: (v.duration_value as number | null) ?? null,
     eventDate: (v.event_date as string | null) ?? null,
     labels: Array.isArray(v.labels) ? (v.labels as string[]) : [],
+    description: typeof v.description === "string" ? v.description : null,
     billingType: v.billing_type as string,
     billingInterval: (v.billing_interval as string | null) ?? null,
     serviceSettings: v.service_settings ?? {},

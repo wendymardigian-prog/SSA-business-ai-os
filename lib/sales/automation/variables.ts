@@ -2,6 +2,7 @@
  * Las variables de una venta y de un pago en el contexto de un flujo (plano F37). PURO.
  *
  *   {{sale.product_name}} {{sale.variant_name}} {{sale.final_amount}} {{sale.balance}}
+ *   {{sale.product_description}} {{sale.variant_description}}   (la descripción de HOY, 00549)
  *   {{sale.status}} {{sale.from_status}} {{sale.vendedor_name}} {{sale.setter_name}}
  *   {{sale.utm_source}} {{sale.utm_medium}} {{sale.utm_campaign}} {{sale.utm_content}} {{sale.utm_term}}
  *   {{sale.attribution_type}} {{sale.financing_type}}
@@ -23,6 +24,8 @@ import { firstNameOf } from "@/lib/flow-engine/variable-catalog";
 export const SALES_VARIABLE_KEYS = [
   "sale.product_name",
   "sale.variant_name",
+  "sale.product_description",
+  "sale.variant_description",
   "sale.final_amount",
   "sale.balance",
   "sale.status",
@@ -70,6 +73,8 @@ export interface SalesVariablesInput {
   names?: Record<string, string>;
   /** El contacto de la venta (para `{{contact.first_name}}` y `{{contact.display_name}}`). */
   contact?: { display_name?: string | null } | null;
+  /** La descripción de HOY del producto y de la variante (00549). Sin leerla, vacías. */
+  descriptions?: { product: string | null; variant: string | null } | null;
 }
 
 export interface SalesVariables {
@@ -95,6 +100,8 @@ export function salesVariables(input: SalesVariablesInput): SalesVariables {
     id: sale?.id ?? "",
     product_name: sale ? s(snapshot.product_name) || snapshotText(sale.product_snapshot) : "",
     variant_name: s(snapshot.variant_name),
+    product_description: sale ? input.descriptions?.product ?? "" : "",
+    variant_description: sale ? input.descriptions?.variant ?? "" : "",
     final_amount: sale ? formatMoney(sale.final_amount) : "",
     balance: sale && input.salePayments ? formatMoney(saleBalance(sale.final_amount, input.salePayments)) : "",
     status: sale ? saleStatusLabel(sale.status) : "",

@@ -23,6 +23,7 @@ import {
   type ServiceForVariables,
 } from "@/lib/services/automation";
 import { loadSaleFlowVariables } from "@/lib/sales/automation/load-variables";
+import { loadCatalogDescriptions } from "@/lib/catalog/descriptions";
 import { salesVariableSchema } from "@/lib/sales/automation/variable-schema";
 import type { TriggerEventArgs } from "./types";
 import { METRIC_TRIGGER, METRIC_VARIABLE_FIELDS, metricFlowVariables } from "@/lib/services/metric-trigger";
@@ -89,7 +90,7 @@ for (const type of SERVICE_TRIGGER_TYPES) {
       try {
         const { data } = await svcSchema(args.supabase)
           .from("services")
-          .select("id, status, product_snapshot, starts_on, ends_on, light, sale_id")
+          .select("id, status, product_snapshot, product_variant_id, starts_on, ends_on, light, sale_id")
           .eq("id", serviceId)
           .maybeSingle();
         if (!data) return metric;
@@ -99,9 +100,11 @@ for (const type of SERVICE_TRIGGER_TYPES) {
           .eq("service_id", serviceId)
           .eq("status", "in_progress")
           .maybeSingle();
-        const row = data as ServiceForVariables & { sale_id?: string | null };
+        const row = data as ServiceForVariables & { sale_id?: string | null; product_variant_id?: string | null };
+        // La descripción de HOY del producto y de la variante del servicio (00549). Nunca lanza.
+        const descriptions = await loadCatalogDescriptions(args.supabase, args.event.workspace_id, row.product_variant_id);
         // Anidado y con la venta: asi `{{form_link.*}}` firma el link con el servicio y la venta (contrato con variante y monto).
-        const vars = serviceFlowVariables({ ...row, phase_name: (phase as { name?: string } | null)?.name ?? null }, row.sale_id);
+        const vars = serviceFlowVariables({ ...row, descriptions, phase_name: (phase as { name?: string } | null)?.name ?? null }, row.sale_id);
         // Los datos de la venta (`{{sale.*}}`), sin pisar el `sale.id` que firma los links. Un fallo deja solo el id.
         if (row.sale_id) {
           try {

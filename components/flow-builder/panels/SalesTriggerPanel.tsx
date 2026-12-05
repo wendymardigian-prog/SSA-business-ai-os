@@ -209,7 +209,7 @@ export function SalesTriggerPanel({ triggerType, data, onChange }: { triggerType
       {(triggerType === "payment_created" || triggerType === "payment_status_changed" || relative) && <ScopeField ctx={ctx} catalog={catalog} />}
 
       <p className="text-[11px] text-muted-foreground">
-        Variables disponibles: {"{{sale.product_name}}"}, {"{{sale.final_amount}}"}, {"{{sale.balance}}"}, {"{{payment.amount}}"}, {"{{payment.due_date}}"}, {"{{payment.days_overdue}}"}, {"{{sale.utm_source}}"}…
+        Variables disponibles: {"{{sale.product_name}}"}, {"{{sale.variant_description}}"}, {"{{sale.final_amount}}"}, {"{{sale.balance}}"}, {"{{payment.amount}}"}, {"{{payment.due_date}}"}, {"{{payment.days_overdue}}"}, {"{{sale.utm_source}}"}…
         Un mismo cambio dispara el flujo una sola vez, aunque tenga dos triggers que coincidan.
       </p>
     </div>

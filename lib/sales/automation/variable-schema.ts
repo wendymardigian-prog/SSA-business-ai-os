@@ -16,6 +16,8 @@ export const SALES_GROUP = "De la venta";
 const TEXT_FIELDS: Array<[string, string]> = [
   ["sale.product_name", "Producto"],
   ["sale.variant_name", "Variante"],
+  ["sale.product_description", "Descripción del producto"],
+  ["sale.variant_description", "Descripción de la variante"],
   ["sale.status", "Estado de la venta"],
   ["sale.from_status", "Estado anterior de la venta"],
   ["sale.vendedor_name", "Vendedor"],

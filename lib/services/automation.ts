@@ -209,6 +209,8 @@ export const SERVICE_VARIABLE_FIELDS = [
   { path: "service.status", label: "Estado del servicio" },
   { path: "service.product", label: "Producto" },
   { path: "service.variant", label: "Variante" },
+  { path: "service.product_description", label: "Descripción del producto" },
+  { path: "service.variant_description", label: "Descripción de la variante" },
   { path: "service.start_on", label: "Fecha de inicio" },
   { path: "service.end_on", label: "Fecha de fin" },
   { path: "service.light", label: "Semáforo" },
@@ -223,6 +225,8 @@ export interface ServiceForVariables {
   ends_on: string | null;
   light: string | null;
   phase_name?: string | null;
+  /** La descripción de HOY del producto y de la variante del servicio (00549). Sin leerla, vacías. */
+  descriptions?: { product: string | null; variant: string | null } | null;
 }
 
 export function serviceVariables(s: ServiceForVariables | null): Record<string, string> {
@@ -232,6 +236,8 @@ export function serviceVariables(s: ServiceForVariables | null): Record<string, 
     "service.status": s.status,
     "service.product": s.product_snapshot?.product_name ?? "",
     "service.variant": s.product_snapshot?.variant_name ?? "",
+    "service.product_description": s.descriptions?.product ?? "",
+    "service.variant_description": s.descriptions?.variant ?? "",
     "service.start_on": s.starts_on ?? "",
     "service.end_on": s.ends_on ?? "",
     "service.light": s.light ?? "",

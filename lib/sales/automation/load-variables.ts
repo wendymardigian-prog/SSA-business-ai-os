@@ -8,11 +8,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database";
 import { salesVariables, type SalesVariables } from "./variables";
+import { loadCatalogDescriptions } from "@/lib/catalog/descriptions";
 
 type Db = SupabaseClient<Database>;
 
 export const SALE_VARIABLE_COLUMNS =
-  "id, status, final_amount, product_snapshot, attribution, attribution_type, financing_type, vendedor_id, setter_id";
+  "id, status, final_amount, product_snapshot, product_variant_id, attribution, attribution_type, financing_type, vendedor_id, setter_id";
 
 export async function loadSaleFlowVariables(
   db: Db,
@@ -56,5 +57,7 @@ export async function loadSaleFlowVariables(
     const { data } = await db.from("contacts").select("display_name").eq("id", input.contactId).eq("workspace_id", input.workspaceId).maybeSingle();
     contact = (data as { display_name: string | null } | null) ?? null;
   }
-  return salesVariables({ sale: sale ?? null, salePayments: salePayments ?? undefined, payment: payment ?? null, event: input.payload ?? {}, names, contact });
+  // La descripción de HOY del producto y de la variante (00549). Nunca lanza.
+  const descriptions = sale ? await loadCatalogDescriptions(db, input.workspaceId, sale.product_variant_id) : null;
+  return salesVariables({ sale: sale ?? null, salePayments: salePayments ?? undefined, payment: payment ?? null, event: input.payload ?? {}, names, contact, descriptions });
 }

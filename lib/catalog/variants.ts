@@ -57,6 +57,8 @@ export const variantInputSchema = z
     billingInterval: z.union([z.enum(BILLING_INTERVALS), z.literal(""), z.null(), z.undefined()]).optional(),
     /** Las etiquetas (00546). Sin mandar, no se tocan: guardar la variante desde otro lado no las borra. */
     labels: z.array(z.unknown()).optional(),
+    /** La descripción (00549): texto con párrafos. Sin mandar, no se toca; vacía, se borra. */
+    description: z.union([z.string(), z.null()]).optional(),
   })
   .superRefine((v, ctx) => {
     if (v.billingType === "recurring" && !v.billingInterval) {
@@ -75,6 +77,23 @@ export interface VariantFields {
   billing_interval: BillingInterval | null;
   /** Solo si llegaron en el pedido: normalizadas con `normalizeCategories` (sin repetidas, hasta 10). */
   labels?: string[];
+  /** Solo si llegó en el pedido: normalizada con `normalizeVariantDescription` (null si quedó vacía). */
+  description?: string | null;
+}
+
+/** Máximo de la descripción de una variante (el CHECK de la 00549). */
+export const VARIANT_DESCRIPTION_MAX = 2000;
+
+/** Saltos de línea uniformes, sin espacios al final de cada renglón ni más de una línea en blanco seguida. Vacía => null. */
+export function normalizeVariantDescription(value: string | null | undefined): string | null {
+  const text = (value ?? "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(/\s+$/, ""))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return text ? text : null;
 }
 
 export type VariantParse = { ok: true; fields: VariantFields } | { ok: false; error: string };
@@ -91,10 +110,15 @@ export function parseVariantInput(input: unknown, productType: string): VariantP
   if (!result.success) return { ok: false, error: result.error.issues[0]?.message ?? "Datos de variante inválidos" };
   const v = result.data;
   const timing = variantTiming(productType);
+  const description = v.description !== undefined ? normalizeVariantDescription(v.description) : undefined;
+  if (description && description.length > VARIANT_DESCRIPTION_MAX) {
+    return { ok: false, error: `La descripción puede tener hasta ${VARIANT_DESCRIPTION_MAX} caracteres` };
+  }
   const billing = {
     billing_type: v.billingType,
     billing_interval: v.billingType === "recurring" ? ((v.billingInterval || null) as BillingInterval | null) : null,
     ...(v.labels !== undefined ? { labels: normalizeCategories(v.labels) } : {}),
+    ...(description !== undefined ? { description } : {}),
   };
 
   if (timing === "none") {
