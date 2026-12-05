@@ -8,9 +8,7 @@ import { storeSecret, SECRET_NAMES } from "@/lib/vault";
 import { revokeFathomConnection } from "@/lib/fathom/revoke";
 import { queueFathomSyncNow } from "@/lib/fathom/queue";
 import { validateFathomApp } from "@/lib/fathom/app-validation";
-import { loadRecorderCandidates } from "@/lib/fathom/ingest";
 import { resumeHistoryImport, startHistoryImport, stopHistoryImport } from "@/lib/fathom/history-import";
-import { validateRecorderEmails } from "@/lib/fathom/recorder-emails";
 import { nextFathomSettings, parseFathomSettings, type FathomSettingsInput } from "@/lib/fathom/settings";
 import { categoryGroups } from "@/lib/calls/catalog";
 import { listCategories, toCategoryRow } from "@/lib/scheduling/data/event-types";
@@ -140,54 +138,6 @@ async function myLiveConnection(service: Service, workspaceId: string, userId: s
     .limit(1)
     .maybeSingle();
   return data;
-}
-
-/**
- * Los otros correos con los que esta persona graba en Fathom. Al sumar uno, la
- * proxima consulta vuelve a mirar los ultimos 14 dias: si no, las llamadas que ya
- * paso con ese correo no entrarian nunca.
- */
-export async function saveMyFathomEmails(emails: string[]): Promise<FathomActionResult<{ emails: string[] }>> {
-  const ctx = await getPermissionAction("calls.view");
-  if (!ctx) return { ok: false, error: NO_CALLS_PERMISSION };
-
-  const service = await createServiceClient();
-  const candidates = await loadRecorderCandidates(service, ctx.workspace.id);
-  const me = candidates.find((c) => c.userId === ctx.user.id);
-  if (!me) return { ok: false, error: "No encontré tu lugar en el equipo" };
-
-  const checked = validateRecorderEmails(ctx.user.id, emails, candidates);
-  if (!checked.ok) return checked;
-
-  const { error } = await service
-    .from("workspace_members")
-    .update({ closer_emails: checked.emails })
-    .eq("workspace_id", ctx.workspace.id)
-    .eq("user_id", ctx.user.id);
-  if (error) return { ok: false, error: "No pude guardar los correos. Probá de nuevo." };
-
-  const before = me.extraEmails;
-  await logAudit({
-    supabase: ctx.supabase,
-    workspaceId: ctx.workspace.id,
-    entityType: "workspace_member",
-    entityId: ctx.user.id,
-    action: "update",
-    changes: { closer_emails: { old: before, new: checked.emails } },
-    performedBy: ctx.user.id,
-  });
-
-  const added = checked.emails.some((e) => !before.includes(e));
-  if (added) {
-    const connection = await myLiveConnection(service, ctx.workspace.id, ctx.user.id);
-    if (connection) {
-      await service.from("oauth_connections").update({ sync_watermark: null, sync_cursor: null }).eq("id", connection.id);
-      await queueFathomSyncNow(service, connection.id);
-    }
-  }
-
-  revalidatePath(MI_FATHOM_PATH);
-  return { ok: true, emails: checked.emails };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

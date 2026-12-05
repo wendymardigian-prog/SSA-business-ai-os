@@ -139,10 +139,9 @@ export async function stopHistoryImport(deps: Pick<HistoryDeps, "supabase" | "no
 
 // ── Una vuelta ────────────────────────────────────────────────────────────
 
-const NOT_RUNNABLE: Record<"inactive" | "no_permission" | "no_emails", string> = {
+const NOT_RUNNABLE: Record<"inactive" | "no_permission", string> = {
   inactive: "Tu Fathom no está conectado. Reconectalo y seguí desde donde quedó.",
   no_permission: "Tu rol ya no tiene permiso para ver grabaciones.",
-  no_emails: "No hay ningún correo con el que buscar tus grabaciones.",
 };
 
 export type HistoryRunOutcome = "superseded" | "continued" | "finished";
@@ -175,7 +174,7 @@ async function advance(deps: HistoryDeps, connectionId: string, loaded: FathomHi
   }
   const { run } = opened;
 
-  const tally: IngestTally = { ingested: 0, skippedExisting: 0, skippedOtherRecorder: 0 };
+  const tally: IngestTally = { ingested: 0, skippedExisting: 0 };
   let state = loaded;
   /** Lo que ya se conto en `state`: el resto se suma si la vuelta se corta a mitad de una pagina. */
   let counted = 0;
@@ -183,7 +182,7 @@ async function advance(deps: HistoryDeps, connectionId: string, loaded: FathomHi
   try {
     for (;;) {
       const page = await run.withAuth(() =>
-        listMeetings(run.api(), { createdAfter: state.from, createdBefore: state.before, recordedBy: run.emails, cursor: state.cursor }),
+        listMeetings(run.api(), { createdAfter: state.from, createdBefore: state.before, cursor: state.cursor }),
       );
       await ingestItems(deps, run, page.items, tally, { history: true, classifyAi: state.classify_ai });
       const after = afterHistoryPage(state, { imported: tally.ingested - counted, nextCursor: page.nextCursor }, now);

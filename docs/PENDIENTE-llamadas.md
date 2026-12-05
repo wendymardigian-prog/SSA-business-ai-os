@@ -59,7 +59,7 @@ Formato: **qué quedó** · **por qué** · **qué se decidió**.
 - **Un clon con conexiones existentes:** quien había conectado sin la marca empieza a recibir sus llamadas al desplegar, y su primera consulta mira 14 días. En producción no hay ninguna conexión.
 - **La conexión de un admin ya no trae las llamadas de otros.** Antes, una conexión podía traer lo compartido por otros closers; ahora cada persona conecta la suya.
 - **Prueba real pendiente (lo más importante):** conectar una cuenta de Fathom e importar un rango chico. Confirma `recorded_by[]` con OAuth, la transcripción, el refresco del token y cuánto historial devuelve Fathom (su documentación no dice un límite de antigüedad). Todo se probó contra Fathom simulado.
-- **`/users/me` no aparece en la documentación de Fathom** (revisada el 6/11/2026). Si no contesta, la etiqueta queda "Cuenta de Fathom" y se usan el correo de la cuenta del sistema y los que cargue la persona.
+- **`/users/me` no aparece en la documentación de Fathom** (revisada el 6/11/2026). Si no contesta, la etiqueta queda "Cuenta de Fathom". Desde el 5/12/2026 eso ya no frena nada: entra todo lo que ve la conexión. Lo que queda: una reunión que grabó un compañero con un correo de Fathom distinto al de su ingreso queda a nombre de quien conectó (no hay forma de saber de quién es la cuenta).
 - **El primer ingreso de 14 días sigue disparando automatizaciones y análisis**, como siempre: no es la importación. Si molesta al conectar a alguien con mucho movimiento, se puede tratar igual que el historial.
 - **Sin aviso al terminar la importación.** Puede tardar horas; el avance se ve en Mi Fathom. Un aviso en la campana pide sumar un tipo y su evento en `lib/notifications/preferences.ts`.
 
