@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import { Loader2, MoreHorizontal, Pencil, Send, Trash2 } from "lucide-react";
 import { Avatar } from "@/components/ui/filter-menu";
 import { AutoTextarea } from "@/components/ui/auto-textarea";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useViewerTimezone } from "@/components/dashboard-chrome";
 import { colorOf, initialsOf } from "@/lib/shared/people";
 import { cn } from "@/lib/utils";
@@ -216,6 +217,7 @@ function CommentBubble({
   const toast = { error: onError };
   const [editing, setEditing] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (item.kind === "system") {
     return (
@@ -263,12 +265,9 @@ function CommentBubble({
                   <button
                     type="button"
                     className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm text-destructive hover:bg-muted"
-                    onClick={async () => {
+                    onClick={() => {
                       setMenu(false);
-                      if (!window.confirm("¿Borrar este comentario?")) return;
-                      const res = await deleteTeamComment({ entityType, id: item.id });
-                      if (!res.ok) toast.error(res.error);
-                      await onChanged();
+                      setConfirmDelete(true);
                     }}
                   >
                     <Trash2 className="h-3.5 w-3.5" /> Borrar
@@ -313,6 +312,21 @@ function CommentBubble({
         )}
         {!editing && <AttachmentList kind="comment" items={attachments} />}
       </div>
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Borrar el comentario"
+        message="Deja de verse para todo el equipo."
+        confirmLabel="Borrar"
+        cancelLabel="Cancelar"
+        destructive
+        onConfirm={async () => {
+          setConfirmDelete(false);
+          const res = await deleteTeamComment({ entityType, id: item.id });
+          if (!res.ok) toast.error(res.error);
+          await onChanged();
+        }}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </div>
   );
 }

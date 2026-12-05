@@ -14,6 +14,22 @@ const BLOCKERS: Record<string, string> = {
     "Este gasto lo crea el sistema (comisión del procesador, pauta de Meta, recurrente o liquidación). Si lo eliminás vuelve a aparecer: anulalo.",
   product_sold: "El producto tiene ventas. Archivalo en vez de eliminarlo.",
   content_scheduled: "La pieza tiene una red programada o publicándose. Primero desprogramala.",
+  used_in_trash:
+    "Hay algo en la Papelera que lo usa (una venta, un servicio, un gasto, una agenda…). Si lo eliminás, eso ya no se podría restaurar. Archivalo en vez de eliminarlo.",
+  variant_sold: "La variante tiene ventas. Archivala en vez de eliminarla.",
+  variant_has_service: "La variante tiene servicios de clientes. Archivala en vez de eliminarla.",
+  variant_last: "Es la única variante del producto. Si ya no lo usás, eliminá el producto entero.",
+  variant_in_config:
+    "La nombra otra configuración: un link de afiliado del producto, los ajustes de otra variante o una clase en vivo. Sacala de ahí o archivala.",
+  vendor_auto:
+    "Es el proveedor de una persona del equipo o de un afiliado: el sistema lo vuelve a crear. Archivalo en vez de eliminarlo.",
+  vendor_used: "El proveedor tiene gastos o está en la configuración de gastos automáticos. Archivalo en vez de eliminarlo.",
+  commission_rule_used: "La regla ya generó comisiones. Archivala en vez de eliminarla.",
+  pillar_used: "El pilar tiene ideas o piezas de contenido. Archivalo en vez de eliminarlo.",
+  category_system: "Es un área o tipo del sistema: no se elimina.",
+  category_used:
+    "Se usa en eventos, agendas, grabaciones, roles, Fathom o automatizaciones. Archivala en vez de eliminarla.",
+  conversation_rule_used: "La regla ya asignó conversaciones. Archivala en vez de eliminarla.",
 };
 
 /** Cómo se llama cada tabla cuando otro registro la usa (`in_use:<tabla>`). */
@@ -33,6 +49,8 @@ const TABLES: Record<string, string> = {
   "public.product_variants": "variantes de producto",
   "public.products": "productos",
   "app_servicio.services": "servicios",
+  "public.event_types": "eventos de agenda",
+  "public.recurring_expenses": "gastos que se repiten",
 };
 
 const WARNINGS: Record<string, string> = {
@@ -48,6 +66,8 @@ const WARNINGS: Record<string, string> = {
   commission_may_return: "Si se vuelve a calcular la comisión de ese pago, puede volver a aparecer. Para que no vuelva, anulala.",
   content_published: "Lo que ya se publicó en las redes no se baja.",
   conversation_reopens: "Si la persona vuelve a escribir, se abre una conversación nueva.",
+  named_in_automations: "Una automatización la nombra en un filtro o en un paso: después vas a ver «ya no existe» ahí.",
+  variant_in_commission_rules: "Una regla de comisión la nombra: esa condición deja de coincidir.",
 };
 
 /** Qué otras cosas se van con el registro (las cuentas de la vista previa). */
@@ -67,6 +87,8 @@ const COUNT_LABELS: Record<string, [string, string]> = {
   "app_servicio.services": ["servicio", "servicios"],
   "app_servicio.service_phases": ["fase", "fases"],
   "app_servicio.service_items": ["paso del camino", "pasos del camino"],
+  "public.booking_categories": ["tipo", "tipos"],
+  "public.call_analysis_profiles": ["analizador de grabaciones", "analizadores de grabaciones"],
 };
 
 export function blockerMessage(code: string): string {
@@ -82,9 +104,15 @@ export function blockerMessage(code: string): string {
  * Las tablas que un bloqueo propio ya explica: si la base devuelve los dos (por ejemplo `contract_signed` y
  * `in_use:public.contract_signatures`), el genérico «Lo usan otros registros» sobra y se ve repetido.
  */
-const EXPLAINED_BY: Record<string, string> = {
-  "public.contract_signatures": "contract_signed",
-  "public.sales": "product_sold",
+const EXPLAINED_BY: Record<string, readonly string[]> = {
+  "public.contract_signatures": ["contract_signed"],
+  "public.sales": ["product_sold", "variant_sold"],
+  "app_servicio.services": ["variant_has_service"],
+  "public.expenses": ["vendor_used"],
+  "public.recurring_expenses": ["vendor_used"],
+  "public.commissions": ["commission_rule_used"],
+  "public.event_types": ["category_used"],
+  "public.bookings": ["category_used"],
 };
 
 /** Los textos de los bloqueos, sin repetir: sin códigos iguales ni el genérico de una tabla que otro ya explica. */
@@ -92,8 +120,8 @@ export function blockerMessages(codes: readonly string[]): string[] {
   const set = new Set(codes);
   const shown = codes.filter((code) => {
     if (!code.startsWith("in_use:")) return true;
-    const explainedBy = EXPLAINED_BY[code.slice("in_use:".length)];
-    return !(explainedBy && set.has(explainedBy));
+    const explainedBy = EXPLAINED_BY[code.slice("in_use:".length)] ?? [];
+    return !explainedBy.some((c) => set.has(c));
   });
   return Array.from(new Set(shown.map(blockerMessage)));
 }

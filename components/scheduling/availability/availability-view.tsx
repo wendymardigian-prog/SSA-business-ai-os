@@ -70,6 +70,7 @@ export function AvailabilityView({
   const [toast, setToast] = useState<string | null>(null);
   const [guardRef, setGuardRef] = useState<{ dirty: boolean; guard: (n: () => void) => void }>({ dirty: false, guard: (n) => n() });
   const [pending, start] = useTransition();
+  const [confirmOoo, setConfirmOoo] = useState<OutOfOfficeRow | null>(null);
   const [modal, setModal] = useState<
     | { kind: "new" }
     | { kind: "override"; editing: DateOverride | null }
@@ -205,7 +206,7 @@ export function AvailabilityView({
                 {o.note && <span className="text-xs text-muted-foreground">{o.note}</span>}
                 <span className="ml-auto flex gap-2 text-xs">
                   <button type="button" onClick={() => setModal({ kind: "ooo", editing: o })} className="text-primary-ink">Editar</button>
-                  <button type="button" disabled={pending} onClick={() => run(() => deleteOutOfOffice({ id: o.id, forUserId: isSelf ? null : targetUserId }), (r) => r.ok && flash("Tiempo fuera borrado"))} className="text-red-600">Borrar</button>
+                  <button type="button" disabled={pending} onClick={() => setConfirmOoo(o)} className="text-red-600">Borrar</button>
                 </span>
               </li>
             ))}
@@ -309,6 +310,20 @@ export function AvailabilityView({
         </ContentDialog>
       )}
 
+      <ConfirmDialog
+        open={!!confirmOoo}
+        title="Borrar el tiempo fuera"
+        message="Esos días vuelven a ofrecerse en la agenda según tu horario."
+        confirmLabel="Borrar"
+        cancelLabel="Cancelar"
+        destructive
+        onConfirm={() => {
+          const o = confirmOoo;
+          setConfirmOoo(null);
+          if (o) run(() => deleteOutOfOffice({ id: o.id, forUserId: isSelf ? null : targetUserId }), (r) => r.ok && flash("Tiempo fuera borrado"));
+        }}
+        onCancel={() => setConfirmOoo(null)}
+      />
     </ConfigShell>
   );
 }
@@ -348,6 +363,7 @@ function ScheduleEditorCard({
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<"horario" | "excepciones">("horario");
+  const [confirmOverride, setConfirmOverride] = useState<string | null>(null);
   const [name, setName] = useState(selected.name);
   const [timezone, setTimezone] = useState(selected.timezone);
   const [weekly, setWeekly] = useState<WeeklyHours>(selected.weekly_hours);
@@ -425,7 +441,7 @@ function ScheduleEditorCard({
                     <span className="text-muted-foreground">{o.ranges.length === 0 ? "No disponible todo el día" : `Solo ${o.ranges.map((r) => `${shortTime(r.start)}–${shortTime(r.end)}`).join(" y ")}`}</span>
                     <span className="ml-auto flex gap-2 text-xs">
                       <button type="button" onClick={() => setModal({ kind: "override", editing: o })} className="text-primary-ink">Editar</button>
-                      <button type="button" disabled={busy} onClick={() => run(() => deleteOverride({ scheduleId: selected.id, date: o.date }), (r) => r.ok && flash("Excepción borrada"))} className="text-red-600">Borrar</button>
+                      <button type="button" disabled={busy} onClick={() => setConfirmOverride(o.date)} className="text-red-600">Borrar</button>
                     </span>
                   </li>
                 ))}
@@ -478,6 +494,20 @@ function ScheduleEditorCard({
           </div>
         </section>
       <ConfirmDialog {...unsaved.confirmProps} />
+      <ConfirmDialog
+        open={!!confirmOverride}
+        title="Borrar la excepción"
+        message="Ese día vuelve a seguir el horario de la semana."
+        confirmLabel="Borrar"
+        cancelLabel="Cancelar"
+        destructive
+        onConfirm={() => {
+          const date = confirmOverride;
+          setConfirmOverride(null);
+          if (date) run(() => deleteOverride({ scheduleId: selected.id, date }), (r) => r.ok && flash("Excepción borrada"));
+        }}
+        onCancel={() => setConfirmOverride(null)}
+      />
     </>
   );
 }

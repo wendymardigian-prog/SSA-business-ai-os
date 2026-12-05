@@ -9,6 +9,7 @@ import { DialogField, fieldInput } from "@/components/content/dialog";
 import { FinanceTabs, ReadOnlyNote } from "@/components/finance/finance-tabs";
 import { SaleModal } from "@/components/shared/sale-modal";
 import { createVendor, setVendorArchived, updateVendor } from "@/lib/actions/finance-vendors";
+import { DeleteButton } from "@/components/trash/delete-dialog";
 import { expensesHref } from "@/lib/finance/expense-filters";
 import { formatUsd } from "@/lib/finance/format";
 import { VENDOR_NOTES_MAX, VENDOR_PAYMENT_DETAILS_MAX, VENDOR_TERMS_MAX } from "@/lib/finance/vendors";
@@ -27,12 +28,14 @@ import { ClickableTr } from "@/components/ui/clickable-row";
 export type VendorListItem = VendorRow & VendorTotals;
 
 export function VendorsList({
-  vendors, templatesByVendor, canManage, loadError, totalsFailed, totalsTruncated,
+  vendors, templatesByVendor, canManage, canDelete = false, loadError, totalsFailed, totalsTruncated,
 }: {
   vendors: VendorListItem[];
   /** Conceptos de las plantillas activas que usan cada proveedor. */
   templatesByVendor: Record<string, string[]>;
   canManage: boolean;
+  /** Con `expenses.delete`: eliminar un proveedor que nunca se usó (Papelera, 00550). */
+  canDelete?: boolean;
   loadError: boolean;
   totalsFailed: boolean;
   totalsTruncated: boolean;
@@ -174,7 +177,7 @@ export function VendorsList({
                         <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatUsd(v.paidCents)}</td>
                         <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatUsd(v.paidYearCents)}</td>
                         <td className="whitespace-nowrap px-3 py-2">{formatCivilDate(v.lastPaid)}</td>
-                        <td className="px-3 py-2"><RowActions v={v} canManage={canManage} onEdit={() => openEdit(v)} onArchive={() => askArchive(v)} onRestore={() => archive(v, false)} disabled={pending} /></td>
+                        <td className="px-3 py-2"><RowActions v={v} canManage={canManage} canDelete={canDelete} onEdit={() => openEdit(v)} onArchive={() => askArchive(v)} onRestore={() => archive(v, false)} disabled={pending} /></td>
                       </ClickableTr>
                     ))}
                   </tbody>
@@ -191,7 +194,7 @@ export function VendorsList({
                       <div><dt className="text-muted-foreground">Este año</dt><dd className="font-medium tabular-nums">{formatUsd(v.paidYearCents)}</dd></div>
                       <div><dt className="text-muted-foreground">Último pago</dt><dd className="font-medium">{formatCivilDate(v.lastPaid)}</dd></div>
                     </dl>
-                    <div className="mt-2"><RowActions v={v} canManage={canManage} onEdit={() => openEdit(v)} onArchive={() => askArchive(v)} onRestore={() => archive(v, false)} disabled={pending} /></div>
+                    <div className="mt-2"><RowActions v={v} canManage={canManage} canDelete={canDelete} onEdit={() => openEdit(v)} onArchive={() => askArchive(v)} onRestore={() => archive(v, false)} disabled={pending} /></div>
                   </li>
                 ))}
               </ul>
@@ -297,7 +300,7 @@ function NameCell({ v }: { v: VendorListItem }) {
   );
 }
 
-function RowActions({ v, canManage, onEdit, onArchive, onRestore, disabled }: { v: VendorListItem; canManage: boolean; onEdit: () => void; onArchive: () => void; onRestore: () => void; disabled: boolean }) {
+function RowActions({ v, canManage, canDelete, onEdit, onArchive, onRestore, disabled }: { v: VendorListItem; canManage: boolean; canDelete: boolean; onEdit: () => void; onArchive: () => void; onRestore: () => void; disabled: boolean }) {
   return (
     <div className="flex flex-wrap items-center justify-end gap-1.5 whitespace-nowrap">
       <Link href={expensesHref({ vendors: [v.id] })} className="rounded-md border border-border px-2 py-1 text-xs hover:bg-accent">Ver gastos</Link>
@@ -311,6 +314,7 @@ function RowActions({ v, canManage, onEdit, onArchive, onRestore, disabled }: { 
           )}
         </>
       )}
+      {canDelete && <DeleteButton entity="vendor" id={v.id} variant="icon" label="Eliminar" className="rounded-md border border-border p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400 [&>svg]:h-3.5 [&>svg]:w-3.5" />}
     </div>
   );
 }

@@ -23,6 +23,7 @@ import { ActionError } from "@/components/contacts/ui";
 import { PlatformIcon } from "@/components/platform-icon";
 import { cn } from "@/lib/utils";
 import { Tip } from "@/components/ui/tooltip";
+import { DeleteButton } from "@/components/trash/delete-dialog";
 
 export interface RuleAccount {
   id: string;
@@ -132,6 +133,14 @@ export function ConversationRulesView({ rules, accounts, members }: { rules: Con
                   <IconButton label="Archivar" disabled={pending} onClick={() => archive(rule.id)}>
                     <Archive className="h-4 w-4" aria-hidden />
                   </IconButton>
+                  {/* La página ya pide `assignment.manage`, la misma clave que eliminar (Papelera, 00550). */}
+                  <DeleteButton
+                    entity="conversation_rule"
+                    id={rule.id}
+                    variant="icon"
+                    label="Eliminar"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400"
+                  />
                 </div>
               </div>
             </li>

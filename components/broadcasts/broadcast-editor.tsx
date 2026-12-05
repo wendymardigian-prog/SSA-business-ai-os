@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Check, Loader2, Mail, MessageCircle, Search, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -82,6 +83,8 @@ export function BroadcastEditor({
 }) {
   const router = useRouter();
   const [name, setName] = useState(draft.name);
+  // Lo que no se puede deshacer se confirma con el cuadro del sistema, no con el aviso del navegador.
+  const [ask, setAsk] = useState<{ title: string; message: string; label: string; go: () => void } | null>(null);
   const [channelId, setChannelId] = useState<string | null>(draft.channelId);
   const [params, setParams] = useState<Params>(draft.audienceParams);
   const [includePhoneOnly, setIncludePhoneOnly] = useState(draft.includePhoneOnly);
@@ -253,7 +256,10 @@ export function BroadcastEditor({
   }
 
   function remove() {
-    if (!window.confirm("¿Borrar este borrador? No se mandó nada todavía.")) return;
+    setAsk({ title: "Borrar el borrador", message: "No se mandó nada todavía. Se borra y no se puede deshacer.", label: "Borrar", go: doRemove });
+  }
+
+  function doRemove() {
     startDelete(async () => {
       const res = await deleteBroadcastAction(draft.id);
       if (res.ok) router.push("/dashboard/broadcasts");
@@ -609,6 +615,20 @@ export function BroadcastEditor({
           </div>
         )}
       </Step>
+      <ConfirmDialog
+        open={!!ask}
+        title={ask?.title ?? ""}
+        message={ask?.message ?? ""}
+        confirmLabel={ask?.label ?? "Confirmar"}
+        cancelLabel="Cancelar"
+        destructive
+        onConfirm={() => {
+          const go = ask?.go;
+          setAsk(null);
+          go?.();
+        }}
+        onCancel={() => setAsk(null)}
+      />
     </div>
   );
 }

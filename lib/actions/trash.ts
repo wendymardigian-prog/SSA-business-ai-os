@@ -49,6 +49,12 @@ const ROOT_TABLE: Record<TrashEntity, string> = {
   content_post: "public.content_posts",
   content_idea: "public.content_ideas",
   conversation: "public.conversations",
+  variant: "public.product_variants",
+  vendor: "public.vendors",
+  commission_rule: "public.commission_rules",
+  pillar: "public.content_pillars",
+  booking_category: "public.booking_categories",
+  conversation_rule: "public.conversation_assignment_rules",
 };
 
 type RpcResult = { data: unknown; error: { code?: string; message?: string } | null };

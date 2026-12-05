@@ -33,7 +33,7 @@ import { btnPrimary, btnSecondary } from "./ui";
 type Panel = { draft: RuleDraft; position: number };
 type Notice = { kind: "ok" | "error"; text: string };
 
-export function RulesScreen({ data, initialRole }: { data: RulesViewData; initialRole: string | null }) {
+export function RulesScreen({ data, initialRole, canDelete = false }: { data: RulesViewData; initialRole: string | null; /** Con `commissions.delete` (Papelera, 00550). */ canDelete?: boolean }) {
   const router = useRouter();
   const canManage = data.access === "manage";
   const [role, setRole] = useState<string | null>(initialRole);
@@ -187,6 +187,7 @@ export function RulesScreen({ data, initialRole }: { data: RulesViewData; initia
                     role={roleDef}
                     rules={views}
                     canManage={canManage}
+                    canDelete={canManage && canDelete}
                     busy={pending}
                     onReorder={saveOrder}
                     onSettled={() => router.refresh()}

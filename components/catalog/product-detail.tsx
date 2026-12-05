@@ -319,6 +319,15 @@ export function ProductDetail({
                             <Archive className="h-3.5 w-3.5" aria-hidden />
                           </button>
                         )}
+                        {canDelete && (
+                          <DeleteButton
+                            entity="variant"
+                            id={variant.id}
+                            variant="icon"
+                            label="Eliminar"
+                            className="rounded p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400 [&>svg]:h-3.5 [&>svg]:w-3.5"
+                          />
+                        )}
                         {pending && <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin text-muted-foreground" aria-hidden />}
                       </div>
                     </ClickableBox>

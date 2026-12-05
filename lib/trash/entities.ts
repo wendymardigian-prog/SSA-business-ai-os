@@ -22,6 +22,13 @@ export const TRASH_ENTITIES = {
   content_post: { key: "content.delete", singular: "la pieza", plural: "Piezas de contenido" },
   content_idea: { key: "content.delete", singular: "la idea", plural: "Ideas de contenido" },
   conversation: { key: "conversations.delete", singular: "la conversación", plural: "Conversaciones" },
+  // 00550: lo que nunca se usó. Lo usado se archiva.
+  variant: { key: "products.delete", singular: "la variante", plural: "Variantes de producto" },
+  vendor: { key: "expenses.delete", singular: "el proveedor", plural: "Proveedores" },
+  commission_rule: { key: "commissions.delete", singular: "la regla de comisión", plural: "Reglas de comisión" },
+  pillar: { key: "content.delete", singular: "el pilar", plural: "Pilares de contenido" },
+  booking_category: { key: "scheduling.manage_categories", singular: "la categoría", plural: "Áreas y tipos de agenda" },
+  conversation_rule: { key: "assignment.manage", singular: "la regla de asignación", plural: "Reglas de asignación" },
 } as const;
 
 export type TrashEntity = keyof typeof TRASH_ENTITIES;
