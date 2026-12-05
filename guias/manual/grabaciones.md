@@ -30,12 +30,11 @@ Lo que sale de cada grabación vuelve al resto del sistema: la memoria del conta
 ### Conectar tu Fathom
 
 1. Entrá a «Grabaciones» → «Mi Fathom» → «Conectar Fathom» e iniciá sesión con tu cuenta.
-2. Revisá los correos con los que grabás. Si grabás con otro correo además del de tu cuenta, cargalo ahí: si no, esas grabaciones no entran.
-3. En «Qué llamadas entran», elegí el modo:
-   - **«Automático»**: entra todo lo que grabás, cada 10 minutos.
+2. En «Qué llamadas entran», elegí el modo:
+   - **«Automático»**: entra todo lo que ve tu Fathom, cada 10 minutos.
    - **«Con reglas»**: entra solo lo que cumple las condiciones (el nombre contiene o no contiene una palabra, una duración mínima, con alguien de afuera del equipo).
    - **«Manual»**: no entra nada solo; las traés con «Importar».
-4. Opcional: elegí un área por defecto para tus grabaciones (por ejemplo, «Servicio» si solo atendés clientes).
+3. Opcional: elegí un área por defecto para tus grabaciones (por ejemplo, «Servicio» si solo atendés clientes).
 
 Al conectar entran los últimos 14 días. Lo anterior se trae con «Importar historial» (todo, o desde una fecha). La casilla «Clasificar con IA» del historial está apagada por defecto, porque cada grabación cuesta.
 
@@ -64,7 +63,8 @@ En «Agentes IA» → «Análisis de llamadas» → «Configuración» está la 
 
 ### Qué entra de Fathom
 
-- Entra **lo que grabó quien conectó**, con su correo de la cuenta del sistema, el de su cuenta de Fathom y los que cargó en «Mi Fathom». Lo que otra persona le comparte en Fathom no entra: cada quien conecta lo suyo.
+- Entra **todo lo que ve tu Fathom**: lo que grabaste, lo que te compartieron y, si tienen plan de equipo en Fathom, lo de tus compañeros. No hace falta cargar ningún correo.
+- Cada grabación queda a nombre de quien la grabó si es alguien del equipo (se lo reconoce por el correo con el que entra al sistema). Si la grabó alguien de afuera, queda a nombre de quien conectó.
 - **Con reglas, lo que no cumple no se guarda**, y se descarta antes de pedir la transcripción. Si a una grabación le falta un dato (por ejemplo, la duración), no cumple esa condición. Si después cambiás las reglas, lo descartado se recupera con «Importar».
 - **En manual no se consulta nada.** Al pasar de manual a automático, la consulta arranca en ese momento; lo anterior se trae con «Importar», así no se disparan automatizaciones de golpe.
 - Si Fathom falla o pide esperar, el sistema reintenta solo y la conexión no queda marcada con error por eso.
@@ -158,7 +158,7 @@ Dos disparadores: «Se analizó una llamada» (una grabación con contacto queda
 
 ### ¿Por qué no me aparece una llamada que grabé?
 
-Lo más común: grabaste con un correo que no está cargado en «Mi Fathom»; tu conexión está en «Manual» o «Con reglas» y la llamada no cumplía; o era de hace más de 14 días cuando conectaste (traela con «Importar historial»). También tarda hasta 10 minutos en entrar.
+Lo más común: tu conexión está en «Manual» o «Con reglas» y la llamada no cumplía; o era de hace más de 14 días cuando conectaste (traela con «Importar historial»). También tarda hasta 10 minutos en entrar.
 
 ### ¿Por qué esta grabación dice «No aplica» y no se analizó?
 

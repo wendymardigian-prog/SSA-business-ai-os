@@ -94,21 +94,22 @@ describe("runFathomHistoryImport", () => {
     expect(w.jobs.filter((j) => j.type === FATHOM_HISTORY_IMPORT_JOB)).toHaveLength(0);
   });
 
-  it("pide solo el rango y solo lo que grabo esa persona", async () => {
+  it("pide solo el rango, sin filtrar por quien grabo", async () => {
     const w = world({ state: newHistoryState({ runId: "run-1", from: "2026-01-01T12:00:00.000Z", before: BEFORE, now: NOW }) });
     const log: string[] = [];
     await runFathomHistoryImport(deps(w, fathom({ pages: { first: { items: [] } }, log })), payload());
     const url = new URL("https://x" + log[0]);
     expect(url.searchParams.get("created_after")).toBe("2026-01-01T12:00:00.000Z");
     expect(url.searchParams.get("created_before")).toBe(BEFORE);
-    expect(url.searchParams.getAll("recorded_by[]")).toEqual(["ana@negocio.io"]);
+    expect(url.searchParams.has("recorded_by[]")).toBe(false);
   });
 
-  it("lo que grabo otra persona no entra", async () => {
+  it("lo que grabo otra persona tambien entra (a nombre de quien conecto si no es del equipo)", async () => {
     const w = world();
-    await runFathomHistoryImport(deps(w, fathom({ pages: { first: { items: [meeting(1, "beto@negocio.io")] } }, log: [] })), payload());
-    expect(w.calls).toHaveLength(0);
-    expect(w.state()).toMatchObject({ status: "done", imported: 0 });
+    await runFathomHistoryImport(deps(w, fathom({ pages: { first: { items: [meeting(1, "cliente@afuera.com")] } }, log: [] })), payload());
+    expect(w.calls).toHaveLength(1);
+    expect(w.calls[0]).toMatchObject({ recorded_by_email: "cliente@afuera.com", imported_from_history: true });
+    expect(w.state()).toMatchObject({ status: "done", imported: 1 });
   });
 
   it("no pasa de 9 pedidos por vuelta, se reencola a +70 s y la vuelta siguiente sigue sin duplicar", async () => {

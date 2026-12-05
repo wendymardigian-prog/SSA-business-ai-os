@@ -22,7 +22,7 @@ vi.mock("@/lib/fathom/queue", () => queue);
 const history = vi.hoisted(() => ({ startHistoryImport: vi.fn(), resumeHistoryImport: vi.fn(), stopHistoryImport: vi.fn() }));
 vi.mock("@/lib/fathom/history-import", () => history);
 
-import { disconnectFathom, resumeFathomHistoryImport, saveFathomApp, saveFathomSettings, saveMyFathomEmails, syncFathomNow, startFathomHistoryImport, stopFathomHistoryImport } from "./fathom";
+import { disconnectFathom, resumeFathomHistoryImport, saveFathomApp, saveFathomSettings, syncFathomNow, startFathomHistoryImport, stopFathomHistoryImport } from "./fathom";
 import { validateFathomApp } from "@/lib/fathom/app-validation";
 
 const WS = "ws-1";
@@ -131,56 +131,6 @@ describe("syncFathomNow", () => {
     expect(r.ok).toBe(false);
     expect(guards.getPermissionAction).toHaveBeenCalledWith("calls.view");
     expect(queue.queueFathomSyncNow).not.toHaveBeenCalled();
-  });
-});
-
-describe("saveMyFathomEmails", () => {
-  const team = () => fakeDb(
-    {
-      "workspace_members:select": { data: [{ user_id: "user-ana", closer_emails: ["ana.vieja@gmail.com"] }, { user_id: "user-beto", closer_emails: [] }] },
-      "oauth_connections:select": { data: { id: "c1", status: "active" } },
-    },
-    { workspace_member_profiles: { data: [{ user_id: "user-ana", email: "ana@negocio.io" }, { user_id: "user-beto", email: "beto@negocio.io" }] } },
-  );
-
-  it("guarda SOLO en la fila de quien tiene la sesion, normalizado", async () => {
-    const db = team();
-    server.service = db.client;
-    const r = await saveMyFathomEmails(["ana.vieja@gmail.com", " ANA.Nueva@Gmail.com "]);
-    expect(r).toEqual({ ok: true, emails: ["ana.vieja@gmail.com", "ana.nueva@gmail.com"] });
-    const write = db.writesTo("workspace_members")[0];
-    expect(write.values).toEqual({ closer_emails: ["ana.vieja@gmail.com", "ana.nueva@gmail.com"] });
-    expect(write.filters).toEqual(expect.arrayContaining([expect.objectContaining({ column: "user_id", value: "user-ana" }), expect.objectContaining({ column: "workspace_id", value: WS })]));
-  });
-
-  it("al sumar un correo vuelve a mirar los ultimos dias", async () => {
-    const db = team();
-    server.service = db.client;
-    queue.queueFathomSyncNow.mockResolvedValue({ queued: true });
-    await saveMyFathomEmails(["ana.vieja@gmail.com", "ana.nueva@gmail.com"]);
-    expect(db.writesTo("oauth_connections")[0].values).toEqual({ sync_watermark: null, sync_cursor: null });
-    expect(queue.queueFathomSyncNow).toHaveBeenCalledWith(expect.anything(), "c1");
-  });
-
-  it("al quitar un correo no vuelve a consultar", async () => {
-    const db = team();
-    server.service = db.client;
-    await saveMyFathomEmails([]);
-    expect(db.writesTo("oauth_connections")).toHaveLength(0);
-    expect(queue.queueFathomSyncNow).not.toHaveBeenCalled();
-  });
-
-  it("rechaza un correo de otra persona, sin escribir", async () => {
-    const db = team();
-    server.service = db.client;
-    const r = await saveMyFathomEmails(["beto@negocio.io"]);
-    expect(r.ok).toBe(false);
-    expect(db.writes()).toHaveLength(0);
-  });
-
-  it("sin calls.view no hace nada", async () => {
-    guards.getPermissionAction.mockResolvedValue(null);
-    expect((await saveMyFathomEmails(["a@b.com"])).ok).toBe(false);
   });
 });
 

@@ -201,13 +201,22 @@ describe("syncFathomConnection", () => {
     expect(w.conn.sync_cursor).toBeNull();
   });
 
-  it("lo que grabo otra persona no guarda nada, aunque Fathom se lo muestre compartido", async () => {
+  it("entra todo lo que ve la conexion: lo de un companero queda a su nombre, lo de afuera a nombre de quien conecto", async () => {
     const w = world();
-    const f = fathom({ pages: { first: { items: [meeting(1, "setter@negocio.io"), meeting(2, "beto@negocio.io")] } }, log: [] });
+    const f = fathom({ pages: { first: { items: [meeting(1, "cliente@afuera.com"), meeting(2, "beto@negocio.io")] } }, log: [] });
     const r = await syncFathomConnection(baseDeps(w, f), CONN);
-    expect(r.ingested).toBe(0);
-    expect(r.skippedOtherRecorder).toBe(2);
-    expect(w.calls).toHaveLength(0);
+    expect(r.ingested).toBe(2);
+    expect(w.calls.find((c) => c.external_id === "1")).toMatchObject({ recorded_by_user_id: "user-ana", recorded_by_email: "cliente@afuera.com" });
+    expect(w.calls.find((c) => c.external_id === "2")).toMatchObject({ recorded_by_user_id: "user-beto", recorded_by_email: "beto@negocio.io" });
+  });
+
+  it("sin ningun correo cargado entra igual, a nombre de quien conecto", async () => {
+    const w = world({ noEmails: true });
+    const f = fathom({ pages: { first: { items: [meeting(1, "ana@otra-cuenta-de-fathom.com")] } }, log: [] });
+    const r = await syncFathomConnection(baseDeps(w, f), CONN);
+    expect(r.outcome).toBe("complete");
+    expect(r.ingested).toBe(1);
+    expect(w.calls[0]).toMatchObject({ recorded_by_user_id: "user-ana" });
   });
 
   it("reconoce a la persona por su otro correo y le asigna la llamada", async () => {
@@ -217,12 +226,12 @@ describe("syncFathomConnection", () => {
     expect(w.calls[0]).toMatchObject({ recorded_by_user_id: "user-ana", recorded_by_email: "ana.personal@gmail.com", source: "fathom", analysis_status: "classifying" });
   });
 
-  it("pide solo lo que grabo quien conecto (recorded_by[]) y desde la marca de agua menos 2 h", async () => {
+  it("no filtra por quien grabo (sin recorded_by[]) y pide desde la marca de agua menos 2 h", async () => {
     const w = world({ watermark: "2026-10-09T12:00:00Z" });
     const log: string[] = [];
     await syncFathomConnection(baseDeps(w, fathom({ pages: { first: { items: [] } }, log })), CONN);
     const url = new URL("https://x" + log[0]);
-    expect(url.searchParams.getAll("recorded_by[]").sort()).toEqual(["ana.personal@gmail.com", "ana@negocio.io"]);
+    expect(url.searchParams.has("recorded_by[]")).toBe(false);
     expect(url.searchParams.get("created_after")).toBe(new Date(new Date("2026-10-09T12:00:00Z").getTime() - WATERMARK_OVERLAP_MS).toISOString());
   });
 
@@ -306,10 +315,8 @@ describe("syncFathomConnection", () => {
     expect(log).toHaveLength(0);
   });
 
-  it("sin ningun correo conocido no pide nada; una conexion caida tampoco", async () => {
+  it("una conexion caida no pide nada", async () => {
     const log: string[] = [];
-    expect((await syncFathomConnection(baseDeps(world({ noEmails: true }), fathom({ pages: {}, log })), CONN)).outcome).toBe("no_emails");
-    expect(log).toHaveLength(0);
     const b = world({ status: "revoked" });
     expect((await syncFathomConnection(baseDeps(b, fathom({ pages: {}, log })), CONN)).outcome).toBe("inactive");
     expect(log).toHaveLength(0);

@@ -4,7 +4,7 @@ En el menú se llama **Grabaciones** y en la barra de arriba **Grabaciones de
 llamadas** (desde el 6/11/2026). Por dentro sigue siendo `calls` y la dirección
 sigue siendo `/dashboard/llamadas`.
 
-Cada persona con `calls.view` conecta su Fathom y lo que grabó entra solo: se vincula
+Cada persona con `calls.view` conecta su Fathom y todo lo que esa cuenta ve entra solo: se vincula
 al contacto y a la agenda, se clasifican, se analizan con la metodología del
 negocio (el SPSP), se pueden corregir sin perder lo que dijo la IA, y lo
 aprendido vuelve al negocio (dashboard, memoria del contacto, ideas de
@@ -45,8 +45,9 @@ Una sola tabla nueva: **`calls`**. Todo lo demás son columnas y funciones.
   (`last_synced_at`, `sync_watermark`, `sync_cursor`, `sync_last_error`) y el
   candado del refresh token (`claim_oauth_refresh`, `release_oauth_refresh`: el
   refresh token de Fathom es de UN SOLO USO).
-- `workspace_members` suma `closer_emails` (los otros correos con los que la
-  persona graba en Fathom, los carga ella).
+- `workspace_members` suma `closer_emails` (otros correos de la persona). Desde
+  el 5/12/2026 ya no se cargan en pantalla; los que estaban se siguen usando para
+  saber quién del equipo grabó cada reunión.
 - `oauth_connections.history_import` y `calls.imported_from_history` (00297): ver
   "Importar el historial".
 - `audit_log` suma `actor_type` y `actor_label` (00144): quién hizo cada cosa,
@@ -63,7 +64,7 @@ Migraciones: **00144 a 00149**. Cada una tiene en su cabecera cómo volver atrá
 (`own` | `all`). El Member de sistema tiene `calls.view` con alcance `own`.
 
 - **Ver**: la lista, la ficha, el dashboard y la sección del contacto, según el
-  alcance. También conectar el propio Fathom, cargar sus correos e importar su
+  alcance. También conectar el propio Fathom, elegir qué entra e importar su
   historial. Desconectarse lo puede cualquier miembro, también si perdió el permiso.
 - **Editar**: cambiar el área y el tipo, marcar "no se presentó", vincular, analizar, corregir, regenerar, resumir,
   mandar a Conocimiento, importar.
@@ -90,16 +91,22 @@ Migraciones: **00144 a 00149**. Cada una tiene en su cabecera cómo volver atrá
 
 ### Qué entra
 
-Entra lo que **grabó quien conectó**, a su nombre, con estos correos
-(`recorderEmailsFor`, `lib/fathom/recorder-emails.ts`): el de su cuenta del sistema,
-el de su cuenta de Fathom si se conoce y los que cargó en Mi Fathom. Lo que le
-comparten en Fathom no entra: cada persona conecta lo suyo. Si su rol pierde
-`calls.view`, la consulta se saltea y vuelve a andar si lo recupera.
+Entra **todo lo que ve la conexión** (5/12/2026): lo que grabó la persona, lo que le
+compartieron y, con plan de equipo en Fathom, lo que grabaron sus compañeros. No se
+pide `recorded_by[]` ni se le pide a nadie que cargue con qué correo graba: antes, si
+el correo de Fathom no era el del sistema y nadie lo cargaba, no entraba nada.
+Las reglas de la conexión (abajo) siguen filtrando. Si su rol pierde `calls.view`, la
+consulta se saltea y vuelve a andar si lo recupera.
 
-`/users/me` **no está en la documentación de Fathom**, así que el correo de la cuenta
-puede no llegar nunca. Por eso Mi Fathom muestra los correos en uso: si alguien graba
-con otro y no lo carga, sus llamadas no entran. Al sumar un correo, la próxima consulta
-vuelve a mirar los últimos 14 días.
+**A nombre de quién queda** (`attributeRecorder`, `lib/fathom/recorder-emails.ts`): de la
+persona del equipo cuyo correo (el de su cuenta del sistema o uno de `closer_emails`)
+coincide con el de quien grabó; si no coincide ninguno, de quien conectó. Así, si dos
+conexiones ven la misma reunión, queda a nombre de la misma persona gane la que gane
+(una reunión es una sola fila por `external_id`).
+
+`/users/me` **no está en la documentación de Fathom** y Fathom no dice de quién es la
+cuenta conectada: un compañero que graba con un correo distinto al de su ingreso queda
+como «quien conectó». Lo que no entró antes del cambio se trae con Importar historial.
 
 ## Qué importa cada conexión (00304, 6/11/2026)
 

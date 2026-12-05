@@ -1,22 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { cleanRecorderEmails, normalizeFathomEmail, recorderEmailsFor, teamEmailsOf, validateRecorderEmails } from "./recorder-emails";
+import { attributeRecorder, cleanRecorderEmails, normalizeFathomEmail, teamEmailsOf } from "./recorder-emails";
 
 const ana = { userId: "u-ana", email: "ana@negocio.io", extraEmails: [" Ana.Personal@Gmail.com "] };
 const beto = { userId: "u-beto", email: "beto@negocio.io", extraEmails: ["beto.personal@gmail.com"] };
 
-describe("recorderEmailsFor", () => {
-  it("junta el correo de la cuenta, el de Fathom y los que cargo la persona, sin repetir", () => {
-    expect(recorderEmailsFor(ana, "ana@fathom.com")).toEqual(["ana@negocio.io", "ana@fathom.com", "ana.personal@gmail.com"]);
-    expect(recorderEmailsFor(ana, "ana@negocio.io")).toEqual(["ana@negocio.io", "ana.personal@gmail.com"]);
+describe("attributeRecorder", () => {
+  it("lo que grabo alguien del equipo queda a su nombre (por su correo o uno de los suyos)", () => {
+    expect(attributeRecorder("beto@negocio.io", [ana, beto], "u-ana")).toBe("u-beto");
+    expect(attributeRecorder(" BETO.Personal@gmail.com", [ana, beto], "u-ana")).toBe("u-beto");
   });
 
-  it("la etiqueta de la conexion puede no ser un correo: se ignora", () => {
-    expect(recorderEmailsFor(ana, "Cuenta de Fathom")).toEqual(["ana@negocio.io", "ana.personal@gmail.com"]);
-    expect(recorderEmailsFor(ana, null)).toEqual(["ana@negocio.io", "ana.personal@gmail.com"]);
+  it("lo que grabo quien conecto queda a su nombre", () => {
+    expect(attributeRecorder("ana.personal@gmail.com", [ana, beto], "u-ana")).toBe("u-ana");
   });
 
-  it("sin ningun correo devuelve una lista vacia", () => {
-    expect(recorderEmailsFor({ userId: "u", email: null, extraEmails: [] })).toEqual([]);
+  it("lo grabado con un correo que no es de nadie del equipo queda a nombre de quien conecto", () => {
+    expect(attributeRecorder("ana@fathom-otra-cuenta.com", [ana, beto], "u-ana")).toBe("u-ana");
+    expect(attributeRecorder("cliente@afuera.com", [ana, beto], "u-beto")).toBe("u-beto");
+  });
+
+  it("sin correo, o con algo que no es un correo, queda a nombre de quien conecto", () => {
+    expect(attributeRecorder(null, [ana, beto], "u-ana")).toBe("u-ana");
+    expect(attributeRecorder("Cuenta de Fathom", [ana, beto], "u-ana")).toBe("u-ana");
+  });
+
+  it("un correo de dos personas: gana quien conecto si es una de ellas", () => {
+    const anaDos = { userId: "u-ana2", email: "compartido@negocio.io", extraEmails: [] };
+    const betoDos = { ...beto, extraEmails: ["compartido@negocio.io"] };
+    expect(attributeRecorder("compartido@negocio.io", [anaDos, betoDos], "u-beto")).toBe("u-beto");
+    expect(attributeRecorder("compartido@negocio.io", [anaDos, betoDos], "u-otro")).toBe("u-ana2");
   });
 });
 
@@ -34,30 +46,5 @@ describe("normalizacion", () => {
     expect(normalizeFathomEmail("nada")).toBeNull();
     expect(normalizeFathomEmail(3)).toBeNull();
     expect(cleanRecorderEmails(["nada", 3, "a@b.com", "A@B.com"])).toEqual(["a@b.com"]);
-  });
-});
-
-describe("validateRecorderEmails", () => {
-  it("acepta correos propios nuevos", () => {
-    expect(validateRecorderEmails("u-ana", ["ana.otro@gmail.com"], [ana, beto])).toEqual({ ok: true, emails: ["ana.otro@gmail.com"] });
-  });
-
-  it("rechaza el correo de la cuenta de otra persona, sin decir de quien es", () => {
-    const r = validateRecorderEmails("u-ana", ["beto@negocio.io"], [ana, beto]);
-    expect(r).toEqual({ ok: false, error: "beto@negocio.io ya es de otra persona del equipo" });
-  });
-
-  it("rechaza un correo que cargo otra persona", () => {
-    expect(validateRecorderEmails("u-ana", ["Beto.Personal@gmail.com"], [ana, beto]).ok).toBe(false);
-  });
-
-  it("no se choca con sus propios correos", () => {
-    expect(validateRecorderEmails("u-ana", ["ana.personal@gmail.com"], [ana, beto]).ok).toBe(true);
-  });
-
-  it("acepta hasta 5 y rechaza 6", () => {
-    const seis = ["a@x.com", "b@x.com", "c@x.com", "d@x.com", "e@x.com", "f@x.com"];
-    expect(validateRecorderEmails("u-ana", seis.slice(0, 5), [ana, beto]).ok).toBe(true);
-    expect(validateRecorderEmails("u-ana", seis, [ana, beto]).ok).toBe(false);
   });
 });
