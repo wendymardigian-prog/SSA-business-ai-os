@@ -14,6 +14,7 @@ import { effectiveServiceStart } from "@/lib/sales/service-start-effective";
 import { contractLinkValues, type ContractPayment } from "@/lib/sales/contract";
 import { loadCatalogDescriptions } from "@/lib/catalog/descriptions";
 import type { ContractLinkContext } from "./variables";
+import { loadContractServiceValues } from "@/lib/services/contract-values"; // @plantilla-quitar(servicios)
 
 type Db = SupabaseClient<Database>;
 
@@ -38,7 +39,7 @@ async function loadSalePayments(service: Db, workspaceId: string, saleId: string
 export async function loadContractLinkContext(
   service: Db,
   workspaceId: string,
-  link: { contactId: string; saleId: string | null },
+  link: { contactId: string; saleId: string | null; serviceId?: string | null },
 ): Promise<ContractLinkContext> {
   const [{ data: contact }, { data: sale }, { data: workspace }] = await Promise.all([
     service.from("contacts").select("display_name, email, phone").eq("id", link.contactId).eq("workspace_id", workspaceId).is("deleted_at", null).maybeSingle(),
@@ -62,5 +63,17 @@ export async function loadContractLinkContext(
     : [undefined, null, null];
   // Si la venta ya tiene su servicio, `{{venta.inicio_servicio}}` es la fecha del servicio, no la prevista de la venta.
   const serviceStart = sale ? effectiveServiceStart(sale.service_starts_at, linkedService).date : null;
-  return contractLinkValues(sale ? { ...sale, service_starts_at: serviceStart, payments, descriptions } : null, contact ?? null, workspace?.timezone || "UTC");
+  const values = contractLinkValues(sale ? { ...sale, service_starts_at: serviceStart, payments, descriptions } : null, contact ?? null, workspace?.timezone || "UTC");
+  // `{{servicio.*}}`: el servicio de la venta (o el del link), o lo que se sabe con la venta si todavía no existe.
+  // @plantilla-desde(servicios)
+  if (sale && link.saleId) {
+    values.servicio = await loadContractServiceValues(service, workspaceId, {
+      serviceId: linkedService?.id ?? link.serviceId ?? null,
+      saleId: link.saleId,
+      serviceStart,
+      productSnapshot: sale.product_snapshot,
+    });
+  }
+  // @plantilla-hasta(servicios)
+  return values;
 }

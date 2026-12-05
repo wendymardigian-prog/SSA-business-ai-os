@@ -126,6 +126,18 @@ const KNOWN_LABELS: Record<string, string> = {
   "reaction.emoji": "Reacción",
   "poll.question": "Pregunta de la encuesta",
   "poll.selected": "Opción elegida",
+  // El servicio (el del flujo de Servicios, o el vigente de la persona: `lib/services/variables-load.ts`).
+  "service.product": "Producto del servicio",
+  "service.variant": "Variante del servicio",
+  "service.product_description": "Descripción del producto",
+  "service.variant_description": "Descripción de la variante",
+  "service.start": "Fecha de inicio",
+  "service.end": "Fecha de fin",
+  "service.duration": "Duración",
+  "service.owner": "Responsable",
+  "service.status_label": "Estado del servicio",
+  "service.days_left": "Días que faltan para terminar",
+  "service.phase": "Fase en curso",
 };
 
 export interface VariableLabelSources {

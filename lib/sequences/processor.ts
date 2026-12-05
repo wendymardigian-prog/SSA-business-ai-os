@@ -18,6 +18,7 @@ import { aiLanguageStyle } from "@/lib/ai/language-style";
 import { canSendEmailTo, type EmailPauseReason } from "@/lib/email/subscription";
 import { sequenceStepEmailCategory } from "@/lib/email/categories";
 import { loadLanguageStyle } from "@/lib/ai/language-style-load";
+import { loadServiceVariables, mergeServiceVariables } from "@/lib/services/variables-load"; // @plantilla-quitar(servicios)
 
 /**
  * El procesador de secuencias. Lo llama el cron cada minuto.
@@ -351,13 +352,16 @@ async function deliverStep(
     .eq("id", enrollment.contact_id)
     .maybeSingle();
 
-  const variables = stepVariables(contact ?? {});
+  let variables = stepVariables(contact ?? {});
+  // Las del servicio vigente de la persona (`{{service.start}}`, `{{service.owner}}`…), sin ids. Nunca frena el paso.
+  const service = await loadServiceVariables(supabase, { workspaceId, contactId: enrollment.contact_id }); // @plantilla-quitar(servicios)
+  if (service) variables = mergeServiceVariables(variables, service, "existing-wins", { withIds: false }); // @plantilla-quitar(servicios)
 
   // El paso "Recurso": un recurso de la banca, por el mismo camino que el nodo
   // de los flows. Lo que el canal no acepta (un archivo por Instagram, un audio
   // por email) se saltea con su motivo en vez de salir roto.
   if (step.type === "asset") {
-    const result = await deliverAsset(supabase, { assetId: step.assetId ?? "", caption: step.caption ?? null, context });
+    const result = await deliverAsset(supabase, { assetId: step.assetId ?? "", caption: step.caption ?? null, context, variables });
     if (result.ok) return "sent";
     if (result.status === "deferred") return { deferred: result.retryAt };
 

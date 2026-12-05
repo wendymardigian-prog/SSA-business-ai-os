@@ -1,0 +1,15 @@
+{
+  "_comment": "Fin de un servicio con la duración de la variante. Gemela: app_servicio.svc_create_service (00547, v_end). Si cambia la regla de la base, cambia serviceEndFromDuration y se suma el caso.",
+  "cases": [
+    { "name": "30 días", "start": "2026-12-03", "type": "days", "value": 30, "end": "2027-01-01" },
+    { "name": "1 día", "start": "2026-12-03", "type": "days", "value": 1, "end": "2026-12-03" },
+    { "name": "3 semanas", "start": "2026-12-03", "type": "weeks", "value": 3, "end": "2026-12-23" },
+    { "name": "6 meses", "start": "2026-12-03", "type": "months", "value": 6, "end": "2027-06-02" },
+    { "name": "1 mes desde el 31 de enero (como Postgres)", "start": "2027-01-31", "type": "months", "value": 1, "end": "2027-02-27" },
+    { "name": "12 meses en año bisiesto", "start": "2028-02-29", "type": "months", "value": 12, "end": "2029-02-27" },
+    { "name": "de por vida", "start": "2026-12-03", "type": "lifetime", "value": null, "end": null },
+    { "name": "sin cantidad", "start": "2026-12-03", "type": "months", "value": null, "end": null },
+    { "name": "sin inicio", "start": null, "type": "months", "value": 6, "end": null },
+    { "name": "tipo desconocido", "start": "2026-12-03", "type": "years", "value": 1, "end": null }
+  ]
+}

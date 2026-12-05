@@ -29,6 +29,7 @@ import { formVariables } from "@/lib/forms/automation/variables";
 import { formVariableSchema } from "@/lib/forms/automation/variable-schema";
 import type { FormWithFields } from "@/lib/forms/automation/trigger-config";
 import type { FormField } from "@/lib/forms/fields";
+import { SERVICE_HINT_KEY } from "@/lib/services/variables-load"; // @plantilla-quitar(servicios)
 
 type Db = SupabaseClient<Database>;
 
@@ -45,6 +46,8 @@ interface LoadedSubmission {
     contact_created: boolean;
   };
   form: { id: string; name: string; type: string; slug: string; category: string | null };
+  /** La venta y el servicio del link firmado con que se respondió (validados por la base), o null. */
+  links: { saleId: string | null; serviceId: string | null };
 }
 
 /** La respuesta y su formulario. `null` si ya no existe (el evento queda sin disparar, no falla). */
@@ -52,7 +55,7 @@ async function loadSubmission(db: Db, submissionId: string): Promise<LoadedSubmi
   if (!submissionId) return null;
   const { data: row } = await db
     .from("form_submissions")
-    .select("id, form_id, form_version_id, answers, score, nps_category, contact_created, created_at")
+    .select("id, form_id, form_version_id, answers, score, nps_category, contact_created, created_at, sale_id, service_id")
     .eq("id", submissionId)
     .maybeSingle();
   if (!row) return null;
@@ -71,6 +74,7 @@ async function loadSubmission(db: Db, submissionId: string): Promise<LoadedSubmi
     versionId: row.form_version_id,
     row: { id: row.id, created_at: row.created_at, answers, score: row.score, nps_category: row.nps_category, contact_created: row.contact_created },
     form: { id: form.id, name: form.name, type: form.type, slug: form.slug, category },
+    links: { saleId: (row as { sale_id?: string | null }).sale_id ?? null, serviceId: (row as { service_id?: string | null }).service_id ?? null },
   };
 }
 
@@ -149,7 +153,12 @@ for (const type of FORM_TRIGGER_TYPES) {
       if (!loaded) return {};
       const publicBase = await loadPublicBaseUrl(args.supabase, args.event.workspace_id);
       const fieldKeys = await versionFieldKeys(args.supabase, loaded.versionId);
-      return { ...formVariables({ form: loaded.form, submission: loaded.row, fieldKeys, baseUrl: appUrl(), publicBaseUrl: publicBase }) };
+      return {
+        ...formVariables({ form: loaded.form, submission: loaded.row, fieldKeys, baseUrl: appUrl(), publicBaseUrl: publicBase }),
+        // Para `{{service.*}}`: el servicio (o la venta) del link firmado con que se respondió, en vez del vigente. Solo
+        // elige de dónde leer: no cambia con qué se firman los `{{form_link.*}}` del flujo.
+        ...(loaded.links.serviceId || loaded.links.saleId ? { [SERVICE_HINT_KEY]: loaded.links } : {}), // @plantilla-quitar(servicios)
+      };
     },
   });
 }

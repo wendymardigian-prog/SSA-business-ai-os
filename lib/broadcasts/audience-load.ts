@@ -22,6 +22,7 @@ import {
   type Classification,
   type ReachSummary,
 } from "./audience";
+import { loadServiceVariablesForContacts, withoutIds } from "@/lib/services/variables-load"; // @plantilla-quitar(servicios)
 
 type Client = SupabaseClient<Database>;
 
@@ -161,6 +162,8 @@ async function loadWhatsappLinks(service: Client, channelId: string, contactIds:
 export interface RenderData {
   contact: { display_name: string | null; email: string | null; phone: string | null; whatsapp_phone: string | null };
   customValues: Record<string, string | null>;
+  /** Las variables de su servicio vigente (`service: {...}`), si se pidieron y tiene uno. */
+  service?: Record<string, unknown> | null;
 }
 
 /** Los datos que usan las variables del mensaje, para estos contactos (con el cliente de servicio, ya validados). */
@@ -169,6 +172,8 @@ export async function loadRenderData(
   workspaceId: string,
   contactIds: string[],
   customFields: readonly CustomFieldRef[],
+  /** Leer también el servicio vigente de cada uno: solo si el mensaje usa `{{service.*}}` (`usesServiceVariables`). */
+  options: { withService?: boolean } = {},
 ): Promise<Map<string, RenderData>> {
   const out = new Map<string, RenderData>();
   if (contactIds.length === 0) return out;
@@ -190,6 +195,17 @@ export async function loadRenderData(
       const entry = out.get(v.contact_id);
       if (slug && entry) entry.customValues[slug] = v.value;
     }
+    // @plantilla-desde(servicios)
+    if (options.withService) {
+      // Nunca lanza: sin servicio (o si la lectura falla) la variable queda vacía o con su respaldo.
+      const services = await loadServiceVariablesForContacts(service, workspaceId, ids);
+      for (const [contactId, vars] of services) {
+        const entry = out.get(contactId);
+        const nested = (vars as { service?: unknown }).service;
+        if (entry && nested && typeof nested === "object") entry.service = withoutIds({ service: nested }).service as Record<string, unknown>;
+      }
+    }
+    // @plantilla-hasta(servicios)
   }
   return out;
 }

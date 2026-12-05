@@ -21,6 +21,7 @@ import { parseUpsertContactConfig } from "@/lib/webhooks/upsert-config";
 import { webhookContactKey } from "@/lib/webhooks/trigger-config";
 import { seedBuiltContactVariables } from "../contact-variables";
 import { loadContactVariables } from "../contact-variables-load";
+import { loadServiceVariables, mergeServiceVariables } from "@/lib/services/variables-load"; // @plantilla-quitar(servicios)
 
 export type UpsertContactNodeData = Record<string, unknown> & { label?: string };
 
@@ -85,6 +86,11 @@ async function refreshContactVariables(supabase: SupabaseClient<Database>, conte
   }
   const seeded = seedBuiltContactVariables(rest, loaded.built, "fresh-wins");
   vars.contact = { ...(seeded.contact as Record<string, unknown>), id: contactId };
+  // @plantilla-desde(servicios)
+  // Y las de su servicio vigente (`{{service.*}}`), sin ids: el flujo no eligió ningún servicio.
+  const service = await loadServiceVariables(supabase, { workspaceId: context.workspaceId, contactId });
+  if (service) Object.assign(vars, mergeServiceVariables(vars, service, "fresh-wins", { withIds: false }));
+  // @plantilla-hasta(servicios)
 }
 
 /** Lo que queda anotado en el historial del envío cuando «una sola vez por contacto» frena la corrida. */

@@ -32,7 +32,9 @@ Pantalla: Bandeja → **Broadcasts** (`/dashboard/broadcasts`). Permiso:
      de baja (`withUnsubscribe`).
 3. **El mensaje.** Variables del contacto, del negocio y de los campos
    personalizados (`{{contact.first_name}}`, `{{workspace.name}}`,
-   `{{custom.<slug>}}`), con **valor de respaldo** (`{{contact.first_name|amigo}}`).
+   `{{custom.<slug>}}`), con **valor de respaldo** (`{{contact.first_name|amigo}}`). Desde el 5/12/2026, también las del
+   servicio vigente de cada persona (`{{service.end}}`, `{{service.owner}}`…): se leen solo si el mensaje las usa
+   (`usesServiceVariables`), en lote (`loadServiceVariablesForContacts`).
    En email, un respaldo vacío saluda bien en los dos casos: `Hola, {{contact.first_name|}}.`
    da «Hola, Ana.» o «Hola.». Y un **texto de vista previa** opcional (el preheader, la línea
    que la bandeja muestra al lado del asunto, `broadcasts.email_preheader`), también con variables.

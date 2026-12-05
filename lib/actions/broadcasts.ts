@@ -11,7 +11,7 @@ import { loadRenderData, resolveAudience, sanitizeAudienceParams } from "@/lib/b
 import { SKIP_REASON_LABELS, type AudienceSkipReason } from "@/lib/broadcasts/audience";
 import type { AudiencePreview, MessagePreview } from "@/lib/broadcasts/preview-types";
 import { resolveUnsubscribeLink } from "@/lib/email/unsubscribe";
-import { broadcastVariables, cleanVariants, pickVariant, renderChatMessage, renderEmail } from "@/lib/broadcasts/render";
+import { broadcastVariables, cleanVariants, pickVariant, renderChatMessage, renderEmail, usesServiceVariables } from "@/lib/broadcasts/render";
 import {
   cancelBroadcast,
   createBroadcastDraft,
@@ -150,13 +150,14 @@ export async function previewBroadcastMessage(input: {
       sampleSize: 400,
     });
     const sendable = audience.sample.filter((s) => s.classification.ok).slice(0, 200);
-    const data = await loadRenderData(service, ctx.workspace.id, sendable.map((s) => s.contactId), audience.customFields);
+    const withService = usesServiceVariables([...variants, input.emailSubject, input.emailPreheader]);
+    const data = await loadRenderData(service, ctx.workspace.id, sendable.map((s) => s.contactId), audience.customFields, { withService });
     const samples: MessagePreview["samples"] = [];
     let missingCount = 0;
     for (const s of sendable) {
       const d = data.get(s.contactId);
       if (!d) continue;
-      const vars = broadcastVariables(d.contact, { name: ctx.workspace.name }, audience.customFields, d.customValues);
+      const vars = broadcastVariables(d.contact, { name: ctx.workspace.name }, audience.customFields, d.customValues, d.service ?? null);
       // La misma semilla que al poner en cola: a cada contacto le toca la misma variante que va a recibir.
       const variant = pickVariant(`${input.broadcastId}:${s.contactId}`, variants.length);
       const r =

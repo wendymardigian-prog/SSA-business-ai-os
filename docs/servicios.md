@@ -309,3 +309,11 @@ node scripts/verify-auth-settings.mjs                 # el registro público (pa
 
 Mismas reglas que los demás: crean y limpian sus datos (`zz-test-`), de a uno y con el candado
 `/private/tmp/ssa-verify.lock`.
+
+## Variables del servicio en los mensajes (5/12/2026)
+
+`{{service.*}}` (automatizaciones, secuencias, broadcasts, correo de la copia del contrato) y `{{servicio.*}}` (texto del
+contrato): inicio y fin legibles, duración, responsable, estado en palabras y días que faltan. Núcleo puro en
+`lib/services/variables.ts` (servicio vigente, fin por duración —gemela de `svc_create_service`, casos en
+`service-end.cases.json`—, textos), lector en `lib/services/variables-load.ts` (nunca lanza; filtra por workspace) y el
+contrato en `lib/services/contract-values.ts`. Detalle en docs/flow-registry.md y docs/formularios.md.

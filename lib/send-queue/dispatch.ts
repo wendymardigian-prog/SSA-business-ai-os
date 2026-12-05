@@ -31,7 +31,7 @@ import { pauseLane } from "./lane-pause";
 import { loadBroadcastChannel, type BroadcastChannel } from "@/lib/broadcasts/channels";
 import { loadRenderData } from "@/lib/broadcasts/audience-load";
 import { filterValues, parseContactListFilters } from "@/lib/contacts/list-query";
-import { broadcastVariables, cleanVariants, renderChatMessage, renderEmail } from "@/lib/broadcasts/render";
+import { broadcastVariables, cleanVariants, renderChatMessage, renderEmail, usesServiceVariables } from "@/lib/broadcasts/render";
 import type { SendSkipReason } from "@/lib/broadcasts/audience";
 import type { SearchParams } from "@/lib/url-params";
 import { combinePolicies, paceDecision, parseBroadcastPace, pickGapSeconds, type LaneCounts, type SendPolicy } from "./pace";
@@ -396,10 +396,11 @@ async function deliver(service: Client, ctx: LaneContext, b: Broadcast, r: Recip
     }
 
     const { data: fields } = await service.from("custom_field_definitions").select("id, slug, name, type").eq("workspace_id", ctx.workspaceId).is("deleted_at", null);
-    const data = (await loadRenderData(service, ctx.workspaceId, [r.contact_id], fields ?? [])).get(r.contact_id);
-    if (!data) return { kind: "skipped", reason: "deleted" };
-    const variables = broadcastVariables(data.contact, { name: ctx.workspaceName }, fields ?? [], data.customValues);
     const variants = cleanVariants(b.message_variants);
+    const withService = usesServiceVariables([...variants, b.email_subject, b.email_preheader]);
+    const data = (await loadRenderData(service, ctx.workspaceId, [r.contact_id], fields ?? [], { withService })).get(r.contact_id);
+    if (!data) return { kind: "skipped", reason: "deleted" };
+    const variables = broadcastVariables(data.contact, { name: ctx.workspaceName }, fields ?? [], data.customValues, data.service ?? null);
 
     if (ctx.channel.kind === "email") return await deliverEmail(ctx, b, r, contact.email, variants, variables);
     return await deliverWhatsapp(service, ctx, b, r, variants, variables);

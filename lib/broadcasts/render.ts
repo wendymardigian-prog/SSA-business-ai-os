@@ -4,7 +4,7 @@
  *
  * - Variables del contacto, del negocio y de los campos personalizados:
  *   `{{contact.first_name}}`, `{{workspace.name}}`, `{{custom.<slug>}}` (o `{{contact.custom.<slug>}}`, como en las
- *   automatizaciones).
+ *   automatizaciones), y las del servicio vigente de la persona (`{{service.start}}`, `{{service.owner}}`…).
  * - Valor de respaldo: `{{contact.first_name|amigo}}` usa "amigo" si el dato
  *   está vacío. Sin respaldo, un dato vacío deja un hueco y se cuenta en
  *   `missing` (el broadcast puede saltear a ese contacto).
@@ -25,12 +25,14 @@ import { EMPTY_NAME_MARK, NAME_PATHS, tidyEmptyNames } from "@/lib/templates/fal
 import { displayCustomValue } from "@/lib/custom-fields";
 import { dropDanglingComma, escapeHtml, finalizeEmailHtml, isHtmlTemplate, mapHrefVariables, urlParamValue, withPreheader } from "@/lib/email/html";
 import { protectUnsubscribeVariable } from "@/lib/email/unsubscribe";
+import { SERVICE_MESSAGE_VARIABLES } from "@/lib/services/automation"; // @plantilla-quitar(servicios)
 
 export const MAX_VARIANTS = 5;
 export const MAX_VARIANT_LENGTH = 4000;
 
 /** Las raíces que resuelve un broadcast. Lo demás no se toca. */
 const ROOTS = new Set(["contact", "workspace", "custom"]);
+ROOTS.add("service"); // @plantilla-quitar(servicios)
 
 const TOKEN = /\{\{\s*([\w-]+(?:\.[\w-]+)*)\s*(?:\|([^{}]*))?\}\}/g;
 
@@ -42,9 +44,16 @@ export const BROADCAST_CONTACT_VARIABLES = [
   "workspace.name",
 ] as const;
 
-/** Las variables que ofrece el editor: las fijas y una por campo personalizado. */
+/** Las variables que ofrece el editor: las fijas, una por campo personalizado y las del servicio vigente de la persona. */
 export function broadcastVariableList(customFields: readonly { slug: string }[]): string[] {
-  return [...BROADCAST_CONTACT_VARIABLES, ...customFields.map((f) => `custom.${f.slug}`)];
+  const list: string[] = [...BROADCAST_CONTACT_VARIABLES, ...customFields.map((f) => `custom.${f.slug}`)];
+  list.push(...SERVICE_MESSAGE_VARIABLES); // @plantilla-quitar(servicios)
+  return list;
+}
+
+/** ¿Algún texto usa `{{service.*}}`? Solo entonces se lee el servicio de cada destinatario. */
+export function usesServiceVariables(texts: ReadonlyArray<string | null | undefined>): boolean {
+  return texts.some((t) => typeof t === "string" && /\{\{\s*service\./.test(t));
 }
 
 export interface RenderContact {
@@ -65,6 +74,8 @@ export function broadcastVariables(
   workspace: { name: string | null },
   customFields: readonly RenderCustomField[] = [],
   customValues: Readonly<Record<string, string | null>> = {},
+  /** Las del servicio vigente (`service: {...}`, `lib/services/variables-load.ts`), o null. */
+  service: Readonly<Record<string, unknown>> | null = null,
 ): Record<string, unknown> {
   const realName = contact.display_name && !isGreetingPlaceholder(contact.display_name) ? contact.display_name.trim() : "";
   const custom: Record<string, string> = {};
@@ -81,6 +92,7 @@ export function broadcastVariables(
     },
     workspace: { name: workspace.name ?? "" },
     custom,
+    ...(service ? { service } : {}),
   };
 }
 

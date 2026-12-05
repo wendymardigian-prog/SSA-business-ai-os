@@ -6,7 +6,7 @@
  *
  * Variables: las mismas que en los correos de las automatizaciones (`{{contact.first_name}}`, `{{contact.name}}`,
  * `{{contact.email}}`, `{{workspace.name}}`, con respaldo `{{x|y}}`), más `{{contract.title}}` y
- * `{{contract.signed_at}}`, y `{{form_link.<slug>}}`: el link personal a otro formulario, firmado con el contacto, el
+ * `{{contract.signed_at}}`, las del servicio (`{{service.start}}`, `{{service.owner}}`…), y `{{form_link.<slug>}}`: el link personal a otro formulario, firmado con el contacto, el
  * servicio y la venta de la firma (lo resuelve `resolveFormLinkVariables`, que consulta la base: no vive acá).
  *
  * Los valores se pegan escapados en un cuerpo HTML (`interpolateHtml`) y el resultado se limpia con la lista blanca de
@@ -26,6 +26,14 @@ export const COPY_EMAIL_VARIABLES: ReadonlyArray<{ key: string; label: string }>
   { key: "workspace.name", label: "Nombre del negocio" },
   { key: "contract.title", label: "Título del contrato" },
   { key: "contract.signed_at", label: "Fecha de la firma" },
+  { key: "service.product", label: "Producto del servicio" }, // @plantilla-quitar(servicios)
+  { key: "service.variant", label: "Variante del servicio" }, // @plantilla-quitar(servicios)
+  { key: "service.start", label: "Inicio del servicio" }, // @plantilla-quitar(servicios)
+  { key: "service.end", label: "Fin del servicio" }, // @plantilla-quitar(servicios)
+  { key: "service.duration", label: "Duración del servicio" }, // @plantilla-quitar(servicios)
+  { key: "service.owner", label: "Responsable del servicio" }, // @plantilla-quitar(servicios)
+  { key: "service.status_label", label: "Estado del servicio" }, // @plantilla-quitar(servicios)
+  { key: "service.days_left", label: "Días que faltan para terminar" }, // @plantilla-quitar(servicios)
 ];
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -41,6 +49,8 @@ export interface CopyEmailFacts {
   signedAtText: string;
   serviceId: string | null;
   saleId: string | null;
+  /** Los datos del servicio para `{{service.start}}`, `{{service.owner}}`… (sin el id), o null. */
+  service?: Readonly<Record<string, unknown>> | null;
 }
 
 /** Las variables del correo. `service` y `sale` van anidados: de ahí los lee el link firmado (`linkIdsFromVariables`). */
@@ -52,7 +62,8 @@ export function copyEmailVariables(facts: CopyEmailFacts): Record<string, unknow
     workspace: { name: facts.workspaceName ?? "" },
     contract: { title: facts.title, signed_at: facts.signedAtText },
   };
-  if (facts.serviceId && UUID_RE.test(facts.serviceId)) vars.service = { id: facts.serviceId };
+  if (facts.service) vars.service = { ...facts.service };
+  if (facts.serviceId && UUID_RE.test(facts.serviceId)) vars.service = { ...((vars.service as Record<string, unknown>) ?? {}), id: facts.serviceId };
   if (facts.saleId && UUID_RE.test(facts.saleId)) vars.sale = { id: facts.saleId };
   return vars;
 }
