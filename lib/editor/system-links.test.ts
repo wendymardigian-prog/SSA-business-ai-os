@@ -7,6 +7,7 @@ import {
   linkProblemsForNodes,
   linkTargetProblems,
   nodesUseFormLinks,
+  publicFormSlug,
 } from "./system-links";
 
 const targets = {
@@ -78,5 +79,24 @@ describe("los enlaces que no llevan a ningún lado", () => {
     expect(messages[1]).toContain("«borrador»");
     expect(nodesUseFormLinks(nodes)).toBe(true);
     expect(nodesUseFormLinks(nodes.slice(0, 2))).toBe(false);
+  });
+});
+
+describe("el link público de un formulario pegado a mano", () => {
+  it("reconoce /f/<slug> con cualquier dominio y sin importar la query", () => {
+    expect(publicFormSlug("https://tunegocio.com/f/contrato-acelerador?service_id=123")).toBe("contrato-acelerador");
+    expect(publicFormSlug("tunegocio.com/f/contrato-acelerador")).toBe("contrato-acelerador");
+    expect(publicFormSlug("/f/contrato-acelerador/")).toBe("contrato-acelerador");
+    expect(publicFormSlug("  https://app.tunegocio.com/f/Contrato-Acelerador#arriba ")).toBe("contrato-acelerador");
+  });
+
+  it("no confunde otras direcciones", () => {
+    expect(publicFormSlug("{{form_link.contrato_acelerador}}")).toBeNull();
+    expect(publicFormSlug("https://tunegocio.com/f/{{contact.id}}")).toBeNull();
+    expect(publicFormSlug("https://tunegocio.com/f/contrato-acelerador/preview.png")).toBeNull();
+    expect(publicFormSlug("https://tunegocio.com/calendario/martin/bienvenida")).toBeNull();
+    expect(publicFormSlug("https://tunegocio.com/blog/f/algo")).toBeNull();
+    expect(publicFormSlug("mailto:ana@correo.com")).toBeNull();
+    expect(publicFormSlug("")).toBeNull();
   });
 });

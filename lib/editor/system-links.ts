@@ -77,6 +77,32 @@ export function describeSystemLink(href: string, targets?: SystemLinkTargets | n
   return null;
 }
 
+const PUBLIC_FORM_PATH = /^\/f\/([a-z0-9][a-z0-9-]*)\/?$/i;
+
+/**
+ * El slug de un link PÚBLICO a un formulario (`https://…/f/<slug>?…` o `/f/<slug>`), o null. Sirve para avisar a quien
+ * pega ese link a mano: no lleva a la persona, su servicio ni su venta (los ids sueltos en la URL se ignoran); el link
+ * personal (`{{form_link.…}}`) sí. Cualquier dominio (cada negocio puede tener el suyo); la query no importa.
+ */
+export function publicFormSlug(href: string): string | null {
+  const value = href.trim();
+  if (!value || value.includes("{{")) return null;
+  let path: string;
+  if (value.startsWith("/")) {
+    path = value.split(/[?#]/)[0];
+  } else {
+    try {
+      const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`);
+      if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+      path = url.pathname;
+    } catch {
+      return null;
+    }
+  }
+  const match = PUBLIC_FORM_PATH.exec(path);
+  return match ? match[1].toLowerCase() : null;
+}
+
 /**
  * ¿Esta variable, sola, es una dirección? `form_link.*`, `scheduling.link.*` y todo lo que en su nombre dice que es un
  * link o una URL (`design.link`, `design.pdf_url`, `unsubscribe_url`, `contact.whatsapp_link`). Un id, un nombre o un
