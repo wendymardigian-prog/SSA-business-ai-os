@@ -20,7 +20,7 @@ import {
   serviceEventMatches,
   serviceSaleMatches,
 } from "@/lib/services/automation";
-import { loadServiceVariables, serviceRefFromVariables } from "@/lib/services/variables-load";
+import { loadServiceVariables } from "@/lib/services/variables-load";
 import { loadSaleFlowVariables } from "@/lib/sales/automation/load-variables";
 import { salesVariableSchema } from "@/lib/sales/automation/variable-schema";
 import type { TriggerEventArgs } from "./types";
@@ -91,7 +91,8 @@ for (const type of SERVICE_TRIGGER_TYPES) {
         // link con el servicio y la venta (contrato con variante y monto).
         const vars = await loadServiceVariables(args.supabase, { workspaceId: args.event.workspace_id, serviceId });
         if (!vars) return metric;
-        const row = { sale_id: serviceRefFromVariables(vars).saleId };
+        const saleRef = (vars.sale as { id?: unknown } | undefined)?.id;
+        const row = { sale_id: typeof saleRef === "string" && saleRef ? saleRef : null };
         // Los datos de la venta (`{{sale.*}}`), sin pisar el `sale.id` que firma los links. Un fallo deja solo el id.
         if (row.sale_id) {
           try {

@@ -48,6 +48,8 @@ interface Extras {
 }
 
 const isUuid = (value: unknown): value is string => typeof value === "string" && UUID.test(value);
+/** Un id que pasa quien llama (el de un evento, una venta, un contacto): cualquier texto no vacío; la base decide. */
+const isId = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
 
 /** El servicio a usar, según lo que se sabe. null si no hay ninguno (o la base no contesta). */
 export async function findServiceRow(
@@ -56,12 +58,12 @@ export async function findServiceRow(
   ref: { serviceId?: string | null; saleId?: string | null; contactId?: string | null },
 ): Promise<ServiceRow | null> {
   try {
-    if (isUuid(ref.serviceId)) {
+    if (isId(ref.serviceId)) {
       const { data, error } = await svcSchema(db).from("services").select(SERVICE_COLUMNS).eq("workspace_id", workspaceId).eq("id", ref.serviceId).maybeSingle();
       if (error) return null;
       if (data) return data as ServiceRow;
     }
-    if (isUuid(ref.saleId)) {
+    if (isId(ref.saleId)) {
       const { data, error } = await svcSchema(db)
         .from("services")
         .select(SERVICE_COLUMNS)
@@ -74,7 +76,7 @@ export async function findServiceRow(
       const row = (Array.isArray(data) ? data[0] : null) as ServiceRow | undefined;
       if (row) return row;
     }
-    if (isUuid(ref.contactId)) {
+    if (isId(ref.contactId)) {
       const rows = await contactServices(db, workspaceId, [ref.contactId]);
       return rows ? pickCurrentService(rows) : null;
     }
@@ -184,7 +186,7 @@ export async function loadServiceVariables(
 /** Lo mismo para varios contactos a la vez (broadcasts): contacto → variables de su servicio vigente. */
 export async function loadServiceVariablesForContacts(db: Db, workspaceId: string, contactIds: readonly string[]): Promise<Map<string, Record<string, unknown>>> {
   const out = new Map<string, Record<string, unknown>>();
-  const ids = [...new Set(contactIds.filter(isUuid))];
+  const ids = [...new Set(contactIds.filter(isId))];
   if (ids.length === 0) return out;
   try {
     const all = await contactServices(db, workspaceId, ids);

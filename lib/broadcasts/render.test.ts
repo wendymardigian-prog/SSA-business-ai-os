@@ -203,3 +203,20 @@ describe("renderEmail: variables dentro de la dirección de un link", () => {
     expect(r.missing).toContain("contact.first_name");
   });
 });
+
+// @plantilla-desde(servicios)
+describe("variables del servicio en un broadcast", () => {
+  it("se ofrecen, no son desconocidas y se pegan con su respaldo", async () => {
+    const { broadcastVariableList, broadcastVariables, renderTemplate, unknownVariables, usesServiceVariables } = await import("./render");
+    expect(broadcastVariableList([])).toEqual(expect.arrayContaining(["service.start", "service.end", "service.owner", "service.duration"]));
+    expect(unknownVariables("Termina el {{service.end}}", [])).toEqual([]);
+    expect(usesServiceVariables(["Hola", "Termina el {{ service.end }}"])).toBe(true);
+    expect(usesServiceVariables(["Hola {{contact.first_name}}", null])).toBe(false);
+    const contact = { display_name: "Ana Pérez", email: null, phone: null };
+    const withService = broadcastVariables(contact, { name: "N" }, [], {}, { end: "2 de junio de 2027", owner: "" });
+    expect(renderTemplate("Termina el {{service.end}}, con {{service.owner|tu responsable}}", withService).text).toBe("Termina el 2 de junio de 2027, con tu responsable");
+    const without = renderTemplate("Termina el {{service.end}}", broadcastVariables(contact, { name: "N" }));
+    expect(without.missing).toEqual(["service.end"]);
+  });
+});
+// @plantilla-hasta(servicios)

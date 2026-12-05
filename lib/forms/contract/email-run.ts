@@ -35,6 +35,7 @@ import { finalizeEmailHtml } from "@/lib/email/html";
 import { hasFormLinkVariables } from "@/lib/forms/link-variables";
 import { resolveFormLinkVariables } from "@/lib/response-assets/bank-variables";
 import { copyEmailVariables, renderCopyEmail, stripUnresolvedFormLinks } from "./copy-email";
+import { loadCopyEmailServiceVariables } from "@/lib/services/contract-values"; // @plantilla-quitar(servicios)
 
 /** Copias automaticas por dia a una misma direccion desde un mismo formulario. */
 export const CONTRACT_COPY_LIMITS = { perAddressPerDay: 3 } as const;
@@ -55,6 +56,8 @@ export interface EmailRunDeps {
   now?: () => Date;
   send?: (params: Parameters<typeof sendTransactionalEmail>[0]) => Promise<SendEmailResult>;
   schedule?: (type: string, payload: Record<string, unknown>, runAt: Date, dedupeKey: string) => Promise<void>;
+  /** Las `{{service.*}}` del correo personalizado (por defecto, de la base). Nunca lanza: sin dato, null. */
+  serviceVariables?: (workspaceId: string, ref: { serviceId: string | null; saleId: string | null; contactId: string | null }) => Promise<Record<string, unknown> | null>;
   /** Los emails del/los Owner del workspace (para "Mandarme una copia"). Nunca lanza: sin dato, lista vacía. */
   ownerEmails?: (workspaceId: string) => Promise<string[]>;
   /** El tope por direccion (`bump_rate_limit`). Por defecto, `checkLimit` con el cliente de servicio. */
@@ -146,7 +149,16 @@ async function customCopyEmail(
     const { data: contact } = await deps.db.from("contacts").select("display_name").eq("id", sig.contact_id).maybeSingle();
     contactName = (contact as { display_name?: string | null } | null)?.display_name ?? null;
   }
+  // Las `{{service.*}}` solo si el correo las usa: el servicio de la firma, de su venta o el vigente del contacto.
+  // @plantilla-desde(servicios)
+  const loadService = deps.serviceVariables ?? ((ws: string, ref: { serviceId: string | null; saleId: string | null; contactId: string | null }) => loadCopyEmailServiceVariables(deps.db, ws, ref));
+  const service = /\{\{\s*service\./.test(`${copy.subject} ${copy.body}`)
+    ? await loadService(sig.workspace_id, { serviceId: sig.service_id ?? null, saleId: sig.sale_id ?? null, contactId: sig.contact_id })
+    : null;
+  // @plantilla-hasta(servicios)
+  // @plantilla-sin(servicios): const service = null;
   const variables = copyEmailVariables({
+    service,
     contactName,
     signerName: sig.signer_name,
     signerEmail: sig.signer_email,

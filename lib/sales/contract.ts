@@ -92,7 +92,9 @@ export function contractLinkValues(sale: ContractSale | null, contact: ContractC
             ? { descripcion_producto: sale.descriptions?.product ?? null, descripcion_variante: sale.descriptions?.variant ?? null }
             : {}),
           monto: valueOf("amount", sale, c),
-          inicio_servicio: valueOf("service_start", sale, c),
+          // Legible en el texto del contrato («3 de diciembre de 2026»); el prellenado por URL sigue con AAAA-MM-DD
+          // (`buildContractPrefill` usa `valueOf`). Cambio aprobado (5/12/2026): antes salía «2026-12-03».
+          inicio_servicio: civilDate(valueOf("service_start", sale, c)),
           ...(sale.payments !== undefined ? { plan_pagos: sale.payments ? paymentPlanLines(sale.payments, timeZone) : null } : {}),
         }
       : {},

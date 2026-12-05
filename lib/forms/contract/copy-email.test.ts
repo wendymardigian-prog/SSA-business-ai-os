@@ -58,3 +58,15 @@ describe("unavailableFormLink", () => {
     expect(unavailableFormLink([], [])).toBeNull();
   });
 });
+
+// @plantilla-desde(servicios)
+describe("las variables del servicio en el correo de la copia", () => {
+  it("se pegan junto al id del servicio de la firma", () => {
+    const v = copyEmailVariables({ ...facts, service: { start: "3 de diciembre de 2026", owner: "Laura Gómez" } });
+    expect(v.service).toEqual({ start: "3 de diciembre de 2026", owner: "Laura Gómez", id: facts.serviceId });
+    const out = renderCopyEmail({ subject: "Arrancás el {{service.start}}", body: "Te acompaña {{service.owner}}." }, v);
+    expect(out.subject).toBe("Arrancás el 3 de diciembre de 2026");
+    expect(out.body).toContain("Te acompaña Laura Gómez.");
+  });
+});
+// @plantilla-hasta(servicios)

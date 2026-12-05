@@ -46,3 +46,16 @@ describe("serviceFlowVariables", () => {
     expect(serviceFlowVariables(null, SALE_ID)).toEqual({});
   });
 });
+
+describe("las variables nuevas del servicio (5/12/2026)", () => {
+  it("fechas legibles, duración, responsable, estado y días que faltan; las de las condiciones no cambian", () => {
+    const vars = serviceFlowVariables(
+      { ...service, ends_on: "2027-05-16", product_snapshot: { ...service.product_snapshot, duration_type: "months", duration_value: 6 }, owner_name: "Laura Gómez", today: "2027-05-10" },
+      SALE_ID,
+    );
+    expect(interpolateVariables("{{service.start}} | {{service.end}} | {{service.duration}} | {{service.owner}} | {{service.status_label}} | {{service.days_left}}", vars)).toBe(
+      "17 de noviembre de 2026 | 16 de mayo de 2027 | 6 meses | Laura Gómez | Activo | 6",
+    );
+    expect(interpolateVariables("{{service.start_on}} {{service.status}}", vars)).toBe("2026-11-17 active");
+  });
+});

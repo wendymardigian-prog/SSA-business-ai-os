@@ -3,7 +3,7 @@
  * pública (mostrar el paso 2) y el servidor al firmar (armar el texto que se guarda).
  *
  * Una variable es `{{nombre}}` dentro del texto: `{{respuesta.<clave>}}` (lo que la persona contestó en el paso 1),
- * `{{contacto.*}}` y `{{venta.*}}` (solo con un link firmado desde una venta), `{{negocio.nombre}}` y `{{fecha}}`
+ * `{{contacto.*}}`, `{{venta.*}}` y `{{servicio.*}}` (solo con un link firmado desde una venta), `{{negocio.nombre}}` y `{{fecha}}`
  * (el día de la firma). Una variable que no está en esta lista no deja publicar.
  *
  * `{{venta.plan_pagos}}` es la única con VARIOS renglones (un pago por renglón): sola en su renglón se vuelve una
@@ -32,6 +32,12 @@ export const FIXED_VARIABLES: ReadonlyArray<{ name: string; label: string; needs
   { name: "venta.monto", label: "Monto de la venta (USD)", needsLink: true },
   { name: "venta.inicio_servicio", label: "Inicio del servicio", needsLink: true },
   { name: "venta.plan_pagos", label: "Plan de pagos de la venta", needsLink: true },
+  { name: "servicio.inicio", label: "Inicio del servicio", needsLink: true },
+  { name: "servicio.fin", label: "Fin del servicio", needsLink: true },
+  { name: "servicio.duracion", label: "Duración del servicio", needsLink: true },
+  { name: "servicio.responsable", label: "Responsable del servicio", needsLink: true },
+  { name: "servicio.estado", label: "Estado del servicio", needsLink: true },
+  { name: "servicio.dias_restantes", label: "Días que faltan para terminar", needsLink: true },
   { name: "negocio.nombre", label: "Nombre del negocio" },
   { name: "fecha", label: "Fecha de la firma" },
 ];
@@ -178,6 +184,18 @@ export interface ContractLinkContext {
     /** Un renglón por pago (`paymentPlanLines`); null si no se pudieron leer. */
     plan_pagos?: readonly string[] | null;
   };
+  /**
+   * El servicio de la venta (`lib/services/contract-values.ts`): fechas legibles, duración, responsable, estado y días
+   * que faltan. Si la venta todavía no tiene servicio, inicio, fin y duración salen de la venta.
+   */
+  servicio?: {
+    inicio?: string | null;
+    fin?: string | null;
+    duracion?: string | null;
+    responsable?: string | null;
+    estado?: string | null;
+    dias_restantes?: string | null;
+  } | null;
 }
 
 /** Todos los valores de las variables: las respuestas (ya en texto), el link firmado, el negocio y la fecha. */
@@ -201,6 +219,13 @@ export function contractValues(input: {
   values["venta.monto"] = v?.monto ?? null;
   values["venta.inicio_servicio"] = v?.inicio_servicio ?? null;
   values["venta.plan_pagos"] = v?.plan_pagos ?? null;
+  const sv = input.link?.servicio;
+  values["servicio.inicio"] = sv?.inicio ?? null;
+  values["servicio.fin"] = sv?.fin ?? null;
+  values["servicio.duracion"] = sv?.duracion ?? null;
+  values["servicio.responsable"] = sv?.responsable ?? null;
+  values["servicio.estado"] = sv?.estado ?? null;
+  values["servicio.dias_restantes"] = sv?.dias_restantes ?? null;
   values["negocio.nombre"] = input.businessName;
   values["fecha"] = input.date;
   return values;

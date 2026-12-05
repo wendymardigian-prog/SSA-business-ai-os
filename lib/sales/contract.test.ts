@@ -61,9 +61,10 @@ describe("contractMessage", () => {
 
 describe("contractLinkValues (variables del contrato en modo Contrato)", () => {
   it("los mismos valores que el prellenado, con los nombres de las variables", () => {
+    // Cambio aprobado (5/12/2026): `inicio_servicio` sale legible en el contrato; el prellenado por URL sigue con AAAA-MM-DD.
     expect(contractLinkValues(sale, contact)).toEqual({
       contacto: { nombre: "Ana Pérez", email: "ana@x.co", telefono: "+50688887777" },
-      venta: { producto: "Mentoría", variante: "Premium", monto: "1297.00", inicio_servicio: "2026-11-01" },
+      venta: { producto: "Mentoría", variante: "Premium", monto: "1297.00", inicio_servicio: "1 de noviembre de 2026" },
     });
   });
 
