@@ -17,7 +17,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { useCallback, useMemo, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Activity, ArrowLeft, Save, Rocket, Loader2, History, Play, Trash2, Info, Undo2, GitCompare } from "lucide-react";
 import { diffGraphs } from "@/lib/flow-engine/graph-diff";
@@ -34,6 +34,7 @@ import { TriggerPicker } from "./trigger-picker";
 import { conditionToBranch, type ConvertibleEdge, type ConvertibleNode } from "@/lib/flow-engine/convert-condition";
 import { newPathId, pathsOf } from "@/lib/flow-engine/branch-paths";
 import { pruneBranchEdges } from "@/lib/automations/branch-edit";
+import { duplicateNodes } from "@/lib/automations/canvas-duplicate";
 
 import { NodePalette, paletteLabelFor, type PaletteItem } from "./node-palette";
 // @plantilla-desde(servicios)
@@ -335,6 +336,46 @@ function FlowCanvasInner({ flow, attributionDefaults = NO_ATTRIBUTION_DEFAULTS, 
     [nodes, setNodes, setEdges]
   );
 
+  // Duplicar: el paso del panel (botón «Duplicar paso») o lo seleccionado (Ctrl/Cmd + D), con las flechas entre ellos.
+  // La copia queda corrida al costado, sin conectar, y seleccionada. El disparador nunca se duplica.
+  const [duplicateNotice, setDuplicateNotice] = useState<string | null>(null);
+  const duplicate = useCallback(
+    (onlyNodeId?: string) => {
+      const selected = nodes.filter((n) => n.selected && n.type !== "trigger").map((n) => n.id);
+      const ids = onlyNodeId ? [onlyNodeId] : selected.length > 0 ? selected : selectedNodeId ? [selectedNodeId] : [];
+      if (ids.length === 0) return;
+      const result = duplicateNodes(nodes, edges, ids, { newNodeId: getNodeId, newPathId: (taken) => newPathId(taken) });
+      if (result.nodes.length === 0) return;
+      setNodes((nds) => [...nds.map((n) => (n.selected ? { ...n, selected: false } : n)), ...(result.nodes as Node[])]);
+      if (result.edges.length > 0) setEdges((eds) => [...eds.map((e) => (e.selected ? { ...e, selected: false } : e)), ...(result.edges as Edge[])]);
+      // Un solo paso: queda abierto en el panel, listo para cambiarlo.
+      setSelectedNodeId(result.newIds.length === 1 ? result.newIds[0] : null);
+      const count = result.newIds.length;
+      const base = count === 1 ? "Duplicaste el paso: la copia quedó al costado, sin conectar." : `Duplicaste ${count} pasos: las copias quedaron al costado, sin conectar a lo anterior.`;
+      setDuplicateNotice([base, ...result.notices].join(" "));
+    },
+    [nodes, edges, selectedNodeId, setNodes, setEdges]
+  );
+
+  useEffect(() => {
+    if (!duplicateNotice) return;
+    const timer = setTimeout(() => setDuplicateNotice(null), 7000);
+    return () => clearTimeout(timer);
+  }, [duplicateNotice]);
+
+  // Ctrl/Cmd + D. Dentro de un campo de texto no hace nada (y el navegador tampoco guarda un marcador).
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== "d") return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+      event.preventDefault();
+      duplicate();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [duplicate]);
+
   // Elegir (o cambiar) el disparador. Si el que estaba tenia configuracion, se confirma antes de perderla.
   const applyChoice = useCallback(
     (choice: TriggerChoice) => {
@@ -592,6 +633,11 @@ function FlowCanvasInner({ flow, attributionDefaults = NO_ATTRIBUTION_DEFAULTS, 
           {saveError && (
             <span className="text-xs font-medium text-destructive">
               {saveError}
+            </span>
+          )}
+          {duplicateNotice && (
+            <span role="status" className="max-w-md whitespace-normal text-xs text-muted-foreground">
+              {duplicateNotice}
             </span>
           )}
           {/*
@@ -908,6 +954,7 @@ function FlowCanvasInner({ flow, attributionDefaults = NO_ATTRIBUTION_DEFAULTS, 
             onChange={onNodeDataChange}
             onClose={closeSidebar}
             onDelete={deleteNode}
+            onDuplicate={duplicate}
             onConvert={convertCondition}
             onChangeTrigger={() => setPickerOpen(true)}
           />
