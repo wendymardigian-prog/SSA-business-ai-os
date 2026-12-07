@@ -46,6 +46,7 @@ interface ZernioPost {
   thumbnailUrl?: string;
   mediaType?: string;
   isExternal?: boolean;
+  mediaItems?: Array<{ type?: string; url?: string; thumbnail?: string; altText?: string }>;
   analytics?: Record<string, unknown> | null;
   platforms?: Array<{
     platform?: string;
@@ -115,6 +116,48 @@ export function mediaTypeOf(zernioType: string | undefined): string | null {
   }
 }
 
+/** Un texto con contenido, o null. */
+function text(value: unknown): string | null {
+  return typeof value === "string" && value.trim() !== "" ? value : null;
+}
+
+/**
+ * Lo descriptivo de un post que no tiene columna (00551): solo lo que vino.
+ *
+ * Las URLs de las imagenes son las que da Zernio; las de Meta vencen, y Zernio
+ * las sirve desde su almacen cuando vencieron, asi que se guardan tal cual y se
+ * corrigen solas en la siguiente lectura. Devuelve undefined si no vino nada.
+ */
+export function postDetails(post: ZernioPost): Record<string, unknown> | undefined {
+  const details: Record<string, unknown> = {};
+  const zernioId = text(post._id);
+  if (zernioId) details.zernio_id = zernioId;
+  const latePostId = text(post.latePostId);
+  if (latePostId) details.zernio_post_id = latePostId;
+  if (typeof post.isExternal === "boolean") details.is_external = post.isExternal;
+
+  const items = (post.mediaItems ?? [])
+    .map((item) => {
+      const out: Record<string, string> = {};
+      const type = text(item?.type);
+      const url = text(item?.url);
+      const thumbnail = text(item?.thumbnail);
+      const alt = text(item?.altText);
+      if (type) out.type = type;
+      if (url) out.url = url;
+      if (thumbnail && thumbnail !== url) out.thumbnail = thumbnail;
+      if (alt) out.alt_text = alt;
+      return out;
+    })
+    .filter((item) => Object.keys(item).length > 0);
+  if (items.length > 0) {
+    details.media_items = items;
+    details.media_count = items.length;
+  }
+
+  return Object.keys(details).length > 0 ? details : undefined;
+}
+
 /**
  * Un post de Zernio a nuestra forma.
  *
@@ -130,6 +173,7 @@ export function toSnapshot(post: ZernioPost, platform: string): PostSnapshot | n
   // Sin id en la red no hay con que cruzarlo ni a que volver: se saltea.
   if (!externalPostId) return null;
 
+  const details = postDetails(post);
   return {
     platform,
     externalPostId,
@@ -140,6 +184,7 @@ export function toSnapshot(post: ZernioPost, platform: string): PostSnapshot | n
     thumbnailUrl: post.thumbnailUrl ?? null,
     publishedAt: post.publishedAt ?? null,
     metrics: normalizePostMetrics(entry?.analytics ?? post.analytics),
+    ...(details ? { details } : {}),
   };
 }
 
@@ -151,8 +196,26 @@ export interface ZernioReaderParams {
   /** Desde que dia se piden los posts (YYYY-MM-DD). */
   fromDate: string;
   toDate?: string;
+  /** La primera pagina que se pide (1 por defecto). La importacion del historial va de a una. */
+  startPage?: number;
+  /** Cuantas paginas como maximo en esta lectura (20 por defecto). */
+  maxPages?: number;
+  /** Si tambien se leen las cifras del perfil. La importacion del historial no las necesita. */
+  includeProfile?: boolean;
   /** Para los tests. */
   client?: ReturnType<typeof createZernioClient>;
+}
+
+/** Hasta donde llego una lectura de Zernio. */
+export interface ZernioReadProgress {
+  /** La ultima pagina que se leyo bien (0 si ninguna). */
+  lastPage: number;
+  /** Las paginas que dice Zernio que hay; null si no lo dijo. */
+  totalPages: number | null;
+  /** Zernio devolvio un error en alguna pagina (la lectura corto ahi). */
+  failed: boolean;
+  /** El plan de Zernio no incluye analitica. */
+  noAnalytics: boolean;
 }
 
 /**
@@ -163,7 +226,9 @@ export interface ZernioReaderParams {
  * que se fueron guardando, no con un historial que Zernio no da (F45 lo
  * anota).
  */
-export async function readZernioMetrics(params: ZernioReaderParams): Promise<ReaderResult> {
+export async function readZernioMetrics(
+  params: ZernioReaderParams,
+): Promise<ReaderResult & { progress: ZernioReadProgress }> {
   const client = params.client ?? createZernioClient(params.apiKey);
   const posts: PostSnapshot[] = [];
   const warnings: string[] = [];
@@ -171,8 +236,12 @@ export async function readZernioMetrics(params: ZernioReaderParams): Promise<Rea
 
   let followerCount: number | null = null;
   let analyticsAvailable = true;
+  const progress: ZernioReadProgress = { lastPage: 0, totalPages: null, failed: false, noAnalytics: false };
 
-  for (let page = 1; page <= MAX_PAGES; page += 1) {
+  const firstPage = Math.max(1, Math.floor(params.startPage ?? 1));
+  const lastAllowed = firstPage + Math.max(1, Math.floor(params.maxPages ?? MAX_PAGES)) - 1;
+
+  for (let page = firstPage; page <= lastAllowed; page += 1) {
     const response = await client.analytics.getAnalytics({
       query: {
         accountId: params.accountId,
@@ -190,6 +259,7 @@ export async function readZernioMetrics(params: ZernioReaderParams): Promise<Rea
 
     if (response.error) {
       warnings.push(errorMessage(response.error));
+      progress.failed = true;
       break;
     }
 
@@ -204,6 +274,7 @@ export async function readZernioMetrics(params: ZernioReaderParams): Promise<Rea
 
     if (data?.hasAnalyticsAccess === false) {
       analyticsAvailable = false;
+      progress.noAnalytics = true;
       warnings.push("El plan de Zernio no incluye analitica: no hay metricas para traer.");
       break;
     }
@@ -218,14 +289,17 @@ export async function readZernioMetrics(params: ZernioReaderParams): Promise<Rea
       followerCount = num(account?.followerCount);
     }
 
+    progress.lastPage = page;
     const pagination = data?.pagination;
+    progress.totalPages = typeof pagination?.totalPages === "number" ? pagination.totalPages : null;
     if (!pagination?.totalPages || page >= pagination.totalPages) break;
   }
 
   // Las cifras del perfil que no son una serie (seguidos, publicaciones, me
   // gusta, videos, vistas). Solo se piden si el plan tiene analitica, y un fallo
   // aca no tumba la lectura de los posts: son un dato de adorno, no de decision.
-  const profile = analyticsAvailable ? await readProfileStats(client, params.accountId) : null;
+  const profile =
+    analyticsAvailable && params.includeProfile !== false ? await readProfileStats(client, params.accountId) : null;
 
   if (followerCount !== null || profile) {
     accountDaily.push({
@@ -242,7 +316,7 @@ export async function readZernioMetrics(params: ZernioReaderParams): Promise<Rea
     });
   }
 
-  return { posts, accountDaily, warnings };
+  return { posts, accountDaily, warnings, progress };
 }
 
 /** Lo que Zernio guarda del perfil de la cuenta, y que se muestra en Social (F75). */

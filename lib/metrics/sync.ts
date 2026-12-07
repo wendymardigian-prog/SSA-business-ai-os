@@ -17,10 +17,11 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database, SocialPlatform, SocialPostMediaType } from "@/lib/types/database";
+import type { Database, Json, SocialPlatform, SocialPostMediaType } from "@/lib/types/database";
 import { computeD7, shouldCollect, workspaceDate, type DailyPoint, type StoredPost } from "./rules";
 import type { AccountProfile, AccountSnapshot, PostMetrics, PostSnapshot } from "./types";
 import { findManualMatch } from "./adopt-manual";
+import { fetchAllPages } from "@/lib/shared/paginate";
 
 type Db = SupabaseClient<Database>;
 
@@ -203,6 +204,8 @@ export async function persistPosts(
       thumbnail_url: post.thumbnailUrl,
       url: post.url,
       published_at: post.publishedAt,
+      // Lo descriptivo del proveedor (00551). Sin `details` no se escribe: no pisa lo guardado.
+      provider_details: (post.details ?? null) as Json | null,
     });
 
     if (socialPostId) {
@@ -276,6 +279,7 @@ export async function refreshPostDetails(
       media_type: post.mediaType as SocialPostMediaType | null,
       thumbnail_url: post.thumbnailUrl,
       url: post.url,
+      provider_details: (post.details ?? null) as Json | null,
     });
     if (Object.keys(descriptive).length === 0) continue;
 
@@ -511,19 +515,29 @@ export async function postsDueForSync(
  * ventana de siempre, que es lo seguro.
  */
 export async function storedPosts(supabase: Db, socialAccountId: string): Promise<StoredPost[]> {
-  const { data, error } = await supabase
-    .from("social_posts")
-    .select("external_post_id, published_at, last_synced_at")
-    .eq("social_account_id", socialAccountId)
-    .not("external_post_id", "is", null)
-    .is("deleted_at", null);
+  // De a paginas: con el historial importado (00551) una cuenta pasa de 1.000 publicaciones, y PostgREST corta cada
+  // respuesta ahi sin avisar. Una lista cortada achicaba la ventana de lectura.
+  const { rows, error } = await fetchAllPages<{
+    external_post_id: string | null;
+    published_at: string | null;
+    last_synced_at: string | null;
+  }>((from, to) =>
+    supabase
+      .from("social_posts")
+      .select("external_post_id, published_at, last_synced_at")
+      .eq("social_account_id", socialAccountId)
+      .not("external_post_id", "is", null)
+      .is("deleted_at", null)
+      .order("id")
+      .range(from, to),
+  );
 
   if (error) {
-    console.error("[metricas] no pude leer los posts guardados:", error.message);
+    console.error("[metricas] no pude leer los posts guardados:", error);
     return [];
   }
 
-  return (data ?? []).map((row) => ({
+  return rows.map((row) => ({
     externalPostId: row.external_post_id as string,
     publishedAt: row.published_at,
     lastSyncedAt: row.last_synced_at,

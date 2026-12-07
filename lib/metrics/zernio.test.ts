@@ -193,3 +193,67 @@ describe("leer una cuenta entera (F42)", () => {
     expect(result.warnings[0]).toContain("rate limited");
   });
 });
+
+describe("lo descriptivo extra y la lectura por paginas (00551)", () => {
+  it("guarda el id de Zernio, si es externo y las imagenes del carrusel, solo con lo que vino", () => {
+    const snapshot = toSnapshot(
+      {
+        _id: "z9",
+        latePostId: null,
+        isExternal: true,
+        mediaType: "carousel",
+        mediaItems: [
+          { type: "image", url: "https://cdn.example.com/1.jpg", thumbnail: "https://cdn.example.com/1.jpg" },
+          { type: "video", url: "https://cdn.example.com/2.mp4", thumbnail: "https://cdn.example.com/2.jpg", altText: "Un video" },
+          {},
+        ],
+        platforms: [{ platform: "instagram", platformPostId: "ig-9" }],
+      },
+      "instagram",
+    );
+
+    expect(snapshot?.details).toEqual({
+      zernio_id: "z9",
+      is_external: true,
+      media_items: [
+        { type: "image", url: "https://cdn.example.com/1.jpg" },
+        { type: "video", url: "https://cdn.example.com/2.mp4", thumbnail: "https://cdn.example.com/2.jpg", alt_text: "Un video" },
+      ],
+      media_count: 2,
+    });
+  });
+
+  it("sin nada descriptivo no hay details (no pisa lo guardado)", () => {
+    const snapshot = toSnapshot({ platforms: [{ platform: "instagram", platformPostId: "ig-1" }] }, "instagram");
+    expect(snapshot && "details" in snapshot).toBe(false);
+  });
+
+  it("pide la pagina indicada, una sola, y dice hasta donde llego", async () => {
+    const { client, getAnalytics } = clientReturning({
+      data: {
+        posts: [{ platforms: [{ platform: "instagram", platformPostId: "ig-1" }] }],
+        pagination: { page: 3, totalPages: 7 },
+      },
+    });
+
+    const result = await readZernioMetrics(params({ client, startPage: 3, maxPages: 1, includeProfile: false }));
+
+    expect(getAnalytics).toHaveBeenCalledTimes(1);
+    expect(getAnalytics.mock.calls[0][0].query.page).toBe(3);
+    expect(result.progress).toEqual({ lastPage: 3, totalPages: 7, failed: false, noAnalytics: false });
+    expect(result.posts).toHaveLength(1);
+  });
+
+  it("un error de Zernio queda marcado como fallo", async () => {
+    const { client } = clientReturning({ error: { error: "limite" } });
+    const result = await readZernioMetrics(params({ client, startPage: 2, maxPages: 1, includeProfile: false }));
+    expect(result.progress.failed).toBe(true);
+    expect(result.progress.lastPage).toBe(0);
+  });
+
+  it("sin analitica en el plan se marca aparte", async () => {
+    const { client } = clientReturning({ data: { hasAnalyticsAccess: false } });
+    const result = await readZernioMetrics(params({ client, maxPages: 1, includeProfile: false }));
+    expect(result.progress.noAnalytics).toBe(true);
+  });
+});

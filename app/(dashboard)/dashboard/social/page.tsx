@@ -1,6 +1,7 @@
 import { requirePermission } from "@/lib/auth/guards";
 import { resolveViewerTimezone } from "@/lib/user-timezone";
-import { SocialView, type SocialTile } from "@/components/social/social-view";
+import { SocialView } from "@/components/social/social-view";
+import { loadAccountPosts, type SocialPageState, type SocialTile } from "@/lib/social/posts-page";
 import { accountsOf, type SocialAccountOption } from "@/lib/social/account-select";
 import { accountName } from "@/lib/social/account-choice";
 import {
@@ -56,7 +57,12 @@ export default async function SocialPage() {
   // Los ultimos 30 dias de seguidores, para el mini grafico de tendencia.
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
 
-  const [{ data: followerRows }, { data: postRows }] = await Promise.all([
+  // Las publicaciones, DE CADA CUENTA por separado (6/12/2026): antes eran las 120 mas nuevas del negocio entero y
+  // una cuenta que publica mucho tapaba a la otra. Lo que no tiene cuenta va con la mas antigua de su red.
+  const defaultByPlatform = new Map<string, string>();
+  for (const a of accounts ?? []) if (!defaultByPlatform.has(a.platform as string)) defaultByPlatform.set(a.platform as string, a.id);
+
+  const [{ data: followerRows }, postPages] = await Promise.all([
     accountIds.length > 0
       ? supabase
           .from("social_account_metrics_daily")
@@ -67,39 +73,25 @@ export default async function SocialPage() {
       : Promise.resolve({
           data: [] as Array<{ social_account_id: string; date: string; followers: number | null; extra: unknown }>,
         }),
-    supabase
-      .from("social_posts")
-      .select("id, platform, media_type, thumbnail_url, caption, url, published_at, origin, social_account_id")
-      .eq("workspace_id", workspace.id)
-      .is("deleted_at", null)
-      .not("published_at", "is", null)
-      .order("published_at", { ascending: false })
-      .limit(120),
+    Promise.all(
+      (accounts ?? [])
+        .filter((a) => a.platform !== "linkedin")
+        .map(async (a) => {
+          const account = { id: a.id, platform: a.platform as string };
+          const includeUnassigned = defaultByPlatform.get(account.platform) === a.id;
+          try {
+            return { accountId: a.id, ...(await loadAccountPosts(supabase, { workspaceId: workspace.id, account, includeUnassigned })) };
+          } catch (err) {
+            // Una cuenta que no se pudo leer no deja sin grilla a las otras.
+            console.error("[social] no pude leer las publicaciones de una cuenta:", err instanceof Error ? err.message : err);
+            return { accountId: a.id, tiles: [] as SocialTile[], state: { hasMore: false, nextCursor: null } };
+          }
+        }),
+    ),
   ]);
 
-  const postIds = (postRows ?? []).map((p) => p.id);
-
-  // La ultima foto de cada publicacion, para las metricas de la baldosa.
-  const { data: metricRows } = postIds.length > 0
-    ? await supabase
-        .from("social_post_metrics_daily")
-        .select("social_post_id, date, views, reach, likes, comments, shares, saves")
-        .in("social_post_id", postIds)
-        .order("date")
-    : { data: [] };
-
-  interface Snapshot {
-    views: number | null;
-    reach: number | null;
-    likes: number | null;
-    comments: number | null;
-    shares: number | null;
-    saves: number | null;
-  }
-
-  // Ordenadas por fecha, asi que la ultima que se escribe es la mas nueva.
-  const latest = new Map<string, Snapshot>();
-  for (const row of metricRows ?? []) latest.set(row.social_post_id, row);
+  const tiles: SocialTile[] = postPages.flatMap((p) => p.tiles);
+  const pages: Record<string, SocialPageState> = Object.fromEntries(postPages.map((p) => [p.accountId, p.state]));
 
   // Por CUENTA (00236): dos Instagram no se mezclan en una misma serie de seguidores.
   const knownAccountIds = new Set((accounts ?? []).map((a) => a.id));
@@ -144,36 +136,6 @@ export default async function SocialPage() {
       syncedAt: account.profile_synced_at,
     };
   }
-
-  const tiles: SocialTile[] = (postRows ?? []).map((post) => {
-    const row = latest.get(post.id);
-    const interactions = [row?.likes, row?.comments, row?.shares, row?.saves].filter(
-      (v): v is number => typeof v === "number",
-    );
-    const denominator = row?.reach ?? row?.views ?? null;
-
-    return {
-      socialPostId: post.id,
-      socialAccountId: post.social_account_id,
-      platform: post.platform,
-      mediaType: post.media_type,
-      thumbnailUrl: post.thumbnail_url,
-      caption: post.caption,
-      url: post.url,
-      publishedAt: post.published_at,
-      origin: post.origin as "system" | "external",
-      views: row?.views ?? null,
-      reach: row?.reach ?? null,
-      likes: row?.likes ?? null,
-      comments: row?.comments ?? null,
-      shares: row?.shares ?? null,
-      saves: row?.saves ?? null,
-      engagement:
-        interactions.length > 0 && denominator !== null && denominator > 0
-          ? Number(((interactions.reduce((a, b) => a + b, 0) / denominator) * 100).toFixed(2))
-          : null,
-    };
-  });
 
   // "Proximas": lo programado y lo tentativo de cada red. Las piezas con su
   // fecha planeada (jsonb) y lo que ya esta en la cola.
@@ -273,6 +235,7 @@ export default async function SocialPage() {
       accounts={accountOptions}
       profiles={profiles}
       tiles={tiles}
+      pages={pages}
       followerPoints={followerPoints}
       upcoming={upcoming}
       linkedin={linkedin}

@@ -15,6 +15,9 @@ import { getOAuthAdapter } from "@/lib/oauth/registry";
 import { findWorkspaceConnection } from "@/lib/oauth/workspace-connection";
 import { needsFreshToken, refreshConnection } from "@/lib/social/refresh-connection";
 import { readZernioMetrics } from "@/lib/metrics/zernio";
+import { zernioAccountAccess } from "@/lib/metrics/zernio-account";
+import { startSocialHistoryImport } from "@/lib/metrics/history-import";
+import { isHistoryPlatform } from "@/lib/metrics/history-state";
 import { readThreadsMetrics } from "@/lib/metrics/threads";
 import { readYouTubeMetrics } from "@/lib/metrics/youtube";
 import { readReachBreakdown } from "@/lib/meta/instagram-graph";
@@ -119,27 +122,12 @@ async function readAccount(
   switch (account.platform) {
     case "instagram":
     case "tiktok": {
-      const key = await getZernioApiKey(account.workspace_id, { supabase: supabase as never });
-      if (!key) return { ...EMPTY_READER_RESULT, warnings: ["Falta la clave de Zernio"] };
-
-      // El id de la cuenta EN ZERNIO vive en el canal de la bandeja; para
-      // TikTok, que no conversa, es el external_id de la cuenta social.
-      let zernioAccountId = account.external_id;
-      if (account.channel_id) {
-        const { data: channel } = await supabase
-          .from("channels")
-          .select("late_account_id")
-          .eq("id", account.channel_id)
-          .maybeSingle();
-        zernioAccountId = channel?.late_account_id ?? zernioAccountId;
-      }
-      if (!zernioAccountId) {
-        return { ...EMPTY_READER_RESULT, warnings: ["La cuenta no tiene id de Zernio"] };
-      }
+      const access = await zernioAccountAccess(supabase, account);
+      if (!access.ok) return { ...EMPTY_READER_RESULT, warnings: [access.warning] };
 
       return readZernioMetrics({
-        apiKey: key,
-        accountId: zernioAccountId,
+        apiKey: access.apiKey,
+        accountId: access.accountId,
         platform: account.platform,
         fromDate,
         toDate,
@@ -351,6 +339,16 @@ async function handleMetricsSync({ supabase, job }: JobContext): Promise<void> {
     `[metricas] ${account.platform}: ${persisted.publications} publicaciones, ` +
       `${persisted.metricRows} filas, ${persisted.created} nuevas`,
   );
+
+  // Instagram y TikTok: la primera vez, el historial completo (00551). Idempotente (una cuenta ya importada no
+  // arranca otra) y nunca tumba la sincronizacion: sin la columna, o con un error, se intenta la noche siguiente.
+  if (isHistoryPlatform(account.platform) && !result.warnings.length) {
+    try {
+      await startSocialHistoryImport(supabase, account.id);
+    } catch (err) {
+      console.error("[metricas] no pude arrancar el historial:", err instanceof Error ? err.message : String(err));
+    }
+  }
 }
 
 export function registerMetricsHandlers(): void {

@@ -430,6 +430,41 @@ deja aire en el video.
 Entran también las publicaciones hechas a mano, marcadas: la grilla tiene que
 parecerse a la real, y la real las incluye.
 
+### De a una cuenta y «Cargar más» (6/12/2026)
+
+Cada cuenta pide **sus** 120 publicaciones más nuevas (`lib/social/posts-page.ts`,
+`loadAccountPosts`); antes eran las 120 más nuevas del negocio entero y una cuenta que
+publica mucho tapaba a la otra. Debajo de la grilla, «Cargar más» trae las 120 que siguen
+de la cuenta que se está mirando (`loadMoreSocialPosts`, `social.view`, el negocio sale de
+la sesión). El cursor es (fecha de publicación, id): no repite ni saltea publicaciones con
+la misma hora. Lo que no tiene cuenta va con la más antigua de su red, como en
+`tileBelongsToAccount`.
+
+Los números de cada baldosa son la **última foto diaria** de esa publicación, leída de a
+páginas (`fetchAllPages`): PostgREST corta cada respuesta en 1.000 filas y la lista
+ascendente perdía justo las fotos más nuevas.
+
+### El historial de publicaciones (00551)
+
+Todas las publicaciones quedan guardadas en `social_posts` para siempre (fecha, link, id
+en la red, texto, tipo, miniatura y, desde la 00551, `provider_details`: el id de Zernio,
+si se publicó desde afuera y las imágenes de un carrusel). Sus números se guardan como una
+foto por día en `social_post_metrics_daily`.
+
+La sincronización de cada noche solo pide la ventana que todavía cambia (30 días, hasta
+90). Para no perder lo anterior a conectar una cuenta, **cada cuenta de Instagram o TikTok
+importa una vez todo lo que Zernio tiene guardado** (`lib/metrics/history-import.ts`, job
+`social_history_import`): de a una página de 50 por vuelta, hasta 1.000 publicaciones. La
+arranca sola la sincronización de esa cuenta (`startSocialHistoryImport`, idempotente); el
+avance vive en `social_accounts.history_import` (`running` / `done` / `partial`, con
+`run_id` y `page` para que una vuelta repetida no escriba). Un fallo de Zernio reagenda la
+misma página a 1, 5 y 15 minutos y después queda `partial`; la sincronización siguiente la
+retoma desde esa página.
+
+Lo importado entra con **una sola foto de sus números: la del día en que se importó**. Su
+engagement a 7 días queda vacío («—»): `D7_MAX_LAG_DAYS` no congela una foto tardía. No se
+traen sus comentarios ni el alcance por tipo de seguidor.
+
 ## De dónde salen los datos
 
 Un cron corre cada hora y encola la recolección para los negocios donde son
