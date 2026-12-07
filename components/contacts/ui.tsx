@@ -6,6 +6,8 @@
  * borde y el mismo encabezado, no para inventar un design system nuevo.
  */
 
+import { StaleDeployNotice } from "@/components/ui/stale-deploy-notice";
+import { isStaleDeployError } from "@/lib/ui/stale-deploy";
 import { calendarDaysAgo } from "@/lib/dates";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -101,6 +103,8 @@ export function TagChip({ name, color, className }: { name: string; color?: stri
 /** Mensaje de error de una accion, con el mismo tono que usa la pantalla de integraciones. */
 export function ActionError({ message }: { message: string | null }) {
   if (!message) return null;
+  // Una pestaña abierta desde antes de un deploy: en vez del texto tecnico de Next, recargar.
+  if (isStaleDeployError(message)) return <StaleDeployNotice />;
   return (
     <p className="mt-2 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400">
       {message}
