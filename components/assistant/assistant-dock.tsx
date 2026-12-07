@@ -279,7 +279,7 @@ export function AssistantDock() {
         {data && data.offReason && <p className="rounded-md border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-900 dark:border-yellow-700 dark:bg-yellow-950 dark:text-yellow-100">{data.offReason}</p>}
         {data && !data.offReason && messages.length === 0 && (
           <div className="space-y-2 text-[13px] leading-relaxed text-muted-foreground">
-            <p>Pregúntame por tus clientes, servicios, tareas, tickets y reuniones, o pídeme que prepare una tarea, una nota o un ticket.</p>
+            <p>Preguntame por tus clientes, servicios, tareas y reuniones, o pedime que prepare una tarea o una nota.</p>
             <p>Actúo con tu rol: solo veo lo que tu rol te deja ver, y lo que quiera crear te lo dejo propuesto para que lo apruebes.</p>
           </div>
         )}

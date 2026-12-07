@@ -46,10 +46,20 @@ const GENERIC_ACTIONS: Record<string, string> = {
   ...SALE_ACTION_LABELS,
   ...TASK_ACTION_LABELS, // @plantilla-quitar(tareas)
   "svc.upgrade_interest": "tocó la invitación para pasarse", // @plantilla-quitar(servicios)
+  "svc.config_saved": "guardó la configuración del servicio y el portal", // @plantilla-quitar(servicios)
+  "svc.config_copied": "copió la configuración del servicio y el portal", // @plantilla-quitar(servicios)
+  "community.posted": "publicó en la comunidad", // @plantilla-quitar(servicios)
+  "community.replied": "respondió en la comunidad", // @plantilla-quitar(servicios)
+  "community.edited": "editó una publicación de la comunidad", // @plantilla-quitar(servicios)
+  "program.item_updated": "editó una clase o actividad del programa", // @plantilla-quitar(servicios)
+  "program.item_status": "cambió el estado de una clase o actividad", // @plantilla-quitar(servicios)
+  "live_session.date_saved": "guardó una fecha de una clase en vivo", // @plantilla-quitar(servicios)
+  "product.links_saved": "guardó los links del producto",
 };
 
+/** Una acción sin etiqueta no se muestra con su clave interna (en inglés): se dice que hubo un cambio. */
 function actionText(action: string): string {
-  return GENERIC_ACTIONS[action] ?? action.replace(/[._]/g, " ");
+  return GENERIC_ACTIONS[action] ?? "hizo un cambio";
 }
 
 function formatWhen(value: string, timeZone?: string): string {
@@ -66,9 +76,11 @@ export interface HistorialProps {
   /** Zona del usuario (IANA). */
   timeZone?: string;
   pageSize?: number;
+  /** Solo esta acción (por ejemplo `variant.price_changed`). */
+  action?: string;
 }
 
-export function Historial({ entityType, entityId, names, timeZone, pageSize }: HistorialProps) {
+export function Historial({ entityType, entityId, names, timeZone, pageSize, action }: HistorialProps) {
   const [rows, setRows] = useState<HistoryRow[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -81,7 +93,7 @@ export function Historial({ entityType, entityId, names, timeZone, pageSize }: H
   useEffect(() => {
     let alive = true;
     (async () => {
-      const spec = buildHistoryQuery({ entityType, entityId, cursor: null, pageSize });
+      const spec = buildHistoryQuery({ entityType, entityId, cursor: null, pageSize, action });
       const result = await runHistoryQuery(createClient() as never, spec);
       if (!alive) return;
       if (!result.ok) return setState("error");
@@ -92,12 +104,12 @@ export function Historial({ entityType, entityId, names, timeZone, pageSize }: H
     return () => {
       alive = false;
     };
-  }, [entityType, entityId, pageSize, reloadKey]);
+  }, [entityType, entityId, pageSize, action, reloadKey]);
 
   async function loadMore() {
     if (!cursor) return;
     setLoadingMore(true);
-    const spec = buildHistoryQuery({ entityType, entityId, cursor, pageSize });
+    const spec = buildHistoryQuery({ entityType, entityId, cursor, pageSize, action });
     const result = await runHistoryQuery(createClient() as never, spec);
     setLoadingMore(false);
     if (!result.ok) return setState("error");

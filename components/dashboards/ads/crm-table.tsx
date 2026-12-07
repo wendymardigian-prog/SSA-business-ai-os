@@ -371,8 +371,7 @@ function NoSignalNotice() {
           {ADS_GUIDE_STEPS.map((step) => <li key={step}>{step}</li>)}
         </ol>
         <code className="block break-all rounded-md bg-muted p-2 text-[0.6875rem] text-foreground">{ADS_URL_PARAMS}</code>
-        <p className="text-[0.6875rem] text-muted-foreground">La guía completa está en docs/atribucion.md («Guía: parámetros de URL para los anuncios»).</p>
-      </Popover>
+              </Popover>
     </div>
   );
 }

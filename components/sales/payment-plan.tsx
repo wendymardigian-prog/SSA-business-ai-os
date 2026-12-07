@@ -81,7 +81,7 @@ export function PaymentPlan({
   const footer = tableFooter(finalAmount, payments, isSubscription);
   const byId = new Map(payments.map((p) => [p.id, p]));
   const target = dialog && "id" in dialog ? byId.get(dialog.id) : null;
-  const payable = target ? { id: target.id, amount: Number(target.amount), due: target.due_date } : null;
+  const payable = target ? { id: target.id, amount: Number(target.amount), due: target.due_date, status: target.status } : null;
 
   function viewReceipt(paymentId: string) {
     setMessage(null);

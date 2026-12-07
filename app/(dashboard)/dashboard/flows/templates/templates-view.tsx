@@ -77,7 +77,7 @@ const templates: FlowTemplate[] = [
           label: "Saludo",
           messages: [
             {
-              text: "¡Hola! Gracias por escribirnos. Somos una agencia de marketing digital y nos encanta ayudar a negocios a conseguir más clientes. ¿En qué te podemos ayudar?",
+              text: "¡Hola! Gracias por escribirnos. Somos {{workspace.name}} y estamos para ayudarte. ¿En qué te podemos ayudar?",
             },
           ],
         },

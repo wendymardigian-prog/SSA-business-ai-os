@@ -298,7 +298,7 @@ export const PROVIDERS: ProviderDefinition[] = [
     visible: true,
     label: "Evolution API (WhatsApp)",
     description:
-      "WhatsApp por codigo QR, con tu propio servidor de Evolution. Un numero por workspace.",
+      "WhatsApp por código QR, con tu propio servidor de Evolution. Hasta 10 números por negocio.",
     secretName: SECRET_NAMES.evolutionApiKey,
     minKeyLength: 8,
     secretFields: [

@@ -99,7 +99,7 @@ export function Step2Product({
       </div>
       {product?.variants.some((v) => v.unavailable) && (
         <p className="text-xs text-muted-foreground">
-          Hay variantes que no se ofrecen porque no tienen un precio vigente.{config.canManageCatalog && <> Publicá una versión en <Link className="text-primary-ink underline-offset-2 hover:underline" href={`/dashboard/settings/productos/${product.id}`}>el producto</Link>.</>}
+          Hay variantes que no se ofrecen porque no tienen precio.{config.canManageCatalog && <> Ponele un precio a la variante en <Link className="text-primary-ink underline-offset-2 hover:underline" href={`/dashboard/settings/productos/${product.id}`}>el producto</Link>.</>}
         </p>
       )}
       {variant && <p className="text-xs text-muted-foreground">{variant.detail}</p>}

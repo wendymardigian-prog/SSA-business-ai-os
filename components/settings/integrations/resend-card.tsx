@@ -1,6 +1,7 @@
 "use client";
 
 import { useViewerTimezone } from "@/components/dashboard-chrome";
+import { brandName } from "@/lib/brand";
 import { MarketingDeliverySection } from "./marketing-delivery-section";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -244,7 +245,7 @@ function WebhookSection({
     <section className="border-t border-border pt-6">
       <SectionTitle
         title="Webhook (rebotes, quejas y emails entrantes)"
-        subtitle="Por acá Resend le avisa a SSA cuando un email rebota, alguien lo marca como spam o te escriben. SSA solo crea y administra su propio webhook: nunca toca otros de tu cuenta."
+        subtitle={`Por acá Resend le avisa a ${brandName()} cuando un email rebota, alguien lo marca como spam o te escriben. ${brandName()} solo crea y administra su propio webhook: nunca toca otros de tu cuenta.`}
       />
       <p className="mb-3 text-xs font-medium">{status}</p>
       {optionalHint ? <p className="-mt-2 mb-3 text-xs text-muted-foreground">{optionalHint}</p> : null}
@@ -256,7 +257,7 @@ function WebhookSection({
       )}
 
       <div className="mt-3">
-        <p className="text-xs font-medium">Eventos que usa SSA</p>
+        <p className="text-xs font-medium">Eventos que usa {brandName()}</p>
         <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
           {RESEND_WEBHOOK_EVENTS_LIST.map((e) => (
             <li key={e}>
@@ -286,7 +287,7 @@ function WebhookSection({
 
       <div className="mt-4 rounded-lg bg-muted/50 p-3">
         <p className="text-xs font-medium">Secreto del webhook</p>
-        <p className="mt-0.5 text-[11px] text-muted-foreground">Con él SSA comprueba que el aviso viene de Resend. Se obtiene solo al conectar el webhook.</p>
+        <p className="mt-0.5 text-[11px] text-muted-foreground">Con él {brandName()} comprueba que el aviso viene de Resend. Se obtiene solo al conectar el webhook.</p>
         {panel.secretSaved && !replacing ? (
           <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
             <span className="inline-flex items-center gap-1">
@@ -349,7 +350,7 @@ function WebhookSection({
             <p className="mt-1 text-muted-foreground">Tu API key es de «solo envío»: no deja crear el webhook desde acá.</p>
           )}
           {webhook.needsSecret && (
-            <p className="mt-1 text-muted-foreground">Ya hay un webhook de SSA creado a mano: pegá su Signing secret arriba, o borralo en Resend y tocá «Conectar» de nuevo.</p>
+            <p className="mt-1 text-muted-foreground">Ya hay un webhook de {brandName()} creado a mano: pegá su Signing secret arriba, o borralo en Resend y tocá «Conectar» de nuevo.</p>
           )}
           <ol className="mt-2 list-decimal space-y-1 pl-4 text-muted-foreground">
             <li>

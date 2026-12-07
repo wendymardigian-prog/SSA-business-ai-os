@@ -49,3 +49,14 @@ export function addMonths(date: string, months: number): string {
 export function isDateOnly(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 }
+
+const CIVIL_MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+/** `2026-12-25` → `25 dic 2026`. Una fecha civil no tiene zona: no pasa por `Date`. Lo que no es una fecha, «—». */
+export function formatCivilDay(date: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? "");
+  if (!m) return "—";
+  const month = Number(m[2]);
+  if (month < 1 || month > 12) return "—";
+  return `${Number(m[3])} ${CIVIL_MONTHS[month - 1]} ${m[1]}`;
+}

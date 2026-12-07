@@ -1,4 +1,5 @@
 import type { ProviderDefinition } from "@/lib/integrations/providers";
+import { MAX_WHATSAPP_NUMBERS } from "@/lib/whatsapp-numbers";
 import type { AdAccount } from "@/lib/meta/accounts";
 import { MetaAccountsFooter } from "./meta-accounts-footer";
 import { GoogleAccountsPanel } from "./google-accounts-panel";
@@ -62,8 +63,8 @@ export function AccountsTab({
       <div className="space-y-3">
         <ChannelsPanel channels={channels} provider="evolution" returnTo="/dashboard/settings/integrations/evolution?tab=cuentas" />
         <p className="max-w-lg text-[11px] text-muted-foreground">
-          El modelo es un numero de WhatsApp por workspace: no se gestionan varias instancias de
-          Evolution desde aca.
+          Podés conectar hasta {MAX_WHATSAPP_NUMBERS} números de WhatsApp en este negocio, todos con el mismo
+          servidor de Evolution.
         </p>
       </div>
     );

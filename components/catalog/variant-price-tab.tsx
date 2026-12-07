@@ -78,7 +78,7 @@ export function VariantPriceTab({
 
       <div>
         <h4 className="mb-2 text-sm font-semibold">Cambios de precio</h4>
-        <Historial entityType="product_variant" entityId={variantId} names={{ users: userNames }} timeZone={timeZone} pageSize={10} />
+        <Historial entityType="product_variant" entityId={variantId} names={{ users: userNames }} timeZone={timeZone} pageSize={10} action="variant.price_changed" />
       </div>
     </div>
   );

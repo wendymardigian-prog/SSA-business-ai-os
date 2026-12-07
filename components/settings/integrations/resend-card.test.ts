@@ -54,7 +54,7 @@ describe("ResendCard", () => {
 
   it("los textos de R6", () => {
     const html = render({ access: "full" });
-    expect(html).toContain("Con él SSA comprueba que el aviso viene de Resend. Se obtiene solo al conectar el webhook.");
+    expect(html).toContain("comprueba que el aviso viene de Resend. Se obtiene solo al conectar el webhook.");
     expect(html).toContain("Los emails que te escriban a cualquier dirección de este dominio entran a la bandeja como conversaciones.");
   });
 
