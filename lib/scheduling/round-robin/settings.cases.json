@@ -1,0 +1,74 @@
+[
+  {
+    "name": "Válida, sin participantes",
+    "input": { "v": 1, "mode": "equal", "max_lead": 3, "period": "month", "on_reschedule": "same_host", "existing_owner": "prefer", "owner_role": "vendedor", "participants": [] },
+    "problems": []
+  },
+  {
+    "name": "Válida, con participantes y topes",
+    "input": { "v": 1, "mode": "priority", "max_lead": 20, "period": "last_30_days", "on_reschedule": "redistribute", "existing_owner": "only", "owner_role": "setter", "participants": [
+      { "user_id": "11111111-1111-1111-1111-111111111111", "priority": 1, "active": true, "max_per_day": 5, "max_per_week": 20, "start_bonus": 0, "start_bonus_at": null },
+      { "user_id": "22222222-2222-2222-2222-222222222222", "priority": 9, "active": false, "max_per_day": null, "max_per_week": null, "start_bonus": 4, "start_bonus_at": "2026-12-06T12:00:00.000Z" }
+    ] },
+    "problems": []
+  },
+  {
+    "name": "Topes y punto de partida pueden faltar",
+    "input": { "v": 1, "mode": "equal", "max_lead": 1, "period": "week", "on_reschedule": "same_host", "existing_owner": "ignore", "owner_role": "vendedor", "participants": [
+      { "user_id": "11111111-1111-1111-1111-111111111111", "priority": 5, "active": true, "start_bonus": 0 }
+    ] },
+    "problems": []
+  },
+  {
+    "name": "No es un objeto",
+    "input": [1, 2],
+    "problems": ["not_object"]
+  },
+  {
+    "name": "Todo mal en la raíz",
+    "input": { "v": 2, "mode": "rotativo", "max_lead": 0, "period": "anio", "on_reschedule": "x", "existing_owner": "x", "owner_role": "x", "participants": "x" },
+    "problems": ["existing_owner", "max_lead", "mode", "on_reschedule", "owner_role", "participants", "period", "version"]
+  },
+  {
+    "name": "La ventaja tiene que ser un entero entre 1 y 20",
+    "input": { "v": 1, "mode": "equal", "max_lead": 2.5, "period": "month", "on_reschedule": "same_host", "existing_owner": "prefer", "owner_role": "vendedor", "participants": [] },
+    "problems": ["max_lead"]
+  },
+  {
+    "name": "Un número como texto no vale",
+    "input": { "v": 1, "mode": "equal", "max_lead": "3", "period": "month", "on_reschedule": "same_host", "existing_owner": "prefer", "owner_role": "vendedor", "participants": [] },
+    "problems": ["max_lead"]
+  },
+  {
+    "name": "Participante con todo mal",
+    "input": { "v": 1, "mode": "equal", "max_lead": 3, "period": "month", "on_reschedule": "same_host", "existing_owner": "prefer", "owner_role": "vendedor", "participants": [
+      { "user_id": "ana", "priority": 10, "active": "si", "max_per_day": 0, "max_per_week": 501, "start_bonus": -1, "start_bonus_at": "ayer" }
+    ] },
+    "problems": ["active", "max_per_day", "max_per_week", "participant", "priority", "start_bonus", "start_bonus_at"]
+  },
+  {
+    "name": "La misma persona dos veces (sin distinguir mayúsculas)",
+    "input": { "v": 1, "mode": "equal", "max_lead": 3, "period": "month", "on_reschedule": "same_host", "existing_owner": "prefer", "owner_role": "vendedor", "participants": [
+      { "user_id": "aaaaaaaa-1111-1111-1111-111111111111", "priority": 5, "active": true, "start_bonus": 0 },
+      { "user_id": "AAAAAAAA-1111-1111-1111-111111111111", "priority": 5, "active": true, "start_bonus": 0 }
+    ] },
+    "problems": ["duplicate"]
+  },
+  {
+    "name": "Un participante que no es un objeto",
+    "input": { "v": 1, "mode": "equal", "max_lead": 3, "period": "month", "on_reschedule": "same_host", "existing_owner": "prefer", "owner_role": "vendedor", "participants": ["11111111-1111-1111-1111-111111111111"] },
+    "problems": ["participant"]
+  },
+  {
+    "name": "Falta el punto de partida",
+    "input": { "v": 1, "mode": "equal", "max_lead": 3, "period": "month", "on_reschedule": "same_host", "existing_owner": "prefer", "owner_role": "vendedor", "participants": [
+      { "user_id": "11111111-1111-1111-1111-111111111111", "priority": 5, "active": true }
+    ] },
+    "problems": ["start_bonus"]
+  },
+  {
+    "name": "Falta la versión",
+    "input": { "mode": "equal", "max_lead": 3, "period": "month", "on_reschedule": "same_host", "existing_owner": "prefer", "owner_role": "vendedor", "participants": [] },
+    "problems": ["version"]
+  }
+]
