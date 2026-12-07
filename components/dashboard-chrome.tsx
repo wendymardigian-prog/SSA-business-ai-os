@@ -37,6 +37,8 @@ export interface DashboardChrome {
   navFlags?: NavFlags;
   /** La pantalla favorita de cada seccion del menu (00357). */
   navFavorites?: NavFavorites;
+  /** La key del dashboard favorito de quien mira (`lib/dashboards/favorite.ts`), o null. */
+  dashboardFavorite?: string | null;
   unreadNotifications: number;
   draftCounts?: PendingDraftCounts;
   /**

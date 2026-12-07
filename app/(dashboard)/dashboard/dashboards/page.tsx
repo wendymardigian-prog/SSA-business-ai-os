@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { getPermissionContext } from "@/lib/auth/guards";
+import { availableDashboards } from "@/lib/dashboards/available";
 import { defaultDashboard } from "@/lib/dashboards/default";
+import { getDashboardFavorite } from "@/lib/nav/favorites";
 import { parseMetaConfig, syncedAccounts } from "@/lib/meta/accounts";
 import { createServiceClient } from "@/lib/supabase/server";
 
@@ -9,6 +11,8 @@ export const dynamic = "force-dynamic";
 /**
  * Entrada de Dashboards: manda al que corresponde por defecto.
  *
+ * Primero el dashboard que la persona fijo como favorito (si lo puede ver: entonces no
+ * hace falta mirar Meta). Si no,
  * Meta Ads si esta conectado (alguna cuenta publicitaria sincronizando) y la persona
  * puede verlo; si no, Chat (`lib/dashboards/default.ts`). Es lo que abre el menu
  * lateral y `/dashboard`.
@@ -19,7 +23,9 @@ export const dynamic = "force-dynamic";
  * Si la lectura falla, se abre Chat: entrar nunca se rompe por esto.
  */
 export default async function DashboardsEntryPage() {
-  const ctx = await getPermissionContext();
+  const [ctx, favorite] = await Promise.all([getPermissionContext(), getDashboardFavorite()]);
+  const pinned = favorite ? availableDashboards(ctx.can).find((d) => d.key === favorite) : undefined;
+  if (pinned) redirect(pinned.href);
 
   let adsConnected = false;
   if (ctx.can("dashboards.ads.view")) {
@@ -38,5 +44,5 @@ export default async function DashboardsEntryPage() {
     }
   }
 
-  redirect(defaultDashboard({ can: ctx.can, adsConnected }));
+  redirect(defaultDashboard({ can: ctx.can, adsConnected, favorite }));
 }

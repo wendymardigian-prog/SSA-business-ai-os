@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Pin } from "lucide-react";
 import { activeDashboard, type DashboardOption } from "@/lib/dashboards/available";
+import { setDashboardFavorite } from "@/lib/actions/nav-favorites";
+import { useDashboardChrome } from "@/components/dashboard-chrome";
+import { setSharedDashboardFavorite, useDashboardFavorite } from "@/components/dashboard-favorite-store";
+import { cn } from "@/lib/utils";
 
 /**
  * El selector de dashboards, en la barra superior (F48, B2).
@@ -19,6 +23,10 @@ import { activeDashboard, type DashboardOption } from "@/lib/dashboards/availabl
  *
  * Teclado completo: Enter o Espacio abre, las flechas recorren, Home y End
  * van a los extremos, Esc cierra y devuelve el foco al boton.
+ *
+ * Cada opcion lleva una chincheta, como el menu lateral: fija ese dashboard como
+ * el favorito de la persona, el que abre «Dashboards» (`lib/dashboards/favorite.ts`).
+ * Con el teclado se llega con la flecha derecha y se vuelve con la izquierda.
  */
 
 export function DashboardSwitcher({
@@ -36,6 +44,13 @@ export function DashboardSwitcher({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
+  const pinRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  // El favorito lo trae el layout; el store lo comparte entre las pantallas (cada una monta su selector).
+  const chrome = useDashboardChrome();
+  const favorite = useDashboardFavorite(chrome?.dashboardFavorite ?? null);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
 
   const current = activeDashboard(pathname);
   const label = current?.label ?? "Dashboards";
@@ -72,6 +87,28 @@ export function DashboardSwitcher({
     setOpen(true);
   };
 
+  // Se marca al instante y vuelve atras si no se pudo guardar (como las favoritas del menu).
+  const togglePin = (key: string) => {
+    const previous = favorite;
+    const next = favorite === key ? null : key;
+    setSharedDashboardFavorite(next);
+    setPinError(null);
+    startTransition(async () => {
+      try {
+        const result = await setDashboardFavorite({ key: next, browserTimezone: browserTimezone() });
+        if (result.ok) {
+          setSharedDashboardFavorite(result.favorite);
+        } else {
+          setSharedDashboardFavorite(previous);
+          setPinError(result.error);
+        }
+      } catch {
+        setSharedDashboardFavorite(previous);
+        setPinError("No pude guardar el favorito. Probá de nuevo.");
+      }
+    });
+  };
+
   const close = (returnFocus = true) => {
     setOpen(false);
     if (returnFocus) buttonRef.current?.focus();
@@ -97,6 +134,13 @@ export function DashboardSwitcher({
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setFocused((i) => (i - 1 + options.length) % options.length);
+    } else if (event.key === "ArrowRight") {
+      // De la opcion a su chincheta.
+      event.preventDefault();
+      pinRefs.current[focused]?.focus();
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      itemRefs.current[focused]?.focus();
     } else if (event.key === "Home") {
       event.preventDefault();
       setFocused(0);
@@ -142,28 +186,56 @@ export function DashboardSwitcher({
           </p>
           {options.map((option, index) => {
             const active = option.key === current?.key;
+            const pinned = option.key === favorite;
+            const pinLabel = pinned ? `Quitar ${option.label} como dashboard favorito` : `Fijar ${option.label} como dashboard favorito`;
             return (
-              <Link
-                key={option.key}
-                ref={(el) => {
-                  itemRefs.current[index] = el;
-                }}
-                href={option.href}
-                role="menuitem"
-                aria-current={active ? "page" : undefined}
-                tabIndex={index === focused ? 0 : -1}
-                onClick={() => setOpen(false)}
-                onFocus={() => setFocused(index)}
-                className="flex items-start gap-2 rounded-lg px-2.5 py-2 hover:bg-accent focus:bg-accent focus:outline-none"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">{option.label}</span>
-                  <span className="block text-xs text-muted-foreground">{option.description}</span>
-                </span>
-                {active && <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />}
-              </Link>
+              // La fila es un contenedor: la chincheta va al lado del link, nunca adentro (un boton dentro de un <a> no es valido).
+              <div key={option.key} className="group/row relative rounded-lg hover:bg-accent focus-within:bg-accent">
+                <Link
+                  ref={(el) => {
+                    itemRefs.current[index] = el;
+                  }}
+                  href={option.href}
+                  role="menuitem"
+                  aria-current={active ? "page" : undefined}
+                  tabIndex={index === focused ? 0 : -1}
+                  onClick={() => setOpen(false)}
+                  onFocus={() => setFocused(index)}
+                  className="flex items-start gap-2 rounded-lg py-2 pl-2.5 pr-10 focus:outline-none"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium">{option.label}</span>
+                    <span className="block text-xs text-muted-foreground">{option.description}</span>
+                  </span>
+                  {active && <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />}
+                </Link>
+                <button
+                  ref={(el) => {
+                    pinRefs.current[index] = el;
+                  }}
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={pinned}
+                  aria-label={pinLabel}
+                  title={pinLabel}
+                  tabIndex={-1}
+                  onClick={() => togglePin(option.key)}
+                  className={cn(
+                    "absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-md transition-opacity hover:bg-background/70 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-edge",
+                    pinned ? "text-foreground opacity-100" : "text-muted-foreground opacity-40 sm:opacity-0 sm:group-hover/row:opacity-100",
+                  )}
+                >
+                  <Pin className={cn("h-3.5 w-3.5", pinned && "fill-current")} aria-hidden />
+                </button>
+              </div>
             );
           })}
+
+          {pinError && (
+            <p role="alert" className="px-2.5 py-1.5 text-xs text-destructive">
+              {pinError}
+            </p>
+          )}
 
           {/* Lo que viene: se anuncia, apagado. Un dashboard que no se ve es un
               dashboard que nadie sabe que va a existir. */}
@@ -188,4 +260,13 @@ export function DashboardSwitcher({
       )}
     </div>
   );
+}
+
+/** La zona del navegador: hace falta solo si la persona todavia no tiene fila de preferencias. */
+function browserTimezone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
 }
