@@ -46,6 +46,7 @@ ningún rol (ni el Owner las da).
 
 | Clave | Qué permite | Member |
 |---|---|---|
+| `dashboards.general.view` | Ver el dashboard General (embudo, cierres, facturación y cobranza, con montos) | — |
 | `dashboards.chat.view` | Ver el dashboard de chat | sí |
 | `dashboards.content.view` | Ver el dashboard de contenido | — |
 | `dashboards.ads.view` | Ver el dashboard de anuncios | — |

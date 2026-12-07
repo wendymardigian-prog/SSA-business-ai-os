@@ -1,4 +1,4 @@
--- 00553: un pedido de asistencia del portal queda vinculado a su clase.
+-- 00554: un pedido de asistencia del portal queda vinculado a su clase.
 --
 -- El pedido lo crea `app_servicio_portal.portal_attendance_request` (vive en el repo del portal): es una TAREA con
 -- source = 'cx' y source_ref = 'portal_att:<clase>:<AAAA-MM-DD>'. Esa función no completa `tasks.live_session_id` ni
@@ -9,6 +9,9 @@
 -- EXCEPTION WHEN OTHERS y recién afuera se asigna. Una tarea que ya trae su clase no se pisa.
 --
 -- Al final, el backfill de los pedidos que ya existen (con el mismo chequeo). No cambia el estado de ninguna tarea.
+--
+-- Numeración: se escribió y se aplicó como 00553 en paralelo con `00553_dashboard_general` (otra sesión, 12 segundos
+-- después). Se renumeró a 00554 en el repo; en el registro de Supabase es la versión `20261207015840`.
 --
 -- Aditiva e idempotente; puede ir antes o después de desplegar el código (el panel de la clase lee los pedidos por su
 -- source_ref, no por estas columnas).

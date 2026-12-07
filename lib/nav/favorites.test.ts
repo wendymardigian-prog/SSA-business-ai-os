@@ -134,6 +134,14 @@ describe("setNavFavorite", () => {
     expect(db.updates).toEqual([{ nav_favorites: { herramientas: "/dashboard/flows", ventas: "/dashboard/contacts" } }]);
   });
 
+  it("guardar una favorita del menu no borra el dashboard favorito", async () => {
+    const { setNavFavorite } = await import("@/lib/actions/nav-favorites");
+    db.row = { nav_favorites: { herramientas: "/dashboard/flows", dashboards: "agenda" } };
+    const result = await setNavFavorite({ group: "ventas", href: "/dashboard/contacts" });
+    expect(result).toEqual({ ok: true, favorites: { herramientas: "/dashboard/flows", ventas: "/dashboard/contacts" } });
+    expect(db.updates).toEqual([{ nav_favorites: { herramientas: "/dashboard/flows", ventas: "/dashboard/contacts", dashboards: "agenda" } }]);
+  });
+
   it("con href null saca la de esa seccion", async () => {
     const { setNavFavorite } = await import("@/lib/actions/nav-favorites");
     const result = await setNavFavorite({ group: "herramientas", href: null });
@@ -166,5 +174,43 @@ describe("setNavFavorite", () => {
     expect((await setNavFavorite({ group: "ventas", href: "/dashboard/contacts" })).ok).toBe(false);
     expect(db.updates).toEqual([]);
     spy.mockRestore();
+  });
+});
+
+describe("setDashboardFavorite", () => {
+  beforeEach(() => {
+    db.user = { id: "u-1" };
+    db.row = { nav_favorites: { herramientas: "/dashboard/flows" } };
+    db.readError = null;
+    db.updates = [];
+    db.inserts = [];
+    db.insertError = null;
+  });
+
+  it("fija el dashboard conservando las favoritas del menu", async () => {
+    const { setDashboardFavorite } = await import("@/lib/actions/nav-favorites");
+    expect(await setDashboardFavorite({ key: "ads" })).toEqual({ ok: true, favorite: "ads" });
+    expect(db.updates).toEqual([{ nav_favorites: { herramientas: "/dashboard/flows", dashboards: "ads" } }]);
+  });
+
+  it("con key null lo saca", async () => {
+    const { setDashboardFavorite } = await import("@/lib/actions/nav-favorites");
+    db.row = { nav_favorites: { herramientas: "/dashboard/flows", dashboards: "ads" } };
+    expect(await setDashboardFavorite({ key: null })).toEqual({ ok: true, favorite: null });
+    expect(db.updates).toEqual([{ nav_favorites: { herramientas: "/dashboard/flows" } }]);
+  });
+
+  it("rechaza un dashboard que no existe, sin tocar la base", async () => {
+    const { setDashboardFavorite } = await import("@/lib/actions/nav-favorites");
+    expect((await setDashboardFavorite({ key: "/dashboard/dashboards/ads" })).ok).toBe(false);
+    expect((await setDashboardFavorite({ key: "otro" })).ok).toBe(false);
+    expect(db.updates).toEqual([]);
+  });
+
+  it("sin sesion no guarda nada", async () => {
+    const { setDashboardFavorite } = await import("@/lib/actions/nav-favorites");
+    db.user = null;
+    expect((await setDashboardFavorite({ key: "ads" })).ok).toBe(false);
+    expect(db.updates).toEqual([]);
   });
 });

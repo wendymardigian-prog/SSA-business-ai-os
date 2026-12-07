@@ -102,6 +102,7 @@ export interface PermissionDefinition {
  */
 export const PERMISSION_KEYS: PermissionDefinition[] = [
   // ── Dashboards ──────────────────────────────────────────────────────────
+  { key: "dashboards.general.view", module: "dashboards", label: "Ver el dashboard General", description: "El embudo del negocio de punta a punta: contactos, agendas, cierres, facturación y cobranza. Incluye los montos." }, // @plantilla-quitar(ventas)
   { key: "dashboards.chat.view", module: "dashboards", label: "Ver el dashboard de chat", description: "Cuánto se responde, qué tan rápido y quién." },
   { key: "dashboards.content.view", module: "dashboards", label: "Ver el dashboard de contenido", description: "Seguidores, alcance y engagement de lo que se publica." },
   { key: "dashboards.ads.view", module: "dashboards", label: "Ver el dashboard de anuncios", description: "Gasto, clics y leads de Meta Ads. Incluye los montos." },
