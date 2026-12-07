@@ -4,7 +4,8 @@
 import { SERVICE_LIGHT_OPTIONS, SERVICE_STATUS_OPTIONS, SERVICE_TRIGGER_TYPES, type ServiceTriggerConfig } from "@/lib/services/automation";
 import { serviceTriggerFilters } from "@/lib/services/service-picker";
 import { readProductScope, writeProductScope, type ProductScope } from "@/lib/automations/product-scope";
-import { ServiceKeySelect } from "./service-key-select";
+import { ServiceKeyFilterPick, ServiceKeySelect } from "./service-key-select";
+import { readKeyFilter, writeKeyFilter } from "@/lib/services/key-filter";
 import { useServicePicker } from "./use-service-picker";
 import { useProductScopeCatalog } from "./use-product-scope-catalog";
 import { MultiPick, ProductScopePick } from "./multi-pick";
@@ -216,16 +217,10 @@ export function ServiceTriggerPanel({ triggerType, data, onChange }: { triggerTy
         </ul>
       )}
       {!relative && !periodic && fields.phase && (
-        <div>
-          <label htmlFor="svt-phase" className={labelClass}>Qué fase</label>
-          <ServiceKeySelect id="svt-phase" kind="phase" options={picker} scope={keyScope} value={c.phase_key ?? null} onChange={(phase_key) => set({ phase_key })} emptyLabel="Cualquier fase" />
-        </div>
+        <ServiceKeyFilterPick id="svt-phase" kind="phase" options={picker} scope={keyScope} value={readKeyFilter(c, "phase")} onChange={(f) => setRaw(writeKeyFilter("phase", f))} />
       )}
       {!relative && !periodic && fields.step && (
-        <div>
-          <label htmlFor="svt-step" className={labelClass}>Qué paso</label>
-          <ServiceKeySelect id="svt-step" kind="step" options={picker} scope={keyScope} value={c.item_key ?? null} onChange={(item_key) => set({ item_key })} emptyLabel="Cualquier paso" />
-        </div>
+        <ServiceKeyFilterPick id="svt-step" kind="step" options={picker} scope={keyScope} value={readKeyFilter(c, "item")} onChange={(f) => setRaw(writeKeyFilter("item", f))} />
       )}
       {fields.status && (
         <>

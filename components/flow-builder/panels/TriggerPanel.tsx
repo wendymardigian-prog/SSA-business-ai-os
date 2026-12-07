@@ -26,6 +26,7 @@ import { ONCE_PER_CONTACT_DETAIL, ONCE_PER_CONTACT_TITLE, supportsOncePerContact
 import { WhatsappQueueSettings } from "./whatsapp-queue-settings";
 import { TriggerOnlyIfSection } from "./trigger-only-if-section";
 import { MultiPick } from "./multi-pick";
+import { parseCrmValues, readCrmValues, readStatusChoice, writeCrmValues, writeStatusChoice } from "@/lib/flow-engine/crm-event-values";
 import { BookingTriggerFilters } from "./BookingTriggerFilters";
 import { useInboxChannelOptions, useTeamOptions } from "./use-trigger-options";
 import { triggerOffersOnlyIf } from "@/lib/flow-engine/trigger-only-if-types";
@@ -141,11 +142,11 @@ const BY_WHOM = [
 
 /** Los eventos del CRM que pueden disparar un flow (F4). */
 const CRM_EVENTS: Array<{ value: string; label: string; valueLabel: string; valuePlaceholder: string }> = [
-  { value: "tag_added", label: "Se agregó una etiqueta", valueLabel: "Solo esta etiqueta", valuePlaceholder: "interesado" },
-  { value: "tag_removed", label: "Se quitó una etiqueta", valueLabel: "Solo esta etiqueta", valuePlaceholder: "interesado" },
-  { value: "field_changed", label: "Cambió un campo personalizado", valueLabel: "Solo este campo", valuePlaceholder: "presupuesto" },
+  { value: "tag_added", label: "Se agregó una etiqueta", valueLabel: "Solo estas etiquetas", valuePlaceholder: "interesado, vip" },
+  { value: "tag_removed", label: "Se quitó una etiqueta", valueLabel: "Solo estas etiquetas", valuePlaceholder: "interesado, vip" },
+  { value: "field_changed", label: "Cambió un campo personalizado", valueLabel: "Solo estos campos", valuePlaceholder: "presupuesto" },
   { value: "assignment_changed", label: "Se asignó setter o vendedor", valueLabel: "Solo este rol", valuePlaceholder: "vendedor" },
-  { value: "do_not_contact", label: 'Se marcó "no contactar"', valueLabel: "Solo por este motivo", valuePlaceholder: "" },
+  { value: "do_not_contact", label: 'Se marcó "no contactar"', valueLabel: "Solo por estos motivos", valuePlaceholder: "" },
   // Pipeline (00245): el valor lo arma su propio selector (rol, o rol:estado).
   { value: "status_changed", label: "Cambió el estado del contacto", valueLabel: "Qué estado", valuePlaceholder: "" },
   // Calificación (00329): el valor lo arma su propio selector (sube, baja, llega a N…).
@@ -400,7 +401,7 @@ export function TriggerPanel({ data: rawData, onChange, flowId, sendsMessages, o
             </label>
             <select
               value={data.event ?? CRM_EVENTS[0].value}
-              onChange={(e) => onChange({ ...data, event: e.target.value, value: "" })}
+              onChange={(e) => onChange({ ...data, event: e.target.value, value: "", values: null })}
               className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
             >
               {CRM_EVENTS.map((e) => (
@@ -412,16 +413,19 @@ export function TriggerPanel({ data: rawData, onChange, flowId, sendsMessages, o
           </div>
 
           {data.event === "status_changed" ? (
-            <StatusChangedPicker flowId={flowId} value={typeof data.value === "string" ? data.value : ""} onChange={(value) => onChange({ ...data, value })} />
+            <StatusChangedPicker flowId={flowId} values={readCrmValues(data)} onChange={(values) => onChange({ ...data, ...writeCrmValues(values) })} />
           ) : data.event === "qualification_changed" ? (
-            <QualificationChangedPicker value={typeof data.value === "string" ? data.value : ""} onChange={(value) => onChange({ ...data, value })} />
+            <QualificationChangedPicker value={readCrmValues(data)[0] ?? ""} onChange={(value) => onChange({ ...data, value, values: null })} />
           ) : data.event === "assignment_changed" ? (
             <div>
               <label htmlFor="trg-assignment-role" className="mb-2 block text-xs font-semibold text-foreground">Solo este rol</label>
               <select
                 id="trg-assignment-role"
-                value={typeof data.value === "string" ? (data.value === "closer" ? "vendedor" : data.value) : ""}
-                onChange={(e) => onChange({ ...data, value: e.target.value })}
+                value={(() => {
+                  const v = readCrmValues(data)[0] ?? "";
+                  return v === "closer" ? "vendedor" : v;
+                })()}
+                onChange={(e) => onChange({ ...data, ...writeCrmValues([e.target.value]) })}
                 className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
               >
                 <option value="">Setter o vendedor</option>
@@ -430,21 +434,13 @@ export function TriggerPanel({ data: rawData, onChange, flowId, sendsMessages, o
               </select>
             </div>
           ) : (
-          <div>
-            <label className="mb-2 block text-xs font-semibold text-foreground">
-              {selectedEvent.valueLabel}
-            </label>
-            <input
-              type="text"
-              value={data.value ?? ""}
-              onChange={(e) => onChange({ ...data, value: e.target.value })}
-              placeholder={selectedEvent.valuePlaceholder || "Cualquiera"}
-              className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-disabled-foreground focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-            />
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              Dejalo vacío para que dispare con cualquier valor.
-            </p>
-          </div>
+          <CrmValuesInput
+            key={String(data.event ?? "")}
+            label={selectedEvent.valueLabel}
+            placeholder={selectedEvent.valuePlaceholder}
+            values={readCrmValues(data)}
+            onChange={(values) => onChange({ ...data, ...writeCrmValues(values) })}
+          />
           )}
         </div>
       )}
@@ -894,7 +890,7 @@ function QualificationChangedPicker({ value, onChange }: { value: string; onChan
  * a qué estado. Guarda `setter`, `closer`, `setter:<clave>` o vacío (cualquiera).
  * Las listas se leen del workspace (cualquier miembro lo ve).
  */
-function StatusChangedPicker({ flowId, value, onChange }: { flowId?: string; value: string; onChange: (value: string) => void }) {
+function StatusChangedPicker({ flowId, values, onChange }: { flowId?: string; values: string[]; onChange: (values: string[]) => void }) {
   const [settings, setSettings] = useState<ContactStatusSettings | null>(null);
   const workspaceId = useActiveWorkspaceId();
   useEffect(() => {
@@ -916,8 +912,8 @@ function StatusChangedPicker({ flowId, value, onChange }: { flowId?: string; val
     };
   }, [flowId, workspaceId]);
 
-  const [rawRole, status = ""] = value.split(":");
-  const role: StatusRole | "" = isStatusRole(rawRole) ? rawRole : "";
+  const choice = readStatusChoice(values);
+  const role: StatusRole | "" = isStatusRole(choice.role) ? choice.role : "";
   const options = role && settings ? settings[role] : [];
   const selectClass =
     "w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500";
@@ -928,7 +924,7 @@ function StatusChangedPicker({ flowId, value, onChange }: { flowId?: string; val
         <label htmlFor="status-trigger-role" className="mb-2 block text-xs font-semibold text-foreground">
           Que estado
         </label>
-        <select id="status-trigger-role" value={role} onChange={(e) => onChange(e.target.value)} className={selectClass}>
+        <select id="status-trigger-role" value={role} onChange={(e) => onChange(writeStatusChoice(e.target.value, []))} className={selectClass}>
           <option value="">Cualquiera (setter o vendedor)</option>
           {STATUS_ROLES.map((r) => (
             <option key={r} value={r}>
@@ -939,26 +935,52 @@ function StatusChangedPicker({ flowId, value, onChange }: { flowId?: string; val
       </div>
       {role && (
         <div>
-          <label htmlFor="status-trigger-status" className="mb-2 block text-xs font-semibold text-foreground">
-            Cuando pasa a
-          </label>
-          <select
-            id="status-trigger-status"
-            value={status}
-            onChange={(e) => onChange(e.target.value ? `${role}:${e.target.value}` : role)}
-            className={selectClass}
-          >
-            <option value="">Cualquier estado</option>
-            {options.map((st) => (
-              <option key={st.key} value={st.key}>
-                {statusName(options, st.key)}
-              </option>
-            ))}
-            {status && !options.some((st) => st.key === status) && <option value={status}>{status} (ya no existe)</option>}
-          </select>
-          {settings === null && <p className="mt-1 text-[11px] text-muted-foreground">Cargando estados…</p>}
+          <MultiPick
+            label="Cuando pasa a"
+            value={choice.statuses}
+            options={options.map((st) => ({ value: st.key, label: statusName(options, st.key) }))}
+            loaded={settings !== null}
+            onChange={(statuses) => onChange(writeStatusChoice(role, statuses))}
+            hint="Sin elegir nada, con cualquier estado. Con varios, alcanza con que pase a uno."
+          />
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Los valores de un «Evento del CRM» (etiquetas, campos, motivos): varios, separados por coma. Sin nada, dispara con
+ * cualquier valor; con varios, alcanza con que coincida uno.
+ */
+function CrmValuesInput({ label, placeholder, values, onChange }: { label: string; placeholder: string; values: string[]; onChange: (values: string[]) => void }) {
+  const [raw, setRaw] = useState(values.join(", "));
+  return (
+    <div>
+      <label htmlFor="crm-event-values" className="mb-2 block text-xs font-semibold text-foreground">
+        {label}
+      </label>
+      <input
+        id="crm-event-values"
+        type="text"
+        value={raw}
+        onChange={(e) => {
+          setRaw(e.target.value);
+          onChange(parseCrmValues(e.target.value));
+        }}
+        placeholder={placeholder || "Cualquiera"}
+        className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-disabled-foreground focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+      />
+      {values.length > 1 && (
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {values.map((v) => (
+            <span key={v} className="rounded-lg bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-600 dark:text-emerald-300">
+              {v}
+            </span>
+          ))}
+        </div>
+      )}
+      <p className="mt-1 text-[11px] text-muted-foreground">Varios, separados por coma: alcanza con que coincida uno. Vacío, dispara con cualquier valor.</p>
     </div>
   );
 }

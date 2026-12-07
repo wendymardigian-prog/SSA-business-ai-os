@@ -190,3 +190,74 @@ export function ProductScopePick({
     </div>
   );
 }
+
+export interface PickGroup {
+  label: string;
+  options: readonly PickOption[];
+}
+
+/**
+ * Como `MultiPick`, con las opciones en grupos con título (por ejemplo «Producto · Variante»). Una misma opción puede
+ * estar en un solo grupo. El buscador mira la opción y el título del grupo.
+ */
+export function GroupedMultiPick({
+  label,
+  value,
+  groups,
+  onChange,
+  loaded = true,
+  hint,
+  emptyText,
+}: {
+  label: string;
+  value: readonly string[];
+  groups: readonly PickGroup[];
+  onChange: (next: string[]) => void;
+  loaded?: boolean;
+  hint?: string;
+  /** Lo que se ve si no hay ninguna opción. */
+  emptyText?: string;
+}) {
+  const [q, setQ] = useState("");
+  const selected = value.filter(Boolean);
+  const total = groups.reduce((n, g) => n + g.options.length, 0);
+  const known = new Set(groups.flatMap((g) => g.options.map((o) => o.value)));
+  const stale = loaded ? selected.filter((v) => !known.has(v)) : [];
+  const visible = q
+    ? groups
+        .map((g) => ({ ...g, options: matches(g.label, q) ? g.options : g.options.filter((o) => matches(o.label, q) || selected.includes(o.value)) }))
+        .filter((g) => g.options.length > 0)
+    : groups;
+  return (
+    <div>
+      <span className="mb-1.5 block text-xs font-semibold text-foreground">{label}</span>
+      {total >= SEARCH_FROM && <SearchBox value={q} onChange={setQ} label={label} />}
+      {total === 0 && stale.length === 0 ? (
+        <p className="text-xs text-muted-foreground">{loaded ? (emptyText ?? "No hay opciones todavía: vale para cualquiera.") : "Cargando…"}</p>
+      ) : (
+        <div className="space-y-2">
+          {visible.map((g) => (
+            <div key={g.label}>
+              <p className="mb-1 text-[11px] font-medium text-muted-foreground">{g.label}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {g.options.map((o) => (
+                  <button key={o.value} type="button" aria-pressed={selected.includes(o.value)} onClick={() => onChange(toggle(selected, o.value))} className={chip(selected.includes(o.value))}>
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+          {stale.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {stale.map((v) => (
+                <StaleChip key={v} label="Ya no existe" onRemove={() => onChange(selected.filter((x) => x !== v))} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      <p className="mt-1 text-[11px] text-muted-foreground">{hint ?? "Sin elegir nada, vale para cualquiera."}</p>
+    </div>
+  );
+}

@@ -10,6 +10,10 @@ import { logAudit } from "@/lib/audit";
 import type { createServiceClient } from "@/lib/supabase/server";
 import type { Json, TriggerType } from "@/lib/types/database";
 import { evaluateTriggerOnlyIf, readTriggerOnlyIf, supportsTriggerOnlyIf } from "@/lib/flow-engine/trigger-only-if";
+import { AutomationEventRetryableError } from "./event-retry";
+
+/** Se re-exporta: el cron y los tests lo importan desde acá. */
+export { AutomationEventRetryableError };
 
 export interface AutomationEvent {
   id: string;
@@ -25,18 +29,6 @@ export interface AutomationEvent {
 }
 
 export type Db = Awaited<ReturnType<typeof createServiceClient>>;
-
-/**
- * Un fallo pasajero (la base no contesto al leer los disparadores): el evento NO se marca
- * procesado y lo vuelve a tomar la corrida siguiente. Sin esto, un error de lectura se leia
- * como "no hay disparadores" y el evento se cerraba sin correr ningun flujo.
- */
-export class AutomationEventRetryableError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "AutomationEventRetryableError";
-  }
-}
 
 /** Hasta cuando se reintenta un evento con un fallo pasajero: despues se cierra con el motivo (que no quede girando para siempre). */
 export const RETRYABLE_EVENT_MAX_AGE_MS = 24 * 60 * 60 * 1000;

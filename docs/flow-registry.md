@@ -1116,3 +1116,27 @@ En un email (lienzo y editor de pasos), el correo de la copia de un contrato y u
 - **Duplicar un camino** en el editor de pasos (`duplicateBranchPath`, `lib/automations/step-tree-edit.ts`):
   condiciones y todos sus pasos (anidados incluidos) con ids nuevos, como «Copia de X», hasta el tope de caminos.
   Una Condiciones entera no se duplica ahí porque tiene que ser el último paso de su lista.
+
+## Varios pasos, fases y valores en un mismo disparador (6/12/2026, sin migración)
+
+- **«Qué paso» / «Qué fase»** de los disparadores de Servicios por evento (`service_item_completed`,
+  `service_item_overdue`, `service_phase_started`, `service_phase_completed`) tienen dos modos
+  (`lib/services/key-filter.ts`):
+  - **«Es cualquiera de»**: `item_keys` / `phase_keys`, claves exactas de una o varias variantes. Vacía = cualquiera.
+    El panel tiene «Sumar los que se llaman igual» (`sameNameKeys`): en un clic, el mismo nombre en las variantes del
+    alcance (cada variante tiene sus claves al azar).
+  - **«Contiene»**: `item_match: "contains"` + `item_name_contains` (lo mismo con `phase_`). El evento trae la clave,
+    no el nombre: lo compara `nameFiltersMatch` (`registry/service-triggers.ts`) leyendo el camino de la variante al
+    disparar, sin mayúsculas ni tildes. Una variante nueva con ese nombre entra sola; renombrar el paso lo saca. Si la
+    base no contesta, `AutomationEventRetryableError` (`lib/flow-engine/event-retry.ts`): el evento se reintenta.
+    El panel muestra «Hoy coincide con» (`nameMatchesPreview`). Vacío no se publica (`serviceKeyProblems`).
+- **Lo viejo se sigue entendiendo**: `item_key` / `phase_key` solos se leen como «Es cualquiera de» uno
+  (`readKeyFilter`); al guardar desde el panel se reescribe al formato nuevo (`writeKeyFilter`, con `null`).
+- **Los relativos y periódicos** (`service_relative`, `service_phase_periodic`) siguen con UNA clave: los calcula
+  `svc_daily_run` en la base.
+- **Workflows del camino**: `slotsOf` ubica una automatización en TODOS los pasos que cubre (por variante, `variant_ids`
+  o el producto). `slotOf` sigue siendo «de un solo lugar» (una clave, vieja o lista de uno) y es lo único que pausan
+  los huérfanos y copia duplicar un paso; una de varios pasos o de «Contiene» nunca se pausa ni se copia sola.
+- **«Evento del CRM»** acepta varios valores (`values`, `lib/flow-engine/crm-event-values.ts`; el `value` viejo se lee
+  como lista de uno): varias etiquetas, campos o motivos separados por coma, y varios estados del pipeline del mismo
+  rol (`setter:a`, `setter:b`). Alcanza con que coincida uno. «Cambió la calificación» sigue de un solo valor.

@@ -280,7 +280,8 @@ export async function createPathWorkflow(variantId: string, slot: PathSlot, name
 /**
  * A4 (F149): al guardar un camino con fases o pasos duplicados, copia EN BORRADOR (pausados) los workflows de los
  * originales, apuntando a las claves nuevas. Con `services.configure` y `flows.edit`; lee con la sesión (la RLS de
- * `flows`). Solo copia las claves que existen en el camino GUARDADO de la variante.
+ * `flows`). Solo copia las claves que existen en el camino GUARDADO de la variante. Una automatización de varios pasos
+ * o de «Contiene» no se copia (no es «de» un solo lugar: `slotOf`); con «Contiene», el paso duplicado ya entra solo.
  */
 export async function copyDuplicatedWorkflows(variantId: string, keyMap: Record<string, string>): Promise<SvcResult<{ copied: number }>> {
   const ctx = await getPermissionAction("services.configure");

@@ -13,6 +13,7 @@
  *                          paso, sea cual sea su disparador.
  */
 import { SERVICE_TRIGGER_LABELS, type ServiceTriggerType } from "../automation";
+import { nameMatches, readKeyFilter, type KeyFilterKind } from "../key-filter";
 
 export type PathSlot = "start" | "ending" | `item:${string}` | `phase_start:${string}` | `phase_end:${string}` | `completes:${string}`;
 
@@ -30,24 +31,86 @@ export function slotTrigger(variantId: string, slot: PathSlot, daysBefore = 7): 
   return { triggerType: "service_phase_completed", config: { variant_id: variantId, phase_key: key } };
 }
 
-/** El lugar del camino de una automatización, o null si no es de esta variante. */
+/**
+ * El lugar del camino de una automatización de ESTA variante y de UN solo lugar, o null. Es lo que usan pausar los
+ * huérfanos al guardar el camino y copiar los de un paso duplicado: una automatización de varios pasos, de «Contiene»
+ * o de varias variantes no es «de» un lugar y nunca se pausa ni se copia sola (sus lugares los da `slotsOf`).
+ */
 export function slotOf(variantId: string, trigger: { triggerType?: unknown; config?: unknown } | null | undefined): PathSlot | null {
   if (!trigger) return null;
   const c = (trigger.config && typeof trigger.config === "object" ? trigger.config : {}) as Record<string, unknown>;
   if (c.variant_id !== variantId) return null;
+  // Una sola clave elegida, vieja (`item_key`) o nueva (`item_keys` de uno).
+  const single = (kind: KeyFilterKind): string | null => {
+    const f = readKeyFilter(c, kind);
+    return f.mode === "any_of" && f.keys.length === 1 ? f.keys[0] : null;
+  };
   switch (trigger.triggerType) {
     case "service_started":
       return "start";
     case "service_ending_soon":
       return "ending";
-    case "service_item_completed":
-      return typeof c.item_key === "string" && c.item_key ? `item:${c.item_key}` : null;
-    case "service_phase_started":
-      return typeof c.phase_key === "string" && c.phase_key ? `phase_start:${c.phase_key}` : null;
-    case "service_phase_completed":
-      return typeof c.phase_key === "string" && c.phase_key ? `phase_end:${c.phase_key}` : null;
+    case "service_item_completed": {
+      const k = single("item");
+      return k ? `item:${k}` : null;
+    }
+    case "service_phase_started": {
+      const k = single("phase");
+      return k ? `phase_start:${k}` : null;
+    }
+    case "service_phase_completed": {
+      const k = single("phase");
+      return k ? `phase_end:${k}` : null;
+    }
     default:
       return null;
+  }
+}
+
+/** El camino de una variante, lo justo para ubicar una automatización (`product_variants.journey_template`). */
+export interface PathTemplateLike {
+  phases?: Array<{ key: string; name?: string | null; items?: Array<{ key: string; name?: string | null }> | null }> | null;
+}
+
+const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.length > 0) : []);
+
+/**
+ * TODOS los lugares del camino de esta variante que cubre una automatización: la variante entra si es la elegida, está
+ * en `variant_ids` o su producto en `product_ids`; el paso o la fase, si su clave está en la lista o su nombre contiene
+ * el texto de «Contiene». Sin nada elegido (cualquier producto o cualquier paso) no se ubica en ningún lugar.
+ */
+export function slotsOf(
+  path: { variantId: string; productId?: string | null; template: PathTemplateLike | null | undefined },
+  trigger: { triggerType?: unknown; config?: unknown } | null | undefined,
+): PathSlot[] {
+  if (!trigger) return [];
+  const c = (trigger.config && typeof trigger.config === "object" ? trigger.config : {}) as Record<string, unknown>;
+  const inScope =
+    c.variant_id === path.variantId || list(c.variant_ids).includes(path.variantId) || (!!path.productId && list(c.product_ids).includes(path.productId));
+  if (!inScope) return [];
+  const phases = path.template?.phases ?? [];
+  const covered = (kind: KeyFilterKind): string[] => {
+    const f = readKeyFilter(c, kind);
+    const all =
+      kind === "phase"
+        ? phases.map((ph) => ({ key: ph.key, name: ph.name }))
+        : phases.flatMap((ph) => (ph.items ?? []).map((it) => ({ key: it.key, name: it.name })));
+    if (f.mode === "contains") return all.filter((x) => nameMatches(x.name, f.texts)).map((x) => x.key);
+    return all.filter((x) => f.keys.includes(x.key)).map((x) => x.key);
+  };
+  switch (trigger.triggerType) {
+    case "service_started":
+      return ["start"];
+    case "service_ending_soon":
+      return ["ending"];
+    case "service_item_completed":
+      return covered("item").map((k) => `item:${k}` as PathSlot);
+    case "service_phase_started":
+      return covered("phase").map((k) => `phase_start:${k}` as PathSlot);
+    case "service_phase_completed":
+      return covered("phase").map((k) => `phase_end:${k}` as PathSlot);
+    default:
+      return [];
   }
 }
 
@@ -137,10 +200,15 @@ export function remapWorkflowNodes(nodes: CanvasNodeLike[], keyMap: Record<strin
   const out = nodes.map((n) => {
     const data = { ...(n.data ?? {}) };
     if (n.type === "trigger") {
-      for (const k of ["item_key", "phase_key"]) if (k in data) data[k] = swap(data[k]);
+      // La clave sola (vieja, y la de los relativos) y la lista de «Es cualquiera de» (`item_keys` / `phase_keys`).
+      const swapAll = (obj: Record<string, unknown>) => {
+        for (const k of ["item_key", "phase_key"]) if (k in obj) obj[k] = swap(obj[k]);
+        for (const k of ["item_keys", "phase_keys"]) if (Array.isArray(obj[k])) obj[k] = (obj[k] as unknown[]).map(swap);
+      };
+      swapAll(data);
       if (data.config && typeof data.config === "object") {
         const c = { ...(data.config as Record<string, unknown>) };
-        for (const k of ["item_key", "phase_key"]) if (k in c) c[k] = swap(c[k]);
+        swapAll(c);
         data.config = c;
       }
     } else if (n.type === "svc_complete_step" && "itemKey" in data) {

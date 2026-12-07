@@ -44,7 +44,10 @@ export default async function VariantSettingsPage({
     moduleOn ? svcSchema(supabase).from("program_items").select("id, title").eq("workspace_id", workspace.id).eq("product_id", product.id).eq("kind", "module").order("position") : Promise.resolve({ data: [] }),
   ]);
   // F117: los workflows del camino se ven con services.configure y el permiso de ver Automatizaciones.
-  const workflows = moduleOn && ctx.can("services.configure") && ctx.can("flows.view") ? await loadPathWorkflows(supabase, workspace.id, variant.id, new Set((variant.journeyTemplate?.phases ?? []).flatMap((ph) => ph.items.map((i) => i.key)))) : [];
+  const workflows = moduleOn && ctx.can("services.configure") && ctx.can("flows.view") ? await loadPathWorkflows(supabase, workspace.id, variant.id, new Set((variant.journeyTemplate?.phases ?? []).flatMap((ph) => ph.items.map((i) => i.key))), {
+          productId: product.id,
+          template: variant.journeyTemplate ?? null,
+        }) : [];
   const members = team.map((m) => ({ id: m.userId, name: m.name }));
   const copySources = all.flatMap((p) => p.variants.filter((v) => v.id !== variant.id && !v.archived).map((v) => ({ id: v.id, label: `${p.name} › ${v.name}` })));
 
