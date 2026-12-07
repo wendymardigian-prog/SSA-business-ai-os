@@ -28,7 +28,10 @@ export default async function DashboardsEntryPage() {
   if (pinned) redirect(pinned.href);
 
   let adsConnected = false;
-  if (ctx.can("dashboards.ads.view")) {
+  // Con el General no hace falta mirar Meta: abre ese (`defaultDashboard`).
+  const general = ctx.can("dashboards.general.view"); // @plantilla-quitar(ventas)
+  // @plantilla-sin(ventas): const general = false;
+  if (!general && ctx.can("dashboards.ads.view")) {
     try {
       const service = await createServiceClient();
       const { data } = await service

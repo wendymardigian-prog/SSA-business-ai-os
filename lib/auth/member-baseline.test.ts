@@ -199,6 +199,8 @@ const PERMISSION_PAGES = [
   ["app/(dashboard)/dashboard/social/page.tsx", "social.view"],
   ["app/(dashboard)/dashboard/dashboards/content/page.tsx", "dashboards.content.view"],
   ["app/(dashboard)/dashboard/dashboards/agenda/page.tsx", "dashboards.agenda.view"],
+  // El dashboard General pide su permiso (Owner y Admin lo tienen siempre; el Member, no).  @plantilla-quitar(ventas)
+  ["app/(dashboard)/dashboard/dashboards/general/page.tsx", "dashboards.general.view"], // @plantilla-quitar(ventas)
   // Extra L (AT4, F32): el dashboard de Ads pide su permiso, no el cargo (Owner y Admin lo tienen siempre).
   ["app/(dashboard)/dashboard/dashboards/ads/page.tsx", "dashboards.ads.view"],
   // La pantalla Anuncios muestra la misma tabla: pide el mismo permiso.

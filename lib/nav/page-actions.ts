@@ -56,6 +56,12 @@ export const PAGE_META: Record<string, PageMeta> = {
     title: "Anuncios",
     tooltip: "Tus campañas, conjuntos y anuncios de Meta, con lo que dice Meta al lado de lo que pasó en el CRM. Cuenta lo que pasó en el período elegido, no cuándo se publicó cada campaña.",
   },
+  // @plantilla-desde(ventas)
+  "/dashboard/dashboards/general": {
+    title: "Dashboards",
+    tooltip: "El embudo del negocio de punta a punta: contactos, agendas, confirmadas, asistidas y cierres, con la facturación, lo que falta cobrar y los seguimientos.",
+  },
+  // @plantilla-hasta(ventas)
   "/dashboard/dashboards/agenda": {
     title: "Dashboards",
     tooltip: "Las reuniones del periodo: cuántas se agendaron, quién las pide, de dónde vienen y cómo terminaron.",
