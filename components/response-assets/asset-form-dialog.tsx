@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition, type ChangeEvent } from "react";
-import { Loader2, Mic, Upload, X } from "lucide-react";
+import { Loader2, Mic, Plus, Upload, X } from "lucide-react";
 import {
   createAsset,
   updateAsset,
@@ -34,6 +34,7 @@ import { ACCEPT_ATTRIBUTE, ACCEPTED_FORMATS_LABEL, MAX_ASSET_BYTES, formatBytes,
 import { assetAttachment } from "@/lib/response-assets/preview";
 import { probeMedia } from "@/lib/response-assets/media-probe";
 import type { BankAsset } from "@/lib/response-assets/list";
+import { appendTag, suggestTags } from "@/lib/response-assets/tag-suggestions";
 import { TEMPLATE_VARIABLES, PREVIEW_CONTEXT, interpolateTemplate } from "@/lib/templates/interpolate";
 import { createClient } from "@/lib/supabase/client";
 import { CHAT_MEDIA_BUCKET } from "@/lib/chat-media/bucket";
@@ -96,6 +97,7 @@ export function AssetFormDialog({
   const [name, setName] = useState(existing?.name ?? "");
   const [shortcut, setShortcut] = useState(existing?.shortcut ?? "");
   const [tagsText, setTagsText] = useState((existing?.tags ?? []).join(", "));
+  const tagSuggestions = useMemo(() => suggestTags(assets, tagsText), [assets, tagsText]);
   const [description, setDescription] = useState(existing?.description ?? "");
   const [content, setContent] = useState(existing?.content ?? "");
   const [url, setUrl] = useState(existing?.url ?? "");
@@ -544,7 +546,7 @@ export function AssetFormDialog({
         </Field>
       )}
 
-      <Field label="Etiquetas" htmlFor="asset-tags" error={errorFor("tags")} hint="Separadas por coma. Sirven para filtrar en la bandeja.">
+      <Field label="Etiquetas" htmlFor="asset-tags" error={errorFor("tags")} hint="Separadas por coma. Sirven para filtrar esta lista y en la bandeja.">
         <input
           id="asset-tags"
           value={tagsText}
@@ -552,6 +554,23 @@ export function AssetFormDialog({
           placeholder="precios, objeciones, testimonios"
           className={inputClass}
         />
+        {tagSuggestions.length > 0 && (
+          <div role="group" aria-label="Etiquetas que ya usás" className="mt-1.5 flex flex-wrap items-center gap-1">
+            <span className="text-[11px] text-muted-foreground">Ya usás:</span>
+            {tagSuggestions.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => setTagsText((text) => appendTag(text, tag))}
+                aria-label={`Agregar la etiqueta ${tag}`}
+                className="inline-flex h-6 items-center gap-0.5 rounded-full border border-border px-2 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <Plus className="h-3 w-3" aria-hidden />
+                {tag}
+              </button>
+            ))}
+          </div>
+        )}
       </Field>
 
       {/* Al crear (o al reemplazar el archivo): se puede escribir la transcripcion. Vacia, se transcribe sola al guardar. */}
