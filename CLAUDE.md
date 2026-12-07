@@ -3015,4 +3015,4 @@ Un alumno publica, comenta, comenta una clase o reporta → aviso al equipo, en 
 - **Lo hacen dos triggers en la base**, no el portal: `portal_post_create` no se toca. Lo del equipo no avisa, y un fallo nunca frena el post (EXCEPTION WHEN OTHERS).
 - **A quién:** `community.reply` + el responsable del servicio del alumno (con `community.view`); reportes, `community.moderate`. Una fila por persona.
 - **`private.user_has_permission`** es la gemela por persona de `public.has_permission`: si cambia una, cambia la otra.
-- `00555_portal_community_notifications` (aditiva) puede ir antes o después del deploy. La próxima libre es la `00556` (confirmar con `list_migrations` y las ramas locales).
+- `00555_portal_community_notifications` (aditiva) puede ir antes o después del deploy. **Aplicada y registrada** el 7/12/2026 UTC (versión `20261207021512`), después de ensayarla en transacciones que se deshicieron solas. La próxima libre es la `00556` (confirmar con `list_migrations` y las ramas locales).
