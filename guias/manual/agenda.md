@@ -9,7 +9,7 @@ cubre:
   - lib/scheduling/host-change.ts
   - lib/scheduling/automation/triggers.ts
   - lib/google-calendar/inbound.ts
-huella: 26b7c75a18ccf3a7
+huella: 39727d25e35597cf
 ---
 # Agenda
 
@@ -23,6 +23,7 @@ Alrededor de eso hay tres cosas: quién puede recibir reuniones y con qué horar
 - **No pisar compromisos.** Los horarios que se ofrecen tienen en cuenta el horario de atención de quien atiende, sus otras reuniones del sistema y lo que tiene ocupado en su Google Calendar.
 - **Tener todas las reuniones en un lugar**, en «Lista», «Kanban» o «Calendario», con su estado (agendada, confirmada, no se presentó, venta, cancelada y otros) y de dónde vino cada lead.
 - **Automatizar los avisos**: confirmación, recordatorios, mensajes después de la reunión, avisos al equipo.
+- **Repartir las reuniones entre el equipo** con un evento rotatorio: un solo link del negocio que le da cada reserva a una persona distinta, según las reglas que elijas.
 - **Medir**: cada reunión guarda su atribución (de qué campaña, anuncio o publicación vino) y su «Último click».
 
 ## Cómo se usa
@@ -43,6 +44,17 @@ Desde la pantalla «Agenda», el engranaje abre la «Configuración», con estas
 1. «Eventos» → «+ Nuevo evento».
 2. El editor tiene siete secciones: «Detalles» (nombre, duración, link, ubicación, anfitrión), «Disponibilidad y calendarios», «Formulario» (las preguntas que se le hacen a quien agenda), «Límites y buffers» (aviso mínimo, tiempo libre antes y después, máximo por día o por semana, hasta cuántos días adelante se puede agendar), «Si no se puede agendar», «Flujos» (los mensajes automáticos de ese evento) y «Compartir y embed».
 3. El chequeo «Listo para activar» te dice qué falta. Cuando está todo, lo activás y el link empieza a ofrecer horarios.
+
+### Crear un evento rotatorio
+
+Un evento rotatorio es del negocio, no de una persona: reparte cada reserva entre varias personas del equipo. Lo crea quien tiene el permiso «Crear eventos rotatorios» (Owner y Admin lo tienen).
+
+1. En «Eventos», tocá «Nuevo evento» y elegí «Rotatorio».
+2. Si es el primero, elegí el usuario de agenda del negocio: va en el link («…/calendario/tu-negocio/ventas»). No puede ser igual al usuario de una persona. Después se cambia en «Ajustes» de la Agenda.
+3. Elegí cómo se reparte y quiénes participan.
+4. En el editor, la sección «Reparto» muestra a quién le tocaría una reserva hecha ahora, la lista de participantes (prioridad, topes propios, pausar o quitar) y las reglas.
+
+Los rotatorios aparecen arriba de la lista, en «Del negocio». Quien participa pero no tiene el permiso ve el reparto sin poder cambiarlo.
 
 ### Compartir el link o ponerlo en tu web
 
@@ -90,6 +102,20 @@ Los horarios arrancan alineados: con un intervalo de 30 minutos, un hueco que em
 Antes de guardar una reunión, el sistema vuelve a preguntarle a Google si el horario sigue libre, sin usar lo que tenía guardado. Y aunque dos personas toquen el mismo horario en el mismo segundo, la base de datos solo deja pasar una: quien atiende nunca queda con dos reuniones activas a la misma hora.
 
 Al agendar a mano, el horario es libre: no se limita a los turnos del evento ni al aviso mínimo. Lo único que se sigue cuidando es que quien atiende no tenga otra reunión a esa hora; si pasa, el sistema avisa y no la crea.
+
+### Cómo reparte un evento rotatorio
+
+- Cada persona ofrece sus horarios con su propio horario de atención y su Google Calendar, y la reunión se crea en el calendario de quien la recibe.
+- **«Por igual»**: nadie puede llevar más reuniones que la «ventaja máxima» (3 por defecto) sobre quien menos tiene, contando solo a quienes tienen horarios libres en la semana. Le toca a quien menos lleva; si empatan, a la prioridad más alta; si siguen empatados, a quien lleva más tiempo sin recibir una; y si no, al primero de la lista.
+- **«Por prioridad»**: siempre le toca a la persona de mayor prioridad (1 es la más alta) que esté libre en ese horario, sin tope.
+- Las reuniones se cuentan en el día en que se agendaron, dentro del período que elijas (semana, 7 días, mes o 30 días). Las canceladas no cuentan.
+- Quien se suma o vuelve de una pausa arranca con el número de quien menos tiene, así no se lleva todas las reservas siguientes.
+- Los topes por día y por semana son por persona; cada una puede tener los suyos.
+- Si el contacto ya tiene vendedor (o setter, según elijas) y participa, la reunión puede ir a esa persona si está libre, o mostrar solo sus horarios.
+- Cuando el lead reagenda, la reunión sigue con la misma persona; si esa persona no tiene horarios en la semana, se reparte de nuevo. También se puede elegir que siempre se vuelva a repartir.
+- Cada reunión guarda por qué le tocó a esa persona: se ve en el panel de la reunión y en la columna «Por qué le tocó» de la lista.
+- Al agendar a mano un evento rotatorio, podés dejar que decida el reparto o elegir quién atiende.
+- Si dos personas reservan el mismo horario a la vez, cada una queda con alguien distinto; cuando ya no queda nadie libre, la siguiente ve los horarios que quedan.
 
 ### Tres zonas horarias
 

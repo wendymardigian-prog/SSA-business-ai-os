@@ -9,6 +9,9 @@ import { DURATION_PRESETS } from "@/lib/scheduling/event-validation";
 import { isValidSlug, slugify } from "@/lib/scheduling/slug";
 import { suggestSlug } from "@/lib/scheduling/event-validation";
 import { createEventType } from "@/lib/actions/scheduling/event-types";
+import { createRoundRobinEvent } from "@/lib/actions/scheduling/round-robin";
+import { validateUsername } from "@/lib/scheduling/profile";
+import { MODE_HELP, MODE_LABEL, ROUND_ROBIN_MODES, type RoundRobinMode } from "@/lib/scheduling/round-robin/settings";
 
 /**
  * Modal "+ Nuevo evento" (F17): pide lo minimo y crea el resto con lo que la
@@ -22,6 +25,10 @@ export function NewEventDialog({
   forUserId,
   forUserLabel,
   canManageOthers,
+  canCreatePersonal = true,
+  canCreateRoundRobin = false,
+  businessUsername = null,
+  teamMembers = [],
   onClose,
 }: {
   categories: CategoryRow[];
@@ -33,6 +40,12 @@ export function NewEventDialog({
   forUserLabel?: string | null;
   /** Hay más de una persona en juego: sin esto, no hace falta aclarar "para vos". */
   canManageOthers?: boolean;
+  /** Puede crear un evento personal (tiene agenda propia). */
+  canCreatePersonal?: boolean;
+  /** Puede crear un evento rotatorio del negocio (`scheduling.team_events`, 00557). */
+  canCreateRoundRobin?: boolean;
+  businessUsername?: string | null;
+  teamMembers?: Array<{ userId: string; label: string }>;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -48,6 +61,14 @@ export function NewEventDialog({
   const [locationText, setLocationText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // Individual (de una persona) o rotatorio (del negocio, 00557).
+  const [kind, setKind] = useState<"individual" | "round_robin">(canCreatePersonal ? "individual" : "round_robin");
+  const [mode, setMode] = useState<RoundRobinMode>("equal");
+  const [participants, setParticipants] = useState<string[]>([]);
+  const [business, setBusiness] = useState("");
+  const roundRobin = kind === "round_robin";
+  const linkUser = roundRobin ? businessUsername ?? (business || "tu-negocio") : username;
+  const businessCheck = roundRobin && !businessUsername ? validateUsername(business) : null;
 
   const area = tree.find((t) => t.area.id === areaId);
   const effectiveSlug = slugTouched ? slug : suggestSlug(title);
@@ -56,6 +77,27 @@ export function NewEventDialog({
 
   function create() {
     setError(null);
+    if (roundRobin) {
+      start(async () => {
+        const result = await createRoundRobinEvent({
+          title,
+          slug: effectiveSlug,
+          categoryId: typeId ?? areaId,
+          durationMinutes: duration,
+          locationType,
+          locationText,
+          mode,
+          participantIds: participants,
+          businessUsername: businessUsername ? null : business,
+        });
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        router.push(`/dashboard/agenda/configuracion/eventos/${result.data.id}?creado=${result.data.flows}&seccion=distribution`);
+      });
+      return;
+    }
     start(async () => {
       const result = await createEventType({
         title,
@@ -87,13 +129,42 @@ export function NewEventDialog({
           <span className="text-xs text-muted-foreground">Queda inactivo hasta que lo actives</span>
           <span className="flex-1" />
           <button type="button" data-close onClick={onClose} className="rounded-lg border border-border px-3 py-2 text-sm">Cancelar</button>
-          <button type="button" onClick={create} disabled={pending || title.trim().length === 0 || !slugOk || !areaId} className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
+          <button type="button" onClick={create} disabled={pending || title.trim().length === 0 || !slugOk || !areaId || (businessCheck !== null && !businessCheck.ok)} className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
             Crear y configurar
           </button>
         </div>
       }
     >
       <div className="space-y-4">
+        {canCreatePersonal && canCreateRoundRobin && (
+          <div>
+            <p className="text-xs font-medium">Tipo de evento</p>
+            <div role="radiogroup" aria-label="Tipo de evento" className="mt-1 grid gap-2 sm:grid-cols-2">
+              {([
+                ["individual", "Individual", "De una persona: atiende siempre la misma."],
+                ["round_robin", "Rotatorio", "Del negocio: reparte cada reserva entre varias personas del equipo."],
+              ] as const).map(([key, label, sub]) => (
+                <button key={key} type="button" role="radio" aria-checked={kind === key} onClick={() => setKind(key)} className={`flex items-start gap-2 rounded-lg border p-2 text-left ${kind === key ? "border-primary-edge bg-primary/10" : "border-border"}`}>
+                  <span className={`mt-1 h-3 w-3 shrink-0 rounded-full border ${kind === key ? "border-primary-edge bg-primary" : "border-disabled-foreground"}`} />
+                  <span>
+                    <span className="block text-sm font-medium">{label}</span>
+                    <span className="block text-xs text-muted-foreground">{sub}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {roundRobin && !businessUsername && (
+          <DialogField label="Usuario de agenda del negocio">
+            <input value={business} onChange={(e) => setBusiness(e.target.value.toLowerCase())} maxLength={40} className={inputClass} placeholder="mi-negocio" spellCheck={false} />
+            <p className={`mt-1 text-xs ${business.length === 0 || businessCheck?.ok ? "text-muted-foreground" : "text-red-600"}`}>
+              {business.length === 0 ? "Va en el link de los eventos del negocio: " + publicBase + "mi-negocio/…" : businessCheck?.ok ? "✓ Se ve bien" : businessCheck?.message}
+            </p>
+          </DialogField>
+        )}
+
         <DialogField label="Título">
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className={inputClass} placeholder="Llamada de descubrimiento" />
         </DialogField>
@@ -101,7 +172,7 @@ export function NewEventDialog({
         <div>
           <p className="text-xs font-medium">Link</p>
           <div className="mt-1 flex items-center rounded-lg border border-input bg-background">
-            <span className="hidden truncate pl-3 text-xs text-muted-foreground sm:inline">{publicBase}{username}/</span>
+            <span className="hidden truncate pl-3 text-xs text-muted-foreground sm:inline">{publicBase}{linkUser}/</span>
             <input
               value={effectiveSlug}
               onChange={(e) => { setSlugTouched(true); setSlug(slugify(e.target.value, true)); }}
@@ -176,14 +247,46 @@ export function NewEventDialog({
           )}
         </div>
 
-        {canManageOthers && (
+        {roundRobin && (
+          <>
+            <div>
+              <p className="text-xs font-medium">Cómo se reparte</p>
+              <div role="radiogroup" aria-label="Cómo se reparte" className="mt-1 flex flex-wrap gap-2">
+                {ROUND_ROBIN_MODES.map((m) => (
+                  <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className={pill(mode === m)}>
+                    {MODE_LABEL[m]}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">{MODE_HELP[mode]}</p>
+            </div>
+            <div>
+              <p className="text-xs font-medium">Participantes <span className="font-normal text-muted-foreground">(se pueden cambiar después)</span></p>
+              <div className="mt-1 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-border p-2">
+                {teamMembers.length === 0 && <p className="text-xs text-muted-foreground">No hay personas en el equipo.</p>}
+                {teamMembers.map((m) => (
+                  <label key={m.userId} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={participants.includes(m.userId)}
+                      onChange={(e) => setParticipants((list) => (e.target.checked ? [...list, m.userId] : list.filter((id) => id !== m.userId)))}
+                    />
+                    {m.label}
+                  </label>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+
+        {canManageOthers && !roundRobin && (
           <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
             Se crea para <strong className="text-foreground">{forUserLabel ?? "vos"}</strong>.
             {!forUserId && " Para crearlo a nombre de otra persona, elegila primero en \"Persona\", arriba de la lista."}
           </p>
         )}
 
-        <div className="rounded-lg border border-border bg-muted/40 p-3">
+        {!roundRobin && <div className="rounded-lg border border-border bg-muted/40 p-3">
           <p className="text-xs font-semibold">Se crea con lo que ya tenés configurado</p>
           <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
             <li>✓ Horario: {defaults.scheduleName ?? "tu horario por defecto"}</li>
@@ -193,7 +296,7 @@ export function NewEventDialog({
             {defaults.autoFlows && <li>✓ 7 flujos sugeridos, apagados</li>}
           </ul>
           <p className="mt-1 text-[11px] text-muted-foreground">Todo se puede cambiar después en el editor.</p>
-        </div>
+        </div>}
 
         {error && <p className="text-sm text-red-600">{error}</p>}
       </div>

@@ -182,7 +182,7 @@ export const PERMISSION_KEYS: PermissionDefinition[] = [
   // ── Agenda (Etapa 4, §5) ────────────────────────────────────────────────
   { key: "scheduling.use", module: "scheduling", label: "Tener agenda propia", description: "Perfil, sus cuentas de Google Calendar, horarios, excepciones, tiempo fuera y eventos." },
   { key: "scheduling.manage_others", module: "scheduling", label: "Configurar agendas ajenas", description: "Perfil (salvo cuentas de Google), horarios y eventos de otras personas." },
-  { key: "scheduling.team_events", module: "scheduling", label: "Crear eventos de equipo", description: "Reservado para la fase de equipos. Sin uso todavía.", reserved: true },
+  { key: "scheduling.team_events", module: "scheduling", label: "Crear eventos rotatorios", description: "Crear y editar los eventos rotatorios del negocio (reparten las reservas entre varias personas) y el usuario de agenda del negocio." },
   { key: "scheduling.manage_categories", module: "scheduling", label: "Administrar áreas y tipos de agenda", description: "Crear, renombrar, reordenar y archivar categorías." },
   { key: "bookings.view", module: "scheduling", label: "Ver agendas", description: "El alcance decide si ve todas o solo las que es anfitrión." },
   { key: "bookings.manage", module: "scheduling", label: "Gestionar agendas", description: "Cancelar, reagendar, marcar, editar y agendar a mano. Mismo alcance que ver." },

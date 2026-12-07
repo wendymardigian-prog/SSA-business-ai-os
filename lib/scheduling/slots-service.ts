@@ -8,8 +8,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database";
 import type { SlotsByDate } from "@/lib/scheduling/types";
 import { getAvailableSlots } from "@/lib/scheduling/slots";
-import { buildSlotsInput, findPublicEvent } from "@/lib/scheduling/data/slots-input";
+import { buildSlotsInput, findPublicEvent, loadBusinessHost, type BusinessHost, type PublicEventTarget } from "@/lib/scheduling/data/slots-input";
 import { hostAvatarUrl } from "@/lib/account/host-avatar";
+import { resolveBrand } from "@/lib/brand";
+import { isRoundRobinEvent, loadRoundRobinTarget, roundRobinSlots } from "@/lib/scheduling/round-robin/engine";
 
 type Db = SupabaseClient<Database>;
 
@@ -26,6 +28,8 @@ export interface SlotsQuery {
   eventTypeId?: string;
   /** Con `eventTypeId`: mira la agenda de esta persona en vez de la del dueño del evento (reagendar). */
   hostUserId?: string;
+  /** Eventos rotatorios: el contacto, si se conoce antes de mostrar los horarios (RR-08). */
+  contactId?: string | null;
   from: string;
   to: string;
   timezone: string;
@@ -50,17 +54,41 @@ export async function getPublicSlots(service: Db, query: SlotsQuery): Promise<Sl
     const { data: row } = await service.from("event_types").select("*").eq("id", query.eventTypeId).is("deleted_at", null).maybeSingle();
     if (!row) return { ok: false, status: 404, reason: "not_found" };
     event = row;
-    const { data: p } = await service.from("scheduling_profiles").select("*").eq("workspace_id", row.workspace_id).eq("user_id", query.hostUserId ?? row.owner_user_id).maybeSingle();
-    if (!p) return { ok: false, status: 404, reason: "not_found" };
-    profile = p;
+    if (!isRoundRobinEvent(row)) {
+      const ownerId = query.hostUserId ?? row.owner_user_id;
+      if (!ownerId) return { ok: false, status: 404, reason: "not_found" };
+      const { data: p } = await service.from("scheduling_profiles").select("*").eq("workspace_id", row.workspace_id).eq("user_id", ownerId).maybeSingle();
+      if (!p) return { ok: false, status: 404, reason: "not_found" };
+      profile = p;
+    }
   } else if (query.username && query.slug) {
     const found = await findPublicEvent(service, query.username, query.slug);
     if (!found) return { ok: false, status: 404, reason: "not_found" };
     event = found.event;
-    profile = found.profile;
+    profile = found.kind === "individual" ? found.profile : null;
   } else {
     return { ok: false, status: 404, reason: "not_found" };
   }
+
+  // Un evento rotatorio (00557): los horarios de sus participantes, por el mismo motor.
+  if (isRoundRobinEvent(event)) {
+    const target = await loadRoundRobinTarget(service, event);
+    if (!target) return { ok: false, status: 404, reason: "not_found" };
+    const result = await roundRobinSlots(service, target, {
+      from: query.from,
+      to: query.to,
+      inviteeTz: query.timezone,
+      now: query.now,
+      ignoreMinimumNotice: query.ignoreMinimumNotice,
+      excludeBookingId: query.excludeBookingId,
+      freshGoogle: query.freshGoogle,
+      sameHostUserId: query.hostUserId,
+      contactId: query.contactId,
+    });
+    if (!result.ok) return { ok: false, status: 200, reason: "temporarily_unavailable" };
+    return { ok: true, slots: result.slots, eventTitle: event.title, durationMinutes: event.duration_minutes };
+  }
+  if (!profile) return { ok: false, status: 404, reason: "not_found" };
 
   const built = await buildSlotsInput(service, event, profile, {
     from: query.from,
@@ -105,7 +133,14 @@ export interface PublicEventPayload {
 export async function getPublicEvent(service: Db, username: string, slug: string): Promise<PublicEventPayload | null> {
   const found = await findPublicEvent(service, username, slug);
   if (!found) return null;
-  return publicEventPayload(service, found.event, found.profile);
+  return targetEventPayload(service, found);
+}
+
+/** El evento de un link, sea de una persona o del negocio. */
+export async function targetEventPayload(service: Db, target: PublicEventTarget): Promise<PublicEventPayload> {
+  return target.kind === "individual"
+    ? publicEventPayload(service, target.event, target.profile)
+    : businessEventPayload(target.event, target.business);
 }
 
 /**
@@ -132,4 +167,33 @@ export async function publicEventPayload(
     unavailableMessages: event.unavailable_messages,
     hostTimezone: profile.timezone,
   };
+}
+
+/**
+ * Un evento rotatorio (00557): la página muestra el negocio, con su marca. Quién atiende se ve
+ * recién al confirmar.
+ */
+export function businessEventPayload(event: Database["public"]["Tables"]["event_types"]["Row"], business: BusinessHost): PublicEventPayload {
+  const brand = resolveBrand(business);
+  return {
+    title: event.title,
+    description: event.description_md,
+    durationMinutes: event.duration_minutes,
+    locationType: event.location_type,
+    locationText: event.hide_location_until_booked ? null : event.location_text,
+    color: event.color ?? brand.colorHex,
+    hostName: brand.name,
+    hostAvatarUrl: brand.logoUrl,
+    hostWelcome: null,
+    timeFormat: "24h",
+    fields: event.booking_fields,
+    unavailableMessages: event.unavailable_messages,
+    hostTimezone: business.timezone,
+  };
+}
+
+/** Para quien ya tiene el evento: el negocio de un rotatorio. */
+export async function businessEventPayloadFor(service: Db, event: Database["public"]["Tables"]["event_types"]["Row"]): Promise<PublicEventPayload | null> {
+  const business = await loadBusinessHost(service, event.workspace_id);
+  return business ? businessEventPayload(event, business) : null;
 }

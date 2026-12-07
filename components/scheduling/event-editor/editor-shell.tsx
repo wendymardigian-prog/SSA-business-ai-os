@@ -27,6 +27,7 @@ export function EditorShell({
   dirty,
   saving,
   onSave,
+  sections = EDITOR_SECTIONS,
   children,
 }: {
   eventId: string;
@@ -40,6 +41,8 @@ export function EditorShell({
   dirty: boolean;
   saving: boolean;
   onSave: (() => void) | null;
+  /** Las secciones del menú: un rotatorio suma «Reparto» (`editorSectionsFor`). */
+  sections?: Array<{ key: EditorSection; label: string }>;
   children: ReactNode;
 }) {
   const params = useSearchParams();
@@ -126,7 +129,7 @@ export function EditorShell({
         <div className="flex flex-col gap-4 md:flex-row md:gap-8">
           <nav aria-label="Secciones del evento" className="md:w-56 md:shrink-0">
             <ul className="flex gap-1 overflow-x-auto pb-1 md:flex-col md:overflow-visible md:pb-0">
-              {EDITOR_SECTIONS.map((s) => (
+              {sections.map((s) => (
                 <li key={s.key} className="shrink-0">
                   <button
                     type="button"

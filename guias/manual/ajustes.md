@@ -9,7 +9,7 @@ cubre:
   - lib/team/invite-state.ts
   - lib/settings/tabs.ts
   - lib/integrations/sections.ts
-huella: ecbf127797671c31
+huella: 8e9e589ce3fe3033
 ---
 # Ajustes, equipo y permisos
 
@@ -31,7 +31,7 @@ Aparte está «Mi cuenta», que es de cada persona y no del negocio: su perfil y
 
 Entrá a «Ajustes» desde el menú. Vas a ver, según tu rol:
 - «General»: datos del negocio y opciones generales (abajo, el detalle).
-- «Equipo y roles»: las personas, las invitaciones y los roles.
+- «Equipo y roles»: las personas, las invitaciones y los roles. El permiso «Crear eventos rotatorios» deja crear y editar los eventos de la agenda que reparten las reservas entre el equipo; Owner y Admin lo tienen y se puede dar en un rol personalizado.
 - «Campos personalizados»: los campos extra de la ficha del contacto. Hay seis tipos: texto, número, sí/no, fecha, link y email.
 - «Estados»: las listas de estados de setter y de vendedor del pipeline, y los nombres y descripciones de los niveles de calificación del 1 al 5. Un estado no se borra: se archiva, y los contactos que ya lo tienen lo conservan.
 - «Recursos»: la banca de textos, audios, videos, imágenes, archivos y enlaces que usa el equipo en la bandeja. La ve cualquiera; crearlos y editarlos pide permiso.

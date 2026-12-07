@@ -51,6 +51,9 @@ export interface ManualEventOption {
   locationText: string | null;
   /** Si quien atiende el evento puede crear un Google Meet. */
   meetAvailable: boolean;
+  /** Evento rotatorio (00557): la persona sale del reparto; con permiso se elige a mano. */
+  roundRobin?: boolean;
+  participants?: Array<{ userId: string; label: string }>;
 }
 
 export interface ManualContactOption {
@@ -136,6 +139,8 @@ export function BookManualDialog({
   const [duration, setDuration] = useState(initialSlot?.durationMinutes ?? 30);
   const startHost = initialSlot?.hostUserId && hosts.some((h) => h.userId === initialSlot.hostUserId) ? initialSlot.hostUserId : currentUserId;
   const [hostUserId, setHostUserId] = useState(startHost);
+  // Evento rotatorio: "" = decide el reparto; si no, la persona elegida a mano (RR-10).
+  const [roundRobinHost, setRoundRobinHost] = useState("");
   const [categoryId, setCategoryId] = useState(areas.find((a) => a.isDefault)?.id ?? areas[0]?.id ?? "");
   const [notes, setNotes] = useState("");
   // null = sin tocar: la zona sale del contacto o de su telefono, y sigue a lo que se cargue.
@@ -265,6 +270,7 @@ export function BookManualDialog({
       eventTypeId: eventId,
       title,
       hostUserId: eventId ? null : hostUserId,
+      roundRobinHostUserId: event?.roundRobin && roundRobinHost ? roundRobinHost : null,
       categoryId: eventId ? null : categoryId,
       date,
       time,
@@ -397,7 +403,7 @@ export function BookManualDialog({
             {event ? (
               <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
                 <span>
-                  Evento: <span className="font-medium text-foreground">{event.title}</span> · atiende {event.hostName}
+                  Evento: <span className="font-medium text-foreground">{event.title}</span> · {event.roundRobin ? "se reparte entre el equipo" : `atiende ${event.hostName}`}
                   {event.status === "inactive" ? " · inactivo" : ""}
                 </span>
                 <button
@@ -583,7 +589,7 @@ export function BookManualDialog({
           {event && (
             <div role="group" aria-label="Próximos horarios libres" className="-mt-1">
               <p className="mb-1.5 text-xs font-medium">
-                Próximos horarios libres{event.hostName ? ` de ${event.hostName}` : ""}
+                Próximos horarios libres{event.hostName && !event.roundRobin ? ` de ${event.hostName}` : ""}
               </p>
               {shownSlots === null ? (
                 <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -641,6 +647,23 @@ export function BookManualDialog({
             )}
             <p className="mt-0.5 text-xs text-muted-foreground">{inviteeHint}</p>
           </div>
+
+          {/* Evento rotatorio: decide el reparto o se elige a mano (RR-10) */}
+          {event?.roundRobin && (event.participants?.length ?? 0) > 0 && (
+            <div>
+              <label htmlFor={`${titleId}-rr-host`} className={labelClass}>
+                Atiende
+              </label>
+              <select id={`${titleId}-rr-host`} value={roundRobinHost} onChange={(e) => setRoundRobinHost(e.target.value)} className={inputClass}>
+                <option value="">Le toca a quien diga el reparto</option>
+                {(event.participants ?? []).map((p) => (
+                  <option key={p.userId} value={p.userId}>
+                    {p.userId === currentUserId ? `${p.label} (vos)` : p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Sin evento: quien atiende y el area */}
           {!event && (

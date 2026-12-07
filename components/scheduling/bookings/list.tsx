@@ -152,6 +152,7 @@ export function BookingsList({
         ),
       },
       origin: { cellClassName: "text-muted-foreground", render: (item) => ORIGIN_LABELS[item.origin as keyof typeof ORIGIN_LABELS] ?? item.origin },
+      assignment_reason: { cellClassName: "text-muted-foreground", render: (item) => item.assignmentReason ?? "—" },
     };
     const baseColumns = AGENDA_BASE_COLUMNS.map((meta): DataColumn<BookingListItem> => ({ ...meta, ...base[meta.key] }));
     const attribution = agendaAttributionColumns().map(

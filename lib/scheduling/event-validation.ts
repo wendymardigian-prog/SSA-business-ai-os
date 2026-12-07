@@ -110,9 +110,10 @@ export interface ActivationContext {
   enabledFlows: number;
 }
 
-export type ChecklistKey = "details" | "schedule" | "calendar" | "form" | "flows";
+export type ChecklistKey = "details" | "schedule" | "calendar" | "form" | "flows" | "business_username" | "participants";
 export type EditorSection =
   | "details"
+  | "distribution"
   | "availability"
   | "form"
   | "limits"
@@ -186,6 +187,67 @@ export function activationChecklist(eventType: EventType, ctx: ActivationContext
       required: eventType.location_type === "google_meet",
       ok: !!ctx.destinationCalendar && !meetWarning,
       reason: meetWarning ?? (ctx.destinationCalendar ? null : SYSTEM_ONLY_WARNING),
+    },
+    {
+      key: "form",
+      label: "Revisá el formulario",
+      section: "form",
+      required: false,
+      ok: ctx.formValid,
+      reason: ctx.formValid ? null : "El formulario tiene errores",
+    },
+    {
+      key: "flows",
+      label: "Encendé los flujos que quieras",
+      section: "flows",
+      required: false,
+      ok: ctx.enabledFlows > 0,
+      reason: ctx.enabledFlows > 0 ? null : "Todos los flujos están apagados",
+    },
+  ];
+}
+
+/** Lo que necesita la lista «Listo para activar» de un evento rotatorio (00557). */
+export interface RoundRobinActivationContext {
+  /** El usuario de agenda del negocio: sin él, el evento no tiene link. */
+  businessUsername: string | null;
+  /** Participantes que hoy pueden recibir reuniones (RR-01). */
+  receiving: number;
+  formValid: boolean;
+  enabledFlows: number;
+}
+
+/**
+ * La tarjeta "Listo para activar" de un rotatorio: detalles, el usuario del negocio y al menos una
+ * persona que pueda recibir son obligatorios (cada participante usa su propio horario y calendario,
+ * así que eso no se pide acá); formulario y flujos, recomendaciones.
+ */
+export function roundRobinActivationChecklist(eventType: EventType, ctx: RoundRobinActivationContext): ChecklistItem[] {
+  const details = validateEventDetails(eventType);
+  return [
+    {
+      key: "details",
+      label: "Detalles",
+      section: "details",
+      required: true,
+      ok: details.ok,
+      reason: details.ok ? null : details.errors[0]?.message ?? "Revisá los detalles",
+    },
+    {
+      key: "business_username",
+      label: ctx.businessUsername ? `Link del negocio: ${ctx.businessUsername}` : "Usuario de agenda del negocio",
+      section: "distribution",
+      required: true,
+      ok: !!ctx.businessUsername,
+      reason: ctx.businessUsername ? null : "Elegí el usuario de agenda del negocio (Agenda → Configuración → Ajustes)",
+    },
+    {
+      key: "participants",
+      label: ctx.receiving > 0 ? `${ctx.receiving} ${ctx.receiving === 1 ? "persona recibe" : "personas reciben"} reuniones` : "Participantes",
+      section: "distribution",
+      required: true,
+      ok: ctx.receiving > 0,
+      reason: ctx.receiving > 0 ? null : "Sumá al menos una persona que pueda recibir reuniones",
     },
     {
       key: "form",

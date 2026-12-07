@@ -42,7 +42,8 @@ describe("assertCanGrant", () => {
       const r = assertCanGrant(actor, { keys: ["team.remove"] });
       expect(r).toMatchObject({ ok: false, reason: "owner_only_key" });
       expect(assertCanGrant(actor, { keys: ["workspace.transfer"] })).toMatchObject({ ok: false });
-      expect(assertCanGrant(actor, { keys: ["scheduling.team_events"] })).toMatchObject({ ok: false });
+      // Desde la 00557 los eventos rotatorios usan esta clave: ya no está reservada.
+      expect(assertCanGrant(actor, { keys: ["scheduling.team_events"] })).toMatchObject({ ok: true });
     }
   });
 

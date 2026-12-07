@@ -37,6 +37,8 @@ export interface ManualBookingInput {
   title?: string;
   /** Solo sin evento: quien atiende (por defecto, quien agenda). */
   hostUserId?: string | null;
+  /** Solo con un evento rotatorio (00557, RR-10): la persona elegida a mano. Vacío = decide el reparto. */
+  roundRobinHostUserId?: string | null;
   /** Solo sin evento: el area (por defecto, "Otros"). */
   categoryId?: string | null;
   /** YYYY-MM-DD y HH:mm, en `timezone`. */
@@ -62,6 +64,8 @@ export interface ManualBookingPlan {
   /** "" = usar el del evento. */
   title: string;
   hostUserId: string | null;
+  /** Evento rotatorio: la persona elegida a mano, o null (decide el reparto). */
+  roundRobinHostUserId: string | null;
   categoryId: string | null;
   startUtc: string;
   endUtc: string;
@@ -146,6 +150,7 @@ export function planManualBooking(input: ManualBookingInput): ManualBookingCheck
       eventTypeId,
       title,
       hostUserId: eventTypeId ? null : clean(input.hostUserId) || null,
+      roundRobinHostUserId: eventTypeId ? clean(input.roundRobinHostUserId) || null : null,
       categoryId: eventTypeId ? null : clean(input.categoryId) || null,
       startUtc: start.toISOString(),
       endUtc: new Date(start.getTime() + duration * 60_000).toISOString(),

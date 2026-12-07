@@ -17,6 +17,7 @@ export function toEventType(row: EventTypeRow): EventType {
   return {
     id: row.id,
     owner_user_id: row.owner_user_id,
+    scheduling_type: row.scheduling_type,
     category_id: row.category_id,
     title: row.title,
     slug: row.slug,

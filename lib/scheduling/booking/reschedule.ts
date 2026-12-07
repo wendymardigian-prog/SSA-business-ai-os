@@ -18,6 +18,8 @@ import { notifyBooking } from "@/lib/scheduling/notifications";
 import { cancelPendingJobs } from "./cancel";
 import { syncRelativeJobs } from "@/lib/scheduling/automation/relative";
 import { BOOKING_ENDED_JOB, BOOKING_GOOGLE_SYNC_JOB } from "@/lib/jobs/handlers/booking-sync";
+import { isRoundRobinEvent } from "@/lib/scheduling/round-robin/engine";
+import { decideRoundRobinReschedule, type RoundRobinRescheduleDecision } from "@/lib/scheduling/round-robin/reschedule";
 
 type Db = SupabaseClient<Database>;
 
@@ -79,7 +81,16 @@ export async function rescheduleBooking(service: Db, input: RescheduleInput): Pr
   const durationMs = wantedMinutes !== null ? wantedMinutes * 60_000 : currentMs > 0 ? currentMs : event.duration_minutes * 60_000;
   const endUtc = new Date(new Date(startUtc).getTime() + durationMs).toISOString();
 
-  if (!input.ignoreAvailability) {
+  // Evento rotatorio (00557, RR-07): cuando reagenda el lead, el reparto decide si sigue con la
+  // misma persona o pasa a otra. Cuando reagenda el equipo, la persona no cambia.
+  let moveTo: Extract<RoundRobinRescheduleDecision, { ok: true }> | null = null;
+  if (!input.ignoreAvailability && input.by === "invitee" && isRoundRobinEvent(event)) {
+    const decided = await decideRoundRobinReschedule(service, event, booking, startUtc, endUtc, now);
+    if (!decided.ok) return decided;
+    if (decided.hostUserId !== booking.host_user_id) moveTo = decided;
+  }
+
+  if (!input.ignoreAvailability && !moveTo) {
     const from = new Date(new Date(startUtc).getTime() - 24 * 60 * 60 * 1000).toISOString();
     const to = new Date(new Date(endUtc).getTime() + 24 * 60 * 60 * 1000).toISOString();
     const built = await buildSlotsInput(service, event, profile, {
@@ -100,6 +111,7 @@ export async function rescheduleBooking(service: Db, input: RescheduleInput): Pr
   }
 
   const previous = { start_at: booking.start_at, end_at: booking.end_at };
+  const hostNow = moveTo?.hostUserId ?? booking.host_user_id;
   const { error } = await service
     .from("bookings")
     .update({
@@ -109,6 +121,14 @@ export async function rescheduleBooking(service: Db, input: RescheduleInput): Pr
       status_changed_at: now.toISOString(),
       status_changed_by: input.by === "host" ? input.actorUserId ?? null : null,
       reschedule_count: (booking.reschedule_count ?? 0) + 1,
+      // Pasa a otra persona del rotatorio: queda el motivo nuevo.
+      ...(moveTo
+        ? {
+            host_user_id: moveTo.hostUserId,
+            host_timezone: moveTo.hostTimezone,
+            metadata: { ...((booking.metadata as Record<string, unknown> | null) ?? {}), round_robin: moveTo.meta } as unknown as Json,
+          }
+        : {}),
     })
     .eq("id", booking.id)
     .eq("status_group", "active");
@@ -136,7 +156,11 @@ export async function rescheduleBooking(service: Db, input: RescheduleInput): Pr
     entityType: "booking",
     entityId: booking.id,
     action: "booking.rescheduled",
-    changes: { start_at: { old: previous.start_at, new: startUtc }, end_at: { old: previous.end_at, new: endUtc } },
+    changes: {
+      start_at: { old: previous.start_at, new: startUtc },
+      end_at: { old: previous.end_at, new: endUtc },
+      ...(moveTo ? { host_user_id: { old: booking.host_user_id, new: moveTo.hostUserId } } : {}),
+    },
     metadata: { by: input.by, reason: input.reason ?? null, ...(input.fromGoogle ? { source: "google" } : {}) },
     performedBy: input.by === "host" ? input.actorUserId ?? null : null,
   });
@@ -148,7 +172,7 @@ export async function rescheduleBooking(service: Db, input: RescheduleInput): Pr
     payload: {
       booking_id: booking.id,
       event_type_id: booking.event_type_id,
-      host_user_id: booking.host_user_id,
+      host_user_id: hostNow,
       by_whom: input.by,
       previous_start_at: previous.start_at,
       reason: input.reason ?? null,
@@ -158,12 +182,29 @@ export async function rescheduleBooking(service: Db, input: RescheduleInput): Pr
   // Los avisos viejos ya no sirven: se anulan y el fin se reprograma. Los
   // relativos los vuelve a agendar syncRelativeJobs (B7a).
   await cancelPendingJobs(service, booking.id);
+
+  // Pasó a otra persona del rotatorio: el contacto queda asignado a la nueva si lo tenía la anterior
+  // (igual que reasignar) y la reunión se mueve de un Google Calendar al otro (job `rehost`).
+  if (moveTo) {
+    await service.from("contacts").update({ vendedor_id: moveTo.hostUserId }).eq("id", booking.contact_id).eq("vendedor_id", booking.host_user_id);
+    await service.from("contacts").update({ setter_id: moveTo.hostUserId }).eq("id", booking.contact_id).eq("setter_id", booking.host_user_id);
+  }
+  const googlePayload = moveTo && booking.google_event_id
+    ? {
+        booking_id: booking.id,
+        action: "rehost",
+        old_connection_id: booking.google_connection_id,
+        old_calendar_id: booking.google_calendar_id,
+        old_event_id: booking.google_event_id,
+        attempt: 0,
+      }
+    : { booking_id: booking.id, action: booking.google_event_id ? "update" : "create", attempt: 0 };
   await service.from("scheduled_jobs").insert([
     ...(input.fromGoogle
       ? []
       : [{
           type: BOOKING_GOOGLE_SYNC_JOB,
-          payload: { booking_id: booking.id, action: booking.google_event_id ? "update" : "create", attempt: 0 } as unknown as Json,
+          payload: googlePayload as unknown as Json,
           run_at: now.toISOString(),
           status: "pending" as const,
         }]),
@@ -184,7 +225,7 @@ export async function rescheduleBooking(service: Db, input: RescheduleInput): Pr
         id: booking.id,
         workspace_id: booking.workspace_id,
         event_type_id: booking.event_type_id,
-        host_user_id: booking.host_user_id,
+        host_user_id: hostNow,
         origin: booking.origin,
         status: "rescheduled",
         category_snapshot: booking.category_snapshot as never,

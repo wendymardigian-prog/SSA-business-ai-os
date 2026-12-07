@@ -29,7 +29,9 @@ import { summarizeSchedule } from "@/lib/scheduling/schedules";
 import { RESOLVE_WARNING_TEXT } from "@/lib/scheduling/resolve-calendars";
 import type { BookingField, EventType, WeeklyHours } from "@/lib/scheduling/types";
 import type { ChecklistItem, EditorSection } from "@/lib/scheduling/event-validation";
-import { isEditorSection } from "@/lib/scheduling/editor-sections";
+import { editorSectionsFor, isEditorSection } from "@/lib/scheduling/editor-sections";
+import { RoundRobinSection } from "./round-robin-section";
+import type { RoundRobinPanel } from "@/lib/scheduling/round-robin/panel-types";
 import { canPickHost, hostChangeMessage, hostOptionLabel, type HostCandidate } from "@/lib/scheduling/host-change";
 import { eventPublicUrl } from "@/lib/scheduling/public-url";
 import {
@@ -73,7 +75,10 @@ export function EventEditorView({
   embedFallback,
   flows,
   hostChange,
+  roundRobin = null,
 }: {
+  /** Un evento rotatorio (00557): el reparto, y si quien mira solo lo ve. */
+  roundRobin?: { panel: RoundRobinPanel; readOnly: boolean } | null;
   /** A quien se le puede pasar el evento. Null: la persona no tiene permiso, solo lo ve. */
   hostChange: { candidates: HostCandidate[]; futureBookings: number } | null;
   event: EventType & { workspace_id: string };
@@ -201,6 +206,13 @@ export function EventEditorView({
     });
   }
 
+  /** Ir a otra sección sin pasar por el servidor (igual que el menú de `EditorShell`). */
+  function goSection(next: EditorSection) {
+    const query = new URLSearchParams(searchParams.toString());
+    query.set("seccion", next);
+    window.history.replaceState(null, "", `/dashboard/agenda/configuracion/eventos/${event.id}?${query.toString()}`);
+  }
+
   function flash(message: string) {
     setToast(message);
     setTimeout(() => setToast(null), 4000);
@@ -275,7 +287,9 @@ export function EventEditorView({
     unavailable: null,
     flows: null,
     share: null,
+    distribution: null,
   };
+  if (roundRobin) saveBySection.availability = null;
 
   const selectedSchedule = scheduleId ? schedules.find((s) => s.id === scheduleId) : schedules.find((s) => s.isDefault);
 
@@ -292,6 +306,7 @@ export function EventEditorView({
       dirty={dirty}
       saving={pending}
       onSave={saveBySection[section] ?? null}
+      sections={editorSectionsFor(!!roundRobin)}
     >
       {toast && <Notice tone="success">{toast}</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
@@ -300,13 +315,21 @@ export function EventEditorView({
         <section className="space-y-4 rounded-xl border border-border bg-card p-5">
           <h2 className="text-sm font-semibold">Detalles</h2>
           <div className="grid gap-4 md:grid-cols-[180px_1fr] md:items-center">
-            {hostChange ? (
+            {roundRobin ? (
+              <>
+                <span className="text-sm text-muted-foreground">Quién atiende</span>
+                <p className="text-sm">
+                  Se reparte entre {roundRobin.panel.participants.filter((p) => p.active).length} personas del equipo.{" "}
+                  <button type="button" onClick={() => goSection("distribution")} className="text-primary-ink underline">Ver el reparto</button>
+                </p>
+              </>
+            ) : hostChange ? (
               <>
                 <label htmlFor="ev-host" className="text-sm text-muted-foreground">Anfitrión</label>
                 <div className="space-y-1">
-                  <select id="ev-host" value={event.owner_user_id} disabled={pending} onChange={(e) => pickHost(e.target.value)} className={inputClass}>
+                  <select id="ev-host" value={event.owner_user_id ?? ""} disabled={pending} onChange={(e) => pickHost(e.target.value)} className={inputClass}>
                     {/* Quien ya no esta en el equipo sigue siendo el anfitrion hasta que se cambie. */}
-                    {!hostChange.candidates.some((c) => c.userId === event.owner_user_id) && <option value={event.owner_user_id}>{hostName}</option>}
+                    {!hostChange.candidates.some((c) => c.userId === event.owner_user_id) && <option value={event.owner_user_id ?? ""}>{hostName}</option>}
                     {hostChange.candidates.map((c) => (
                       <option key={c.userId} value={c.userId} disabled={!canPickHost(c) && c.userId !== event.owner_user_id}>{hostOptionLabel(c)}</option>
                     ))}
@@ -407,7 +430,33 @@ export function EventEditorView({
         </section>
       )}
 
-      {section === "availability" && (
+      {section === "availability" && roundRobin && (
+        <section className="space-y-4 rounded-xl border border-border bg-card p-5">
+          <h2 className="text-sm font-semibold">Disponibilidad y calendarios</h2>
+          <p className="text-sm text-muted-foreground">
+            En un evento rotatorio cada persona usa su propio horario de atención y sus calendarios. La reunión se crea en el Google Calendar de quien la recibe.
+          </p>
+          {roundRobin.panel.participants.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Todavía no hay participantes.</p>
+          ) : (
+            <ul className="divide-y divide-border rounded-lg border border-border">
+              {roundRobin.panel.participants.map((p) => (
+                <li key={p.userId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                  <span className="font-medium">{p.name}</span>
+                  <span className={p.issueText ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}>
+                    {p.issueText ?? "Recibe reuniones con su horario y su calendario"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link href="/dashboard/agenda/configuracion/disponibilidad" className="inline-block text-sm text-primary-ink underline">Horarios de cada persona</Link>
+        </section>
+      )}
+
+      {section === "distribution" && roundRobin && <RoundRobinSection eventId={event.id} panel={roundRobin.panel} readOnly={roundRobin.readOnly} />}
+
+      {section === "availability" && !roundRobin && (
         <section className="space-y-4 rounded-xl border border-border bg-card p-5">
           <h2 className="text-sm font-semibold">Disponibilidad y calendarios</h2>
           {profileDefaults.warnings.map((w) => (
@@ -511,7 +560,7 @@ export function EventEditorView({
               {SLOT_INTERVAL_OPTIONS.map((s) => <option key={s} value={s}>{s} min</option>)}
             </select>
 
-            <span className="text-sm text-muted-foreground">Máximo por día / semana</span>
+            <span className="text-sm text-muted-foreground">{roundRobin ? "Máximo por día / semana, por persona" : "Máximo por día / semana"}</span>
             <div className="flex items-center gap-2">
               <input type="number" min={1} value={maxPerDay ?? ""} onChange={(e) => setMaxPerDay(e.target.value ? Number(e.target.value) : null)} aria-label="Máximo por día" placeholder="Sin tope" className="h-9 w-28 rounded-lg border border-input bg-background px-2 text-sm" />
               <span className="text-muted-foreground">/</span>

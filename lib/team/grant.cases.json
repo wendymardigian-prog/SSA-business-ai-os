@@ -50,13 +50,13 @@
       "allowed": false
     },
     {
-      "name": "nadie da scheduling.team_events",
+      "name": "el Admin da scheduling.team_events (eventos rotatorios, 00557)",
       "actor": "admin",
       "keys": [
         "scheduling.team_events"
       ],
       "scopes": {},
-      "allowed": false
+      "allowed": true
     },
     {
       "name": "el Member de sistema da una clave que tiene",

@@ -5,6 +5,7 @@ import { getProfileForUser, takenUsernames } from "@/lib/scheduling/data/profile
 import { getWorkspaceMembers } from "@/lib/workspace-members";
 import { suggestUsername } from "@/lib/scheduling/profile";
 import { ProfileSettingsView } from "@/components/scheduling/profile-settings-view";
+import { BusinessUsernameSection } from "@/components/scheduling/business-username-section";
 import { resolveViewerTimezone } from "@/lib/user-timezone";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +48,14 @@ export default async function AgendaAjustesPage({ searchParams }: { searchParams
       }
       exists={Boolean(profile)}
       publicBase={`${publicBaseUrl(ctx.workspace)}/calendario/`}
+      businessSection={
+        ctx.can("scheduling.team_events") ? (
+          <BusinessUsernameSection
+            initial={(ctx.workspace as { scheduling_username?: string | null }).scheduling_username ?? null}
+            publicBase={`${publicBaseUrl(ctx.workspace)}/calendario/`}
+          />
+        ) : null
+      }
     />
   );
 }

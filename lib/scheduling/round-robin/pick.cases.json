@@ -1,0 +1,239 @@
+[
+  {
+    "name": "Por igual: con ventaja 3, quien lleva 5 contra 2 queda sin turno",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 5, "active": true },
+      { "user_id": "b", "priority": 5, "active": true }
+    ] },
+    "state": { "a": { "count": 2, "last_at": null }, "b": { "count": 5, "last_at": null } },
+    "free": ["a", "b"], "reachable": ["a", "b"], "anchor": null,
+    "expected": { "order": ["a"], "rule": "only_one", "how": "rule" }
+  },
+  {
+    "name": "Por igual: un horario donde solo está libre quien no tiene turno no se ofrece",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 5, "active": true },
+      { "user_id": "b", "priority": 5, "active": true }
+    ] },
+    "state": { "a": { "count": 2, "last_at": null }, "b": { "count": 5, "last_at": null } },
+    "free": ["b"], "reachable": ["a", "b"], "anchor": null,
+    "expected": { "order": [], "rule": "none", "how": "rule" }
+  },
+  {
+    "name": "Por igual: con 4 de ventaja exactos todavía tiene turno",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 5, "active": true },
+      { "user_id": "b", "priority": 5, "active": true }
+    ] },
+    "state": { "a": { "count": 2, "last_at": null }, "b": { "count": 4, "last_at": null } },
+    "free": ["b"], "reachable": ["a", "b"], "anchor": null,
+    "expected": { "order": ["b"], "rule": "only_one", "how": "rule" }
+  },
+  {
+    "name": "Por igual: gana quien menos lleva",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 1, "active": true },
+      { "user_id": "b", "priority": 9, "active": true }
+    ] },
+    "state": { "a": { "count": 4, "last_at": null }, "b": { "count": 3, "last_at": null } },
+    "free": ["a", "b"], "reachable": ["a", "b"], "anchor": null,
+    "expected": { "order": ["b", "a"], "rule": "fewest", "how": "rule" }
+  },
+  {
+    "name": "Por igual: empate en reuniones, gana la prioridad más alta",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 5, "active": true },
+      { "user_id": "b", "priority": 2, "active": true }
+    ] },
+    "state": { "a": { "count": 4, "last_at": null }, "b": { "count": 4, "last_at": null } },
+    "free": ["a", "b"], "reachable": ["a", "b"], "anchor": null,
+    "expected": { "order": ["b", "a"], "rule": "priority", "how": "rule" }
+  },
+  {
+    "name": "Por igual: empate en reuniones y prioridad, gana quien lleva más tiempo sin recibir",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 5, "active": true },
+      { "user_id": "b", "priority": 5, "active": true }
+    ] },
+    "state": { "a": { "count": 4, "last_at": "2026-12-05T10:00:00Z" }, "b": { "count": 4, "last_at": "2026-12-01T10:00:00Z" } },
+    "free": ["a", "b"], "reachable": ["a", "b"], "anchor": null,
+    "expected": { "order": ["b", "a"], "rule": "longest_idle", "how": "rule" }
+  },
+  {
+    "name": "Por igual: quien nunca recibió una cuenta como el que más tiempo lleva sin recibir",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 5, "active": true },
+      { "user_id": "b", "priority": 5, "active": true }
+    ] },
+    "state": { "a": { "count": 0, "last_at": "2026-11-05T10:00:00Z" }, "b": { "count": 0, "last_at": null } },
+    "free": ["a", "b"], "reachable": ["a", "b"], "anchor": null,
+    "expected": { "order": ["b", "a"], "rule": "longest_idle", "how": "rule" }
+  },
+  {
+    "name": "Por igual: empate en todo, gana el orden de la lista",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [
+      { "user_id": "b", "priority": 5, "active": true },
+      { "user_id": "a", "priority": 5, "active": true }
+    ] },
+    "state": { "a": { "count": 1, "last_at": null }, "b": { "count": 1, "last_at": null } },
+    "free": ["a", "b"], "reachable": ["a", "b"], "anchor": null,
+    "expected": { "order": ["b", "a"], "rule": "list_order", "how": "rule" }
+  },
+  {
+    "name": "Por igual: la ventaja se mide contra quienes tienen horarios en 7 días, no contra quien no tiene ninguno",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 5, "active": true },
+      { "user_id": "b", "priority": 5, "active": true },
+      { "user_id": "c", "priority": 5, "active": true }
+    ] },
+    "state": { "a": { "count": 6, "last_at": null }, "b": { "count": 7, "last_at": null }, "c": { "count": 0, "last_at": null } },
+    "free": ["a", "b"], "reachable": ["a", "b"], "anchor": null,
+    "expected": { "order": ["a", "b"], "rule": "fewest", "how": "rule" }
+  },
+  {
+    "name": "Por igual: un pausado no cuenta ni para la ventaja ni para recibir",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 5, "active": true },
+      { "user_id": "b", "priority": 5, "active": false }
+    ] },
+    "state": { "a": { "count": 9, "last_at": null }, "b": { "count": 0, "last_at": null } },
+    "free": ["a", "b"], "reachable": ["a", "b"], "anchor": null,
+    "expected": { "order": ["a"], "rule": "only_one", "how": "rule" }
+  },
+  {
+    "name": "Por prioridad: gana la prioridad más alta aunque tenga 30 y la otra 0",
+    "settings": { "mode": "priority", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 1, "active": true },
+      { "user_id": "b", "priority": 2, "active": true }
+    ] },
+    "state": { "a": { "count": 30, "last_at": null }, "b": { "count": 0, "last_at": null } },
+    "free": ["a", "b"], "reachable": ["a", "b"], "anchor": null,
+    "expected": { "order": ["a", "b"], "rule": "priority", "how": "rule" }
+  },
+  {
+    "name": "Por prioridad: si la de mayor prioridad no está libre, el horario va a la siguiente",
+    "settings": { "mode": "priority", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 1, "active": true },
+      { "user_id": "b", "priority": 2, "active": true }
+    ] },
+    "state": { "a": { "count": 30, "last_at": null }, "b": { "count": 0, "last_at": null } },
+    "free": ["b"], "reachable": ["a", "b"], "anchor": null,
+    "expected": { "order": ["b"], "rule": "only_one", "how": "rule" }
+  },
+  {
+    "name": "Por prioridad: empate en prioridad, gana quien lleva más tiempo sin recibir",
+    "settings": { "mode": "priority", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 1, "active": true },
+      { "user_id": "b", "priority": 1, "active": true }
+    ] },
+    "state": { "a": { "count": 1, "last_at": "2026-12-05T10:00:00Z" }, "b": { "count": 9, "last_at": "2026-12-04T10:00:00Z" } },
+    "free": ["a", "b"], "reachable": ["a", "b"], "anchor": null,
+    "expected": { "order": ["b", "a"], "rule": "longest_idle", "how": "rule" }
+  },
+  {
+    "name": "Por prioridad: empate en prioridad y última, gana quien menos lleva",
+    "settings": { "mode": "priority", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 1, "active": true },
+      { "user_id": "b", "priority": 1, "active": true }
+    ] },
+    "state": { "a": { "count": 5, "last_at": null }, "b": { "count": 2, "last_at": null } },
+    "free": ["a", "b"], "reachable": ["a", "b"], "anchor": null,
+    "expected": { "order": ["b", "a"], "rule": "fewest", "how": "rule" }
+  },
+  {
+    "name": "Responsable libre, «a él si está libre»: va primero aunque no le toque",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 5, "active": true },
+      { "user_id": "b", "priority": 5, "active": true }
+    ] },
+    "state": { "a": { "count": 1, "last_at": null }, "b": { "count": 8, "last_at": null } },
+    "free": ["a", "b"], "reachable": ["a", "b"], "anchor": { "user_id": "b", "kind": "owner", "strict": false },
+    "expected": { "order": ["b", "a"], "rule": "owner", "how": "owner" }
+  },
+  {
+    "name": "Responsable ocupado, «a él si está libre»: se reparte normal",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 5, "active": true },
+      { "user_id": "b", "priority": 5, "active": true }
+    ] },
+    "state": { "a": { "count": 1, "last_at": null }, "b": { "count": 1, "last_at": null } },
+    "free": ["a"], "reachable": ["a", "b"], "anchor": { "user_id": "b", "kind": "owner", "strict": false },
+    "expected": { "order": ["a"], "rule": "only_one", "how": "rule" }
+  },
+  {
+    "name": "Responsable que no participa: se reparte normal",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 5, "active": true },
+      { "user_id": "b", "priority": 5, "active": true }
+    ] },
+    "state": { "a": { "count": 1, "last_at": null }, "b": { "count": 2, "last_at": null } },
+    "free": ["a", "b"], "reachable": ["a", "b"], "anchor": { "user_id": "z", "kind": "owner", "strict": false },
+    "expected": { "order": ["a", "b"], "rule": "fewest", "how": "rule" }
+  },
+  {
+    "name": "«Solo sus horarios»: el responsable libre es el único",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 5, "active": true },
+      { "user_id": "b", "priority": 5, "active": true }
+    ] },
+    "state": { "a": { "count": 1, "last_at": null }, "b": { "count": 2, "last_at": null } },
+    "free": ["a", "b"], "reachable": ["a", "b"], "anchor": { "user_id": "b", "kind": "owner", "strict": true },
+    "expected": { "order": ["b"], "rule": "owner", "how": "owner" }
+  },
+  {
+    "name": "«Solo sus horarios»: el responsable con horarios en la semana pero ocupado ahora, el horario no se ofrece",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 5, "active": true },
+      { "user_id": "b", "priority": 5, "active": true }
+    ] },
+    "state": { "a": { "count": 1, "last_at": null }, "b": { "count": 2, "last_at": null } },
+    "free": ["a"], "reachable": ["a", "b"], "anchor": { "user_id": "b", "kind": "owner", "strict": true },
+    "expected": { "order": [], "rule": "none", "how": "owner" }
+  },
+  {
+    "name": "«Solo sus horarios»: sin horarios del responsable en 7 días, se reparte entre todos",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 5, "active": true },
+      { "user_id": "b", "priority": 5, "active": true }
+    ] },
+    "state": { "a": { "count": 1, "last_at": null }, "b": { "count": 2, "last_at": null } },
+    "free": ["a"], "reachable": ["a"], "anchor": { "user_id": "b", "kind": "owner", "strict": true },
+    "expected": { "order": ["a"], "rule": "only_one", "how": "fallback" }
+  },
+  {
+    "name": "Reagendar con la misma persona libre: se queda con ella",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 5, "active": true },
+      { "user_id": "b", "priority": 5, "active": true }
+    ] },
+    "state": { "a": { "count": 1, "last_at": null }, "b": { "count": 9, "last_at": null } },
+    "free": ["a", "b"], "reachable": ["a", "b"], "anchor": { "user_id": "b", "kind": "same_host", "strict": true },
+    "expected": { "order": ["b"], "rule": "same_host", "how": "same_host" }
+  },
+  {
+    "name": "Reagendar: la persona ya no participa, se reparte de nuevo",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 5, "active": true },
+      { "user_id": "b", "priority": 5, "active": false }
+    ] },
+    "state": { "a": { "count": 1, "last_at": null }, "b": { "count": 9, "last_at": null } },
+    "free": ["a", "b"], "reachable": ["a", "b"], "anchor": { "user_id": "b", "kind": "same_host", "strict": true },
+    "expected": { "order": ["a"], "rule": "only_one", "how": "fallback" }
+  },
+  {
+    "name": "Nadie libre: nada que ofrecer",
+    "settings": { "mode": "priority", "max_lead": 3, "participants": [
+      { "user_id": "a", "priority": 5, "active": true }
+    ] },
+    "state": { "a": { "count": 0, "last_at": null } },
+    "free": [], "reachable": ["a"], "anchor": null,
+    "expected": { "order": [], "rule": "none", "how": "rule" }
+  },
+  {
+    "name": "Sin participantes",
+    "settings": { "mode": "equal", "max_lead": 3, "participants": [] },
+    "state": {},
+    "free": ["a"], "reachable": ["a"], "anchor": null,
+    "expected": { "order": [], "rule": "none", "how": "rule" }
+  }
+]

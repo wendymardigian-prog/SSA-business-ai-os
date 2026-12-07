@@ -36,10 +36,14 @@ export function destinationKey(destination: Pick<PieceLinkDestination, "kind" | 
 }
 
 export interface EventDestinationInput {
-  events: Array<{ id: string; title: string; slug: string; status: string; owner_user_id: string }>;
+  events: Array<{ id: string; title: string; slug: string; status: string; owner_user_id: string | null }>;
   profiles: Array<{ user_id: string; username: string | null; display_name: string | null; is_active: boolean }>;
   /** `publicBaseUrl(workspace)`: el dominio del negocio o el principal. */
   base: string;
+  /** El usuario de agenda del negocio: el link de los eventos rotatorios (00557). Sin él, esos eventos no tienen link. */
+  businessUsername?: string | null;
+  /** El nombre del negocio, para nombrar sus eventos cuando atiende más de una persona. */
+  businessName?: string | null;
 }
 
 /**
@@ -49,23 +53,28 @@ export interface EventDestinationInput {
  */
 export function buildEventDestinations(input: EventDestinationInput): PieceLinkDestination[] {
   const profiles = new Map(input.profiles.map((p) => [p.user_id, p]));
+  const business = input.businessUsername?.trim() || null;
   const open = input.events
     .filter((e) => e.status === "active" || e.status === "hidden")
-    .map((e) => ({ event: e, profile: profiles.get(e.owner_user_id) }))
-    .filter((x): x is { event: (typeof input.events)[number]; profile: EventDestinationInput["profiles"][number] } =>
-      Boolean(x.profile?.is_active && x.profile.username?.trim()),
-    );
-  const severalHosts = new Set(open.map((x) => x.event.owner_user_id)).size > 1;
+    .map((e) => {
+      // Un rotatorio (sin dueño) se abre con el usuario del negocio.
+      if (!e.owner_user_id) return business ? { event: e, username: business, who: input.businessName?.trim() || business } : null;
+      const profile = profiles.get(e.owner_user_id);
+      if (!profile?.is_active || !profile.username?.trim()) return null;
+      return { event: e, username: profile.username.trim(), who: profile.display_name?.trim() || profile.username.trim() };
+    })
+    .filter((x): x is { event: EventDestinationInput["events"][number]; username: string; who: string } => x !== null);
+  const severalHosts = new Set(open.map((x) => x.event.owner_user_id ?? "negocio")).size > 1;
 
-  return open.map(({ event, profile }) => {
+  return open.map(({ event, username, who }) => {
     const parts = [event.title.trim() || "Evento sin nombre"];
-    if (severalHosts) parts.push(profile.display_name?.trim() || profile.username!.trim());
+    if (severalHosts) parts.push(who);
     if (event.status === "hidden") parts.push("oculto");
     return {
       kind: "event",
       id: event.id,
       label: parts.join(" · "),
-      url: eventPublicUrl(input.base, profile.username!.trim(), event.slug),
+      url: eventPublicUrl(input.base, username, event.slug),
     };
   });
 }

@@ -21,6 +21,7 @@ import { rescheduleBooking } from "@/lib/scheduling/booking/reschedule";
 import { logBookingEffect } from "../effects";
 import { formatDateTimeWithZone } from "@/lib/scheduling/booker/format";
 import { eventPublicUrl, publicBaseUrl } from "@/lib/scheduling/public-url";
+import { eventOwnerUsername } from "@/lib/scheduling/data/public-booking";
 import { inferTimezone } from "./timezone";
 
 const noConfig = z.object({}).default({});
@@ -136,7 +137,13 @@ export const schedulingBookTool: AgentToolDefinition<z.infer<typeof bookInput>, 
       detail: { start_at: result.startUtc, event_type_id: input.event_type_id },
     });
 
-    const forModel = `Listo: quedó agendada para el ${formatDateTimeWithZone(result.startUtc, inferred.timezone)}. Le llega la invitación a ${input.email}.`;
+    // Un evento rotatorio (00557): se dice con quién quedó, que recién ahora se sabe.
+    let withWhom = "";
+    if (result.hostUserId) {
+      const { data: host } = await ctx.supabase.from("scheduling_profiles").select("display_name").eq("workspace_id", ctx.workspaceId).eq("user_id", result.hostUserId).maybeSingle();
+      if (host?.display_name) withWhom = ` con ${host.display_name}`;
+    }
+    const forModel = `Listo: quedó agendada${withWhom} para el ${formatDateTimeWithZone(result.startUtc, inferred.timezone)}. Le llega la invitación a ${input.email}.`;
     ctx.turn?.memo.set(memoKey, forModel);
     return { ok: true, forModel, auditLogId, detail: { booking_id: result.bookingId } };
   },
@@ -250,13 +257,14 @@ export const schedulingSendLinkTool: AgentToolDefinition<z.infer<typeof linkInpu
       .maybeSingle();
     if (!event) return { ok: false, forModel: "No encontré ese tipo de reunión." };
 
-    const [{ data: profile }, { data: workspace }] = await Promise.all([
-      ctx.supabase.from("scheduling_profiles").select("username").eq("workspace_id", ctx.workspaceId).eq("user_id", event.owner_user_id).maybeSingle(),
+    // Un evento rotatorio (sin dueño, 00557) usa el usuario de agenda del negocio.
+    const [username, { data: workspace }] = await Promise.all([
+      eventOwnerUsername(ctx.supabase, ctx.workspaceId, event.owner_user_id),
       ctx.supabase.from("workspaces").select("scheduling_public_base_url").eq("id", ctx.workspaceId).maybeSingle(),
     ]);
-    if (!profile?.username) return { ok: false, forModel: "Esa reunión todavía no tiene link público." };
+    if (!username) return { ok: false, forModel: "Esa reunión todavía no tiene link público." };
 
-    const url = eventPublicUrl(publicBaseUrl(workspace as { scheduling_public_base_url?: string | null } | null), profile.username, event.slug);
+    const url = eventPublicUrl(publicBaseUrl(workspace as { scheduling_public_base_url?: string | null } | null), username, event.slug);
     return { ok: true, forModel: `El link de "${event.title}" es ${url}. Pasáselo y decile que elija el horario que le sirva.` };
   },
 };

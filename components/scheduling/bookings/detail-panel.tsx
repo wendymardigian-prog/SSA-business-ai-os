@@ -74,6 +74,8 @@ export interface BookingDetailData {
   hasGoogleEvent: boolean;
   /** 00510: pasada al sistema desde Google Calendar. */
   googleImport?: { organizerSelf: boolean } | null;
+  /** Evento rotatorio (00557): por qué le tocó a esa persona. */
+  assignmentReason?: string | null;
   internalNotes: string | null;
   locationType: string | null;
   locationText: string | null;
@@ -672,6 +674,9 @@ export function BookingDetailPanel({
                 </PortalMenu>
               ) : (
                 booking.hostName
+              )}
+              {booking.assignmentReason && (
+                <span className="mt-0.5 block text-xs text-muted-foreground">Repartida por el rotatorio · {booking.assignmentReason}</span>
               )}
             </dd>
             <dt className="text-muted-foreground">Dónde</dt>

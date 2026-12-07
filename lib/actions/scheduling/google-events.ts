@@ -449,6 +449,7 @@ export async function importGoogleEvent(input: {
       eventTypeId: input.eventTypeId ?? null,
       title: (ev.summary ?? "").trim().slice(0, 200),
       hostUserId: ctx.user.id,
+      roundRobinHostUserId: null,
       categoryId: input.categoryId ?? null,
       startUtc: new Date(ev.start_at).toISOString(),
       endUtc: new Date(ev.end_at).toISOString(),

@@ -7,20 +7,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database";
 import { SHARE_WORKSPACE_COLUMNS, buildShareData, type ShareData } from "@/lib/og/share";
 import { eventShareText } from "@/lib/og/text";
+import { targetLinkOwner, type PublicEventTarget } from "@/lib/scheduling/data/slots-input";
 
-type Tables = Database["public"]["Tables"];
-
-export async function loadEventShare(
-  service: SupabaseClient<Database>,
-  { event, profile }: { event: Tables["event_types"]["Row"]; profile: Tables["scheduling_profiles"]["Row"] },
-): Promise<ShareData | null> {
+export async function loadEventShare(service: SupabaseClient<Database>, target: PublicEventTarget): Promise<ShareData | null> {
+  const { event } = target;
+  // Un evento rotatorio (00557) se comparte con el usuario y el nombre del negocio.
+  const owner = targetLinkOwner(target);
   try {
     const { data: workspace, error } = await service.from("workspaces").select(SHARE_WORKSPACE_COLUMNS).eq("id", event.workspace_id).maybeSingle();
     if (error || !workspace) return null;
     return buildShareData(
       workspace,
-      `/calendario/${encodeURIComponent(profile.username)}/${encodeURIComponent(event.slug)}`,
-      eventShareText({ title: event.title, hostName: profile.display_name, durationMinutes: event.duration_minutes, description: event.description_md }),
+      `/calendario/${encodeURIComponent(owner.username)}/${encodeURIComponent(event.slug)}`,
+      eventShareText({ title: event.title, hostName: owner.displayName, durationMinutes: event.duration_minutes, description: event.description_md }),
     );
   } catch (error) {
     console.error("[vista previa] no pude leer la marca del evento:", error instanceof Error ? error.message : String(error));

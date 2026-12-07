@@ -22,6 +22,8 @@ export const AGENDA_BASE_COLUMNS: readonly ColumnMeta[] = [
   { key: "host", label: "Anfitrión", group: BOOKING_GROUP, defaultWidth: 150 },
   { key: "status", label: "Estado", group: BOOKING_GROUP, defaultWidth: 200 },
   { key: "origin", label: "Origen", group: BOOKING_GROUP, defaultWidth: 120 },
+  // Eventos rotatorios (00557): por qué la reunión le tocó a esa persona. Oculta por defecto.
+  { key: "assignment_reason", label: "Por qué le tocó", group: BOOKING_GROUP, defaultWidth: 280, defaultVisible: false },
 ];
 
 /** Lo que se ve de atribución al abrir la lista; el resto se prende desde «Columnas». */

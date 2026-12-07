@@ -12,6 +12,9 @@ import { memoryDb, type MemoryDb } from "@/lib/agent/testing/memory-db";
 import { defaultWeeklyHours } from "@/lib/scheduling/availability-schema";
 import { defaultBookingFields } from "@/lib/scheduling/booking-fields";
 import { groupOf } from "@/lib/scheduling/booking-status";
+import { parseRoundRobin } from "@/lib/scheduling/round-robin/settings";
+import { roundRobinState } from "@/lib/scheduling/round-robin/state";
+import { roundRobinOrder } from "@/lib/scheduling/round-robin/pick";
 
 export const WS = "ws-1";
 export const HOST = "user-1";
@@ -157,7 +160,15 @@ export function schedulingWorld(over: WorldOverrides = {}): MemoryDb {
       },
       rpc: {
         /** Lo esencial de la transaccion, para poder afirmar sobre el resultado. */
-        create_booking: (args, d) => {
+        create_booking: createBookingRpc,
+        book_round_robin: (args, d) => bookRoundRobinRpc(args, d, createBookingRpc),
+        bump_rate_limit: bumpRateLimitRpc,
+      },
+    },
+  );
+  return db;
+
+  function createBookingRpc(args: Record<string, unknown>, d: MemoryDb) {
           const start = args.p_start_at as string;
           const hostId = args.p_host_user_id as string;
           // La exclusion: el mismo anfitrion, el mismo rango, agenda activa.
@@ -251,19 +262,98 @@ export function schedulingWorld(over: WorldOverrides = {}): MemoryDb {
           d.rows("scheduled_jobs").push({ type: "booking_ended", payload: { booking_id: bookingId }, run_at: args.p_end_at, status: "pending" });
 
           return { booking_id: bookingId, uid: args.p_uid, contact_id: contactId, created_contact: created, assignment_changed: false };
-        },
-        bump_rate_limit: (args, d) => {
-          const key = args.p_key as string;
-          const row = d.rows("rate_limits").find((r) => r.key === key);
-          if (row) {
-            row.hits = (row.hits as number) + 1;
-            return row.hits;
-          }
-          d.rows("rate_limits").push({ key, hits: 1, window_start: args.p_window_start });
-          return 1;
-        },
-      },
-    },
-  );
-  return db;
+  }
+
+  function bumpRateLimitRpc(args: Record<string, unknown>, d: MemoryDb) {
+    const key = args.p_key as string;
+    const row = d.rows("rate_limits").find((r) => r.key === key);
+    if (row) {
+      row.hits = (row.hits as number) + 1;
+      return row.hits;
+    }
+    d.rows("rate_limits").push({ key, hits: 1, window_start: args.p_window_start });
+    return 1;
+  }
 }
+
+/**
+ * `book_round_robin` (00557) en memoria, con las MISMAS gemelas que la base (estado y orden). La
+ * transacción de verdad (bloqueo, 23P01 entre procesos) la prueba scripts/verify-round-robin.mjs.
+ */
+function bookRoundRobinRpc(args: Record<string, unknown>, d: MemoryDb, createBookingRpc: (args: Record<string, unknown>, d: MemoryDb) => unknown) {
+  const ev = d.rows("event_types").find((e) => e.id === args.p_event_type_id && e.scheduling_type === "round_robin" && !e.deleted_at);
+  if (!ev) throw Object.assign(new Error("No es un evento rotatorio"), { code: "RR002" });
+  const settings = parseRoundRobin(ev.round_robin)!;
+  const ws = d.rows("workspaces").find((w) => w.id === ev.workspace_id);
+  const now = new Date((args.p_now as string | undefined) ?? Date.now());
+  const rows = d
+    .rows("bookings")
+    .filter((b) => b.event_type_id === ev.id && b.status_group !== "cancelled")
+    .map((b) => ({ host_user_id: String(b.host_user_id), created_at: String(b.created_at ?? now.toISOString()), status_group: String(b.status_group) }));
+  const state = roundRobinState(settings, rows, now, String(ws?.timezone ?? "UTC"));
+
+  let order: string[];
+  let rule: string;
+  let how: string;
+  if (args.p_manual_host) {
+    const manual = String(args.p_manual_host).toLowerCase();
+    if (!settings.participants.some((p) => p.user_id === manual && p.active)) throw Object.assign(new Error("Esa persona no participa"), { code: "RR004" });
+    order = [manual];
+    rule = "manual";
+    how = "manual";
+  } else {
+    const a = args.p_anchor as { user_id: string; kind: "owner" | "same_host"; strict: boolean } | null;
+    const pick = roundRobinOrder(settings, state, (args.p_free as string[]) ?? [], (args.p_reachable as string[]) ?? [], a ? { userId: a.user_id, kind: a.kind, strict: a.strict } : null);
+    order = pick.order;
+    rule = pick.rule;
+    how = pick.how;
+  }
+
+  const booking = args.p_booking as Record<string, unknown>;
+  const tz = (args.p_host_timezones ?? {}) as Record<string, string>;
+  let first = true;
+  for (const host of order) {
+    const participant = settings.participants.find((p) => p.user_id === host);
+    const meta = { v: 1, how, rule: first ? rule : "next_free", mode: settings.mode, period: settings.period, count: state[host]?.count ?? 0, priority: participant?.priority ?? null };
+    try {
+      const result = createBookingRpc(
+        {
+          p_workspace_id: booking.workspace_id,
+          p_event_type_id: ev.id,
+          p_host_user_id: host,
+          p_start_at: booking.start_at,
+          p_end_at: booking.end_at,
+          p_title: booking.title,
+          p_name: booking.name,
+          p_email: booking.email,
+          p_phone: booking.phone,
+          p_timezone: booking.timezone,
+          p_host_timezone: tz[host] ?? booking.timezone,
+          p_location_type: booking.location_type,
+          p_location_text: booking.location_text,
+          p_responses: booking.responses,
+          p_origin: booking.origin,
+          p_utm: booking.utm,
+          p_referrer_url: booking.referrer_url,
+          p_uid: booking.uid,
+          p_category_id: booking.category_id,
+          p_category_snapshot: booking.category_snapshot,
+          p_contact_assignment: booking.contact_assignment,
+          p_created_by: booking.created_by,
+          p_contact_id: booking.contact_id,
+          p_metadata: { ...((booking.metadata as object) ?? {}), round_robin: meta },
+          p_landing_page: booking.landing_page,
+        },
+        d,
+      ) as { booking_id: string };
+      const row = d.rows("bookings").find((b) => b.id === result.booking_id);
+      if (row) row.created_at = now.toISOString();
+      return { ...result, host_user_id: host, round_robin: meta };
+    } catch (err) {
+      if ((err as { code?: string }).code !== "23P01") throw err;
+      first = false;
+    }
+  }
+  throw Object.assign(new Error("Ese horario se acaba de ocupar"), { code: "23P01" });
+}
+

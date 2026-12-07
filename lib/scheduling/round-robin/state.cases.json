@@ -1,0 +1,90 @@
+[
+  {
+    "name": "Mes en curso: cuentan las del mes, las canceladas no, la última es la más nueva no cancelada",
+    "settings": { "period": "month", "participants": [ { "user_id": "a", "start_bonus": 0, "start_bonus_at": null } ] },
+    "rows": [
+      { "host_user_id": "a", "created_at": "2026-12-03T10:00:00Z", "status_group": "active" },
+      { "host_user_id": "a", "created_at": "2026-12-02T10:00:00Z", "status_group": "outcome" },
+      { "host_user_id": "a", "created_at": "2026-11-28T10:00:00Z", "status_group": "no_show" },
+      { "host_user_id": "a", "created_at": "2026-12-05T10:00:00Z", "status_group": "cancelled" }
+    ],
+    "now": "2026-12-06T12:00:00Z", "tz": "America/Costa_Rica",
+    "expected": { "a": { "count": 2, "real": 2, "bonus": 0, "last_at": "2026-12-03T10:00:00Z" } }
+  },
+  {
+    "name": "El mes empieza en la zona del negocio: una reserva del 1 a la medianoche de Costa Rica ya cuenta",
+    "settings": { "period": "month", "participants": [ { "user_id": "a", "start_bonus": 0, "start_bonus_at": null } ] },
+    "rows": [
+      { "host_user_id": "a", "created_at": "2026-12-01T06:30:00Z", "status_group": "active" },
+      { "host_user_id": "a", "created_at": "2026-12-01T05:30:00Z", "status_group": "active" }
+    ],
+    "now": "2026-12-06T12:00:00Z", "tz": "America/Costa_Rica",
+    "expected": { "a": { "count": 1, "real": 1, "bonus": 0, "last_at": "2026-12-01T06:30:00Z" } }
+  },
+  {
+    "name": "Semana en curso: de lunes a domingo",
+    "settings": { "period": "week", "participants": [ { "user_id": "a", "start_bonus": 0, "start_bonus_at": null } ] },
+    "rows": [
+      { "host_user_id": "a", "created_at": "2026-12-07T15:00:00Z", "status_group": "active" },
+      { "host_user_id": "a", "created_at": "2026-12-06T15:00:00Z", "status_group": "active" }
+    ],
+    "now": "2026-12-09T12:00:00Z", "tz": "UTC",
+    "expected": { "a": { "count": 1, "real": 1, "bonus": 0, "last_at": "2026-12-07T15:00:00Z" } }
+  },
+  {
+    "name": "Últimos 7 días: ventana móvil",
+    "settings": { "period": "last_7_days", "participants": [ { "user_id": "a", "start_bonus": 0, "start_bonus_at": null } ] },
+    "rows": [
+      { "host_user_id": "a", "created_at": "2026-12-01T13:00:00Z", "status_group": "active" },
+      { "host_user_id": "a", "created_at": "2026-12-01T11:00:00Z", "status_group": "active" }
+    ],
+    "now": "2026-12-08T12:00:00Z", "tz": "UTC",
+    "expected": { "a": { "count": 1, "real": 1, "bonus": 0, "last_at": "2026-12-01T13:00:00Z" } }
+  },
+  {
+    "name": "Punto de partida vigente en el mes en que se fijó",
+    "settings": { "period": "month", "participants": [ { "user_id": "a", "start_bonus": 3, "start_bonus_at": "2026-12-02T00:00:00Z" } ] },
+    "rows": [ { "host_user_id": "a", "created_at": "2026-12-03T10:00:00Z", "status_group": "active" } ],
+    "now": "2026-12-06T12:00:00Z", "tz": "UTC",
+    "expected": { "a": { "count": 4, "real": 1, "bonus": 3, "last_at": "2026-12-03T10:00:00Z" } }
+  },
+  {
+    "name": "Punto de partida vencido: se fijó el mes anterior",
+    "settings": { "period": "month", "participants": [ { "user_id": "a", "start_bonus": 3, "start_bonus_at": "2026-11-20T00:00:00Z" } ] },
+    "rows": [],
+    "now": "2026-12-06T12:00:00Z", "tz": "UTC",
+    "expected": { "a": { "count": 0, "real": 0, "bonus": 0, "last_at": null } }
+  },
+  {
+    "name": "Punto de partida en ventana móvil: vence a los 30 días",
+    "settings": { "period": "last_30_days", "participants": [ { "user_id": "a", "start_bonus": 2, "start_bonus_at": "2026-11-01T00:00:00Z" }, { "user_id": "b", "start_bonus": 2, "start_bonus_at": "2026-11-20T00:00:00Z" } ] },
+    "rows": [],
+    "now": "2026-12-06T12:00:00Z", "tz": "UTC",
+    "expected": {
+      "a": { "count": 0, "real": 0, "bonus": 0, "last_at": null },
+      "b": { "count": 2, "real": 0, "bonus": 2, "last_at": null }
+    }
+  },
+  {
+    "name": "Cada persona cuenta solo lo suyo; mayúsculas en los ids no importan",
+    "settings": { "period": "month", "participants": [ { "user_id": "a", "start_bonus": 0, "start_bonus_at": null }, { "user_id": "b", "start_bonus": 0, "start_bonus_at": null } ] },
+    "rows": [
+      { "host_user_id": "A", "created_at": "2026-12-03T10:00:00Z", "status_group": "active" },
+      { "host_user_id": "b", "created_at": "2026-12-04T10:00:00Z", "status_group": "active" },
+      { "host_user_id": "b", "created_at": "2026-12-05T10:00:00Z", "status_group": "active" },
+      { "host_user_id": "c", "created_at": "2026-12-05T10:00:00Z", "status_group": "active" }
+    ],
+    "now": "2026-12-06T12:00:00Z", "tz": "UTC",
+    "expected": {
+      "a": { "count": 1, "real": 1, "bonus": 0, "last_at": "2026-12-03T10:00:00Z" },
+      "b": { "count": 2, "real": 2, "bonus": 0, "last_at": "2026-12-05T10:00:00Z" }
+    }
+  },
+  {
+    "name": "Una reunión con fecha futura de creación no cuenta",
+    "settings": { "period": "month", "participants": [ { "user_id": "a", "start_bonus": 0, "start_bonus_at": null } ] },
+    "rows": [ { "host_user_id": "a", "created_at": "2026-12-07T10:00:00Z", "status_group": "active" } ],
+    "now": "2026-12-06T12:00:00Z", "tz": "UTC",
+    "expected": { "a": { "count": 0, "real": 0, "bonus": 0, "last_at": null } }
+  }
+]

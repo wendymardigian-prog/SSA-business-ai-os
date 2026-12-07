@@ -12,7 +12,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { createServiceClient } from "@/lib/supabase/server";
 import { shareMetadata } from "@/lib/og/share";
-import { findPublicEvent } from "@/lib/scheduling/data/slots-input";
+import { findPublicEvent, targetLinkOwner } from "@/lib/scheduling/data/slots-input";
 import { getPublicEvent, getPublicSlots } from "@/lib/scheduling/slots-service";
 import { loadEventShare } from "@/lib/scheduling/share-preview";
 import { parseEmbedParams } from "@/lib/scheduling/booker/embed-params";
@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   if (!found) return { title: { absolute: "No encontrado" } };
   const share = await loadEventShare(service, found);
   return {
-    title: { absolute: `${found.event.title} · ${found.profile.display_name}` },
+    title: { absolute: `${found.event.title} · ${targetLinkOwner(found).displayName}` },
     description: share?.description ?? found.event.description_md ?? undefined,
     robots: { index: false, follow: false },
     ...(share ? shareMetadata(share) : {}),

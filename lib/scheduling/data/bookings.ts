@@ -5,6 +5,7 @@
  * las que es anfitrión. Acá no se repite la regla, se la aprovecha.
  */
 
+import { readRoundRobinMeta, roundRobinReason } from "@/lib/scheduling/round-robin/reason";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database";
 import type { BookingOrigin, BookingStatus } from "@/lib/scheduling/types";
@@ -44,6 +45,14 @@ export interface BookingListItem {
   createdAt: string;
   /** La atribución de la reunión: solo texto (`utm`, más `referrer_url`), sin `first_visit`. */
   attribution: Record<string, string>;
+  /** Evento rotatorio (00557): por qué le tocó a esa persona. null en un evento individual. */
+  assignmentReason?: string | null;
+}
+
+/** El motivo de una reunión de un rotatorio (RR-11), o null. */
+export function assignmentReasonOf(metadata: unknown): string | null {
+  const meta = readRoundRobinMeta(metadata);
+  return meta ? roundRobinReason(meta) : null;
 }
 
 /** La atribución de una reunión, tal como la leen la lista y el panel. */
@@ -89,7 +98,7 @@ export interface BookingQuery {
 }
 
 const SELECT =
-  "id, uid, title, start_at, end_at, status, status_group, host_user_id, contact_id, booker_name, booker_email, booker_phone, event_type_id, category_snapshot, origin, location_type, location_text, meet_url, booker_timezone, google_sync_status, slot_released_at, created_at, utm, referrer_url, event_types!inner(color), contacts!inner(display_name)";
+  "id, uid, title, start_at, end_at, status, status_group, host_user_id, contact_id, booker_name, booker_email, booker_phone, event_type_id, category_snapshot, origin, location_type, location_text, meet_url, booker_timezone, google_sync_status, slot_released_at, created_at, utm, referrer_url, metadata, event_types!inner(color), contacts!inner(display_name)";
 
 export async function listBookings(
   supabase: Db,
@@ -138,6 +147,7 @@ export async function listBookings(
       slotReleasedAt: r.slot_released_at,
       createdAt: r.created_at,
       attribution: bookingAttributionOf(r.utm, r.referrer_url),
+      assignmentReason: assignmentReasonOf(r.metadata),
     })),
     total: count ?? rows.length,
   };
