@@ -89,7 +89,7 @@ export const NAV_ITEMS: NavItemMeta[] = [
   // (Meta Ads si esta conectado, si no Chat: `lib/dashboards/default.ts`).
   // alsoActiveOn: el mismo prefijo, para que las pantallas de dashboards (chat, ads,
   // content, unified y sus detalles) dejen marcado este item (N4).
-  { name: "Dashboards", href: "/dashboard/dashboards", icon: "LayoutGrid", permissions: ["dashboards.chat.view", "dashboards.content.view", "dashboards.agenda.view", "dashboards.ads.view", "dashboards.unified.view", "calls.view"], group: "inicio", alsoActiveOn: ["/dashboard/dashboards"] }, // @plantilla-quitar(llamadas)
+  { name: "Dashboards", href: "/dashboard/dashboards", icon: "LayoutGrid", permissions: ["dashboards.general.view", "dashboards.chat.view", "dashboards.content.view", "dashboards.agenda.view", "dashboards.ads.view", "dashboards.unified.view", "calls.view"], group: "inicio", alsoActiveOn: ["/dashboard/dashboards"] }, // @plantilla-quitar(llamadas)
   // @plantilla-sin(llamadas): { name: "Dashboards", href: "/dashboard/dashboards", icon: "LayoutGrid", permissions: ["dashboards.chat.view", "dashboards.content.view", "dashboards.agenda.view", "dashboards.ads.view", "dashboards.unified.view"], group: "inicio", alsoActiveOn: ["/dashboard/dashboards"] },
   // La cola de borradores y las sub-pestañas de la bandeja (broadcasts,
   // sequences, growth) son la misma seccion: dejan Bandeja marcada (N4).

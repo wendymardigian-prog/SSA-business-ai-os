@@ -176,6 +176,10 @@ export const MODULES = {
       "lib/flow-engine/nodes/sales-actions.test.ts",
       "scripts/verify-sales.mjs",
       "scripts/verify-payment-methods.mjs",
+      // El dashboard General cruza Contactos, Agenda, Ventas y Pagos: sigue a Ventas.
+      `${D}/dashboards/general`,
+      "lib/dashboards/general",
+      "components/dashboards/general",
       // Afiliados y links (Servicios A1, bloque AF): siguen a Ventas.
       `${D}/afiliados`,
       `${D}/mis-links`,

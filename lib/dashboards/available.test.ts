@@ -6,8 +6,9 @@ const nada = () => false;
 const solo = (...keys: string[]) => (p: string) => keys.includes(p);
 
 describe("B3 · que dashboards se ven", () => {
-  it("con todos los permisos se ven los seis", () => {
+  it("con todos los permisos se ven todos, el General primero", () => {
     expect(availableDashboards(todo).map((d) => d.key)).toEqual([
+      "general", // @plantilla-quitar(ventas)
       "chat",
       "content",
       "agenda",
@@ -23,6 +24,13 @@ describe("B3 · que dashboards se ven", () => {
     expect(availableDashboards(solo("dashboards.agenda.view")).map((d) => d.key)).not.toContain("calls");
   });
   // @plantilla-hasta(llamadas)
+
+  // @plantilla-desde(ventas)
+  it("el General sale de su propio permiso", () => {
+    expect(availableDashboards(solo("dashboards.general.view")).map((d) => d.key)).toEqual(["general"]);
+    expect(availableDashboards(solo("dashboards.chat.view", "sales.view")).map((d) => d.key)).not.toContain("general");
+  });
+  // @plantilla-hasta(ventas)
 
   it("Agenda sale de su propio permiso", () => {
     expect(availableDashboards(solo("dashboards.agenda.view")).map((d) => d.key)).toEqual(["agenda"]);

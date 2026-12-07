@@ -34,6 +34,16 @@ export interface DashboardOption {
 }
 
 export const DASHBOARDS: DashboardOption[] = [
+  // El General cruza Contactos, Agenda, Ventas y Pagos: sin Ventas no viaja a la plantilla.
+  // @plantilla-desde(ventas)
+  {
+    key: "general",
+    label: "General",
+    description: "El embudo del negocio: contactos, agendas, cierres y cobranza",
+    href: "/dashboard/dashboards/general",
+    permission: "dashboards.general.view",
+  },
+  // @plantilla-hasta(ventas)
   {
     key: "chat",
     label: "Chat",

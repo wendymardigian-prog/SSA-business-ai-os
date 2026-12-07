@@ -27,6 +27,26 @@ JavaScript por cuatro tarjetas no se justifica.
 
 ---
 
+## General (panel general, 6/12/2026)
+
+`/dashboard/dashboards/general`, permiso `dashboards.general.view` (Owner y Admin siempre; un rol personalizado si se lo dan; el Member de sistema no). Es el que abre «Dashboards» para quien lo puede ver, salvo que la persona haya fijado otro como favorito. Copia el diseño «Dashboard CRM General» sin lo del holding.
+
+**Bloques:** embudo del período en personas (Contactos → Agendas → Confirmadas → Asistidas → Cierres, con agendaron, confirmaron / cancelaron, show rate y closing rate), Cierres / Facturación / Revenue, Morosos / Por cobrar / Seguimientos, el comparador en el tiempo (una métrica en barras y otra en línea), cuatro tendencias con «Segmentar por» y el embudo por fuente. Cada número abre su panel (`?detalle=<clave>`, sin recargar la página) con la lista y el botón «Ver en la tabla de…», que lleva a Contactos, Agenda, Ventas o Pagos con los filtros que esas pantallas ya entienden por URL.
+
+**Qué cuenta como qué** (una sola vez, en `lib/dashboards/general/definitions.ts`):
+- **Agendas**: personas con una reunión de un área de agenda con `system_key = 'ventas'` (o un tipo de esa área) cuya **fecha de reunión** cae en el período. Una persona con dos reuniones cuenta una vez.
+- **Confirmada**: la reunión no se canceló ni se reagendó. Con una cancelada y otra confirmada, la persona cuenta solo como confirmada. Las que no confirmaron se desglosan por el estado de su última reunión (en triaje = no califica + no contesta).
+- **Asistida**: la reunión tiene resultado (`status_group = 'outcome'`). «No se presentó» no es asistida.
+- **Cierre**: una venta con `sale_date` en el período que no está anulada, reembolsada ni esperando el primer pago (`pending_payment`, que se muestra aparte). «Cierres de agendas» = personas agendadas en el período que compraron desde el inicio del período hasta hoy.
+- **Facturación (cash)**: pagos cobrados (`paid_on`) en el período; los reembolsos restan. **Revenue**: el total de las ventas cerradas.
+- **Morosos**: `overdue` o `scheduled` con la fecha ya pasada. **Por cobrar**: `overdue` + `scheduled`. «Del período» mira los vencimientos del período; con «Este mes», del mes entero.
+- **Fuente**: la primera fuente del contacto (`contacts.attribution.first_touch`), con nombre claro (`sourceLabel`: Meta Ads, Instagram orgánico, WhatsApp, Importados, Web…). Las cinco con más contactos van con nombre; el resto, «Otras fuentes».
+- Un dato que no existe es «—», nunca 0. La plata se suma en céntimos.
+
+**Cómo se lee:** con la sesión (la RLS decide qué cuenta). Los contactos nuevos los agrupa la base por día y primera fuente (`dashboard_general_contacts`, 00553, SECURITY INVOKER: solo cantidades); reuniones, ventas y pagos llegan como filas chicas (`lib/dashboards/general/load.ts`) y los gráficos se arman en el navegador (`series.ts`), así cambiar de día a mes o de segmentación no vuelve al servidor. Ventanas de los gráficos: por día, el período (hasta 92 días); por semana, las últimas 13; por mes, los últimos 6. Un bloque que no se pudo leer avisa y no tumba los demás.
+
+**Plantilla:** el General sigue al módulo Ventas (`scripts/plantilla/perfiles/estudiantes.mjs`).
+
 ## Chat (Fase 3, Bloques 2e y 3)
 
 Métricas de la operación de chat. Todo se calcula con funciones SQL que se llaman
