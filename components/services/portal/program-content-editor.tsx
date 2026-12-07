@@ -179,11 +179,11 @@ export function ProgramContentEditor({
   };
 
   /** El interruptor, Editar y ↑↓ de una fila o un módulo. Un clic acá nunca abre ni cierra la tarjeta. */
-  const controls = (n: TreeNode) => {
+  const controls = (n: TreeNode, className?: string) => {
     const { first, last } = edges(n);
     const kindLabel = n.kind === "module" ? "el módulo" : n.kind === "submodule" ? "el submódulo" : "la clase";
     return (
-      <div className="flex shrink-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <div className={cn("flex shrink-0 items-center gap-1.5", className)} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
         {canActivate ? (
           <Switch size="sm" checked={n.status === "active"} disabled={pending} onChange={() => toggle(n)} label={`${n.status === "active" ? "Apagar" : "Prender"} ${kindLabel} «${n.title}»`} />
         ) : (
@@ -324,7 +324,7 @@ export function ProgramContentEditor({
               )}
             </div>
           </div>
-          {controls(m)}
+          {controls(m, "w-full pl-9 md:w-auto md:pl-0")}
         </div>
         {isOpen && (
           <div id={bodyId} className="border-t border-border">

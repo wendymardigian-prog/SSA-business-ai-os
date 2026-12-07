@@ -182,6 +182,19 @@ Ocho números por programa en una consulta (`program_card_metrics`), con «Últi
 clases completadas, actividades por revisar y evaluaciones por corregir (la cola de hoy), certificados, posts,
 asistencia en vivo y «sin entrar hace +14 días». Una sección apagada se ve «—».
 
+## Contenido en tarjetas (00556, 7/12/2026)
+
+En Portal › un programa › Contenido, cada módulo es una tarjeta que arranca cerrada. El encabezado dice cuántas clases (video, página, documento) y actividades (evaluación, actividad) activas tiene, contando sus submódulos, más cuántos submódulos y cuántas cosas apagadas. Si hay algo pendiente, suma dos avisos naranjas: «N por revisar» (lleva a Por revisar del programa) y «N comentarios nuevos». Abierta, la tarjeta muestra sus clases y sus submódulos, y al pie + Clase y + Submódulo. El estado se cambia con un interruptor. «Abrir todos / Cerrar todos» está en el ⋯ de la barra (`?modulos=abrir|cerrar`), y lo abierto queda guardado en el navegador de cada persona (`ssa:portal-contenido:<producto>`).
+
+Los números salen de `app_servicio.program_item_stats` (00556, de solo lectura). Si falla, la pantalla se ve igual pero sin números.
+- **Con acceso** (la línea de arriba): las personas con acceso hoy a la sección del programa, sin servicios de prueba.
+- **La vieron**: las personas que marcaron la clase como vista (`program_progress.completed_at`), sin servicios de prueba. No se muestra un «de N» por fila.
+- **Comentarios**: los de la clase, posts y respuestas, sin contar los borrados ni los ocultos. «Nuevos» son los sin contestar (`community_item_counts`).
+- **Entregas**: las personas distintas que entregaron. Si alguien reentrega, cuenta 1.
+- **Por revisar**: las entregas de una actividad con `review_status` vacío o `pending`, la misma regla que el filtro «Pendientes». Una evaluación dice «Corrección automática».
+
+Las reglas puras están en `lib/program/content-stats.ts` y `lib/program/content-open.ts`, cada una con su test.
+
 ## Avisos al equipo por la comunidad (00555, 7/12/2026)
 
 Cuando un alumno publica, comenta, comenta una clase o reporta algo en la comunidad del portal, el equipo recibe un aviso en la campana y en Notificaciones (categoría **«Comunidad del portal»**, cada tipo se silencia aparte en Mi cuenta).

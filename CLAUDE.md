@@ -2499,6 +2499,15 @@ Un recurso de una clase puede ser un **.zip** (un plugin, una plantilla) de hast
 
 `00538_program_resource_downloads` (aditiva: bucket a 45 MB, la tabla y dos funciones) puede ir antes o después del deploy: **aplicada y registrada** el 28/11/2026 UTC (versión `20261128062731`), después de ensayarla en una transacción que se deshizo sola. **La próxima libre es la `00539`** (confirmar con `list_migrations` y las ramas locales).
 
+# Portal › Contenido en tarjetas (00556, 7/12/2026)
+
+Cada módulo del programa es una tarjeta cerrada con sus contadores, y cada clase o actividad muestra cuántos la vieron, los comentarios, las entregas y lo que falta revisar. El estado se cambia con un interruptor. Detalle en [docs/portal-admin.md](docs/portal-admin.md) («Contenido en tarjetas»).
+
+- **Los números salen de una sola consulta**, `app_servicio.program_item_stats` (00556, SECURITY DEFINER, solo lectura, permiso `program.manage`, `program.activate` o `portal.view`). Si falla, las tarjetas andan igual, sin números. «Entregas» son personas distintas y «Por revisar» usa la misma regla que el filtro «Pendientes». Las cuentas de prueba no cuentan en «la vieron» ni en «con acceso».
+- **«Abrir todos / Cerrar todos» va en el ⋯ de la barra** (orden por la URL, `?modulos=`), no adentro del contenido.
+
+`00556_program_item_stats` (aditiva) puede ir antes o después del deploy: **aplicada y registrada** el 7/12/2026 UTC (versión `20261207044956`), después de ensayarla en una transacción que se deshizo sola. **La próxima libre es la `00557`** (confirmar con `list_migrations` y las ramas locales).
+
 # Seguridad
 
 ## Autenticacion y sesiones
