@@ -334,7 +334,7 @@ export const GENDER_LABEL: Record<Gender, string> = {
 };
 
 export const GENDER_COLOR: Record<Gender, string> = {
-  male: "#6d28d9",
+  male: "#3b82f6",
   female: "#ec4899",
   unknown: "#94a3b8",
 };
