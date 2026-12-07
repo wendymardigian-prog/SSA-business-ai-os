@@ -27,6 +27,7 @@ import { dateInTz } from "@/lib/scheduling/time/tz";
 import { listParam, pickPage, sanitizeSearch } from "@/lib/url-params";
 import { BookingsScreen, type QuickPick } from "@/components/scheduling/bookings/bookings-view";
 import type { ShareableEvent } from "@/components/scheduling/bookings/share-links-menu";
+import { shareEventHostLabel } from "@/lib/scheduling/share-event";
 import type { CalendarView } from "@/lib/scheduling/calendar-view";
 import type { BookingOrigin, BookingStatus } from "@/lib/scheduling/types";
 import { rangeFor } from "@/lib/scheduling/calendar-range";
@@ -376,6 +377,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         id: e.id,
         title: e.title,
         durationMinutes: e.duration_minutes,
+        hostLabel: shareEventHostLabel(e, names),
         areaLabel: categoryLabel(e.category_id, categoryRows) || null,
         url: eventPublicUrl(publicBase, username, e.slug),
       };
