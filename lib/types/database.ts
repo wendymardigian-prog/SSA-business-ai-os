@@ -6207,6 +6207,8 @@ export interface Database {
           caption: string | null;
           media_type: SocialPostMediaType | null;
           thumbnail_url: string | null;
+          /** Lo descriptivo del proveedor sin columna propia (00551). Nunca métricas. */
+          provider_details: Json | null;
           last_synced_at: string | null;
           sync_error: string | null;
           engagement_d7: number | null;
@@ -6239,6 +6241,7 @@ export interface Database {
           caption?: string | null;
           media_type?: SocialPostMediaType | null;
           thumbnail_url?: string | null;
+          provider_details?: Json | null;
           created_at?: string;
         };
         Update: {
@@ -6264,6 +6267,7 @@ export interface Database {
           caption?: string | null;
           media_type?: SocialPostMediaType | null;
           thumbnail_url?: string | null;
+          provider_details?: Json | null;
           last_synced_at?: string | null;
           sync_error?: string | null;
           engagement_d7?: number | null;
@@ -6863,6 +6867,8 @@ export interface Database {
           profile_synced_at: string | null;
           /** El error de la ultima lectura de perfil; null si salio bien (00113). */
           profile_sync_error: string | null;
+          /** Avance de la importación única del historial (00551, lib/metrics/history-import.ts). */
+          history_import: Json | null;
           created_at: string;
           updated_at: string;
         };
@@ -6884,6 +6890,7 @@ export interface Database {
           is_active?: boolean;
           profile_synced_at?: string | null;
           profile_sync_error?: string | null;
+          history_import?: Json | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -6902,6 +6909,7 @@ export interface Database {
           is_active?: boolean;
           profile_synced_at?: string | null;
           profile_sync_error?: string | null;
+          history_import?: Json | null;
           updated_at?: string;
         };
         Relationships: [];

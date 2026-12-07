@@ -54,6 +54,12 @@ export interface PostSnapshot {
   thumbnailUrl: string | null;
   publishedAt: string | null;
   metrics: PostMetrics;
+  /**
+   * Lo descriptivo del proveedor que no tiene columna propia (00551): el id de
+   * Zernio, si se publico desde afuera, las imagenes de un carrusel. Nunca
+   * metricas. Ausente = el lector no lo da y no se pisa lo guardado.
+   */
+  details?: Record<string, unknown>;
 }
 
 /** Las metricas de una CUENTA en un dia. */

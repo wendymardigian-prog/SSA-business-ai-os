@@ -18,6 +18,7 @@ import { createYouTubePublisher, CHUNK_BYTES } from "./youtube";
 import { registerContentPublishHandlers } from "@/lib/jobs/handlers/content-publish";
 import { registerContentCopyHandler } from "@/lib/jobs/handlers/content-copy";
 import { registerMetricsHandlers } from "@/lib/jobs/handlers/metrics-sync";
+import { registerSocialHistoryHandlers } from "@/lib/metrics/history-import";
 import { registerMetaAdsHandlers } from "@/lib/jobs/handlers/meta-ads-sync";
 import { registerMetaAdThumbnailsHandler } from "@/lib/jobs/handlers/meta-ad-thumbnails";
 import { registerZernioAdOriginHandler } from "@/lib/jobs/handlers/zernio-ad-origin";
@@ -111,6 +112,8 @@ export function registerPublishing(): void {
   registerContentPublishHandlers();
   registerContentCopyHandler();
   registerMetricsHandlers();
+  // El historial de publicaciones de Instagram y TikTok, una vez por cuenta (00551).
+  registerSocialHistoryHandlers();
   registerMetaAdsHandlers();
   registerMetaAdThumbnailsHandler();
   // El anuncio de origen de una conversacion de Instagram, desde Zernio (Tiron 2, A1).

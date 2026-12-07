@@ -7,6 +7,8 @@ import { PageHeader } from "@/components/page-header";
 import { headerTabClass } from "@/components/ui/header-tabs";
 import { PostAnalysisPanel } from "@/components/dashboards/post-analysis-panel";
 import { refreshMetricsNow } from "@/lib/actions/metrics";
+import { loadMoreSocialPosts } from "@/lib/actions/social-posts";
+import type { SocialPageState, SocialTile } from "@/lib/social/posts-page";
 import { platformLabel } from "@/lib/platforms";
 import {
   buildProfile,
@@ -50,31 +52,15 @@ import { Tip } from "@/components/ui/tooltip";
  * grilla vacia, y LinkedIn es una lista porque no entrega metricas.
  */
 
-export interface SocialTile {
-  socialPostId: string;
-  /** La cuenta con la que se publico (varias por red, 00236). Null en lo de antes o lo marcado a mano sin cuenta. */
-  socialAccountId?: string | null;
-  platform: string;
-  mediaType: string | null;
-  thumbnailUrl: string | null;
-  caption: string | null;
-  url: string | null;
-  publishedAt: string | null;
-  origin: "system" | "external";
-  views: number | null;
-  reach: number | null;
-  likes: number | null;
-  comments: number | null;
-  shares: number | null;
-  saves: number | null;
-  engagement: number | null;
-}
+// La forma de una baldosa vive en `lib/social/posts-page.ts` (la arma el servidor, de a una cuenta).
+export type { SocialTile } from "@/lib/social/posts-page";
 
 export function SocialView({
   platforms,
   accounts = [],
   profiles,
-  tiles,
+  tiles: initialTiles,
+  pages: initialPages = {},
   followerPoints,
   upcoming,
   linkedin,
@@ -89,6 +75,8 @@ export function SocialView({
   /** El perfil de cada CUENTA (por id). */
   profiles: Record<string, ProfileSource>;
   tiles: SocialTile[];
+  /** Por CUENTA: si hay mas publicaciones guardadas y desde donde seguir («Cargar mas»). */
+  pages?: Record<string, SocialPageState>;
   /** Los seguidores de cada CUENTA (por id). */
   followerPoints: Record<string, Array<{ date: string; followers: number | null }>>;
   /** Lo programado y lo tentativo, por red (F100); en una red con varias cuentas, por el id de cada cuenta. */
@@ -115,6 +103,14 @@ export function SocialView({
   const [openPostId, setOpenPostId] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [notice, setNotice] = useState<string | null>(null);
+  // Lo que trajo «Cargar mas», por encima de lo que vino con la pagina.
+  const [more, setMore] = useState<{ tiles: SocialTile[]; pages: Record<string, SocialPageState> }>({ tiles: [], pages: {} });
+  const [loadingMore, startLoadingMore] = useTransition();
+  const tiles = useMemo(() => {
+    if (more.tiles.length === 0) return initialTiles;
+    const seen = new Set(initialTiles.map((t) => t.socialPostId));
+    return [...initialTiles, ...more.tiles.filter((t) => !seen.has(t.socialPostId))];
+  }, [initialTiles, more.tiles]);
 
   const profile = useMemo(
     () => (activeAccount && profiles[activeAccount.id] ? buildProfile(profiles[activeAccount.id], timeZone) : null),
@@ -129,7 +125,7 @@ export function SocialView({
   const tabs = contentTabs(platform);
   const activeTab = tab ?? tabs[0]?.value ?? null;
 
-  // Sin useMemo: son a lo sumo 120 baldosas, y filtrarlas es mas barato que
+  // Sin useMemo: son unas cientos de baldosas, y filtrarlas es mas barato que
   // lo que el compilador de React pierde al no poder conservar la memoria.
   const ofPlatform = tiles.filter(
     (tile) => tile.platform === platform && tileBelongsToAccount(tile, accounts, platform, activeAccount),
@@ -145,6 +141,21 @@ export function SocialView({
   const openIndex = openPostId ? visible.findIndex((t) => t.socialPostId === openPostId) : -1;
 
   const connected = platforms.includes(platform);
+  // «Cargar mas» es de la cuenta que se esta mirando (cada una tiene su cursor).
+  const pageState = activeAccount ? (more.pages[activeAccount.id] ?? initialPages[activeAccount.id]) : undefined;
+  const loadMore = () => {
+    if (!activeAccount || !pageState?.nextCursor) return;
+    const accountId = activeAccount.id;
+    const cursor = pageState.nextCursor;
+    startLoadingMore(async () => {
+      const result = await loadMoreSocialPosts(accountId, cursor);
+      if (!result.ok) {
+        setNotice(result.error);
+        return;
+      }
+      setMore((prev) => ({ tiles: [...prev.tiles, ...result.tiles], pages: { ...prev.pages, [accountId]: result.state } }));
+    });
+  };
   const next = (multiAccount && activeAccount ? upcoming[activeAccount.id] : upcoming[platform]) ?? [];
   const linkedinList = useMemo(() => linkedinRows(linkedin), [linkedin]);
 
@@ -502,6 +513,19 @@ export function SocialView({
                   </li>
                 ))}
               </ul>
+            )}
+            {pageState?.hasMore && (
+              <div className="mt-4 flex justify-center">
+                <button
+                  type="button"
+                  onClick={loadMore}
+                  disabled={loadingMore}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-4 text-sm disabled:opacity-60"
+                >
+                  {loadingMore && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+                  {loadingMore ? "Cargando…" : "Cargar más"}
+                </button>
+              </div>
             )}
           </>
         )}

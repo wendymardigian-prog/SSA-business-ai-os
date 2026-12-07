@@ -2821,6 +2821,15 @@ Variantes de producto, proveedores, reglas de comisión, pilares, áreas y tipos
 - **Un tipo nuevo de la Papelera** se suma en `TRASH_ENTITIES`, `ROOT_TABLE` (`lib/actions/trash.ts`), `private.trash_can` y `private.trash_plan` en el mismo cambio (`lib/trash/entities.test.ts` lo controla), y la migración parte de `pg_get_functiondef`, no de un archivo viejo.
 - `00550_trash_unused_catalog` es aditiva (puede ir antes o después del código): **aplicada y registrada** el 5/12/2026 UTC (versión `20261205160234`). **La próxima libre es la `00551`** (confirmar con `list_migrations` y las ramas locales).
 
+# Social: de a una cuenta y el historial (00551, 6/12/2026)
+
+La grilla de Social pide las publicaciones DE CADA CUENTA (120 + «Cargar más») y cada cuenta de Instagram o TikTok importa una vez todo lo que Zernio tiene guardado. Detalle en [docs/dashboards.md](docs/dashboards.md) («De a una cuenta y «Cargar más»», «El historial de publicaciones»).
+
+- **Nunca un `limit` sobre `social_posts` del negocio entero para una grilla por cuenta**: `loadAccountPosts` (`lib/social/posts-page.ts`), cursor (fecha, id). Las fotos de métricas se leen de a páginas.
+- **La importación es una vez por cuenta** (`social_accounts.history_import`, `lib/metrics/history-import.ts`, reglas puras en `history-state.ts`): reclamo condicional, `run_id` + `page`, nunca lanza por Zernio (1, 5 y 15 min, después `partial`). Lo importado tiene una sola foto de números y sin d7.
+- **`social_posts.provider_details`** guarda lo descriptivo del proveedor sin columna (nunca métricas) y solo se escribe cuando vino.
+- `00551_social_posts_history` (aditiva) va **ANTES** del deploy: guardar una publicación escribe `provider_details`.
+
 # Buenas practicas de desarrollo
 
 Un trabajo no esta terminado hasta cumplir la "Definicion de terminado" de `.claude/rules/00-protocolo-de-trabajo.md` (compila, lint, tests, pantalla mirada, `.env.example` al dia, migracion idempotente, sin secretos). No se dice "listo" si algo fallo.
