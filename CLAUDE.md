@@ -1820,6 +1820,16 @@ Responsable de cada conversación (a mano y con reglas por cuenta), la marca «C
 
 `00255` (reglas y `conversation_people`), `00256` (Conocido; redefine `assign_new_conversation` con la de la 00255 en su archivo), `00257` (stickers) y `00258` (llamadas). Las cuatro son aditivas y se aplican ANTES de desplegar: **aplicadas y registradas** el 23/10/2026 (versiones `20261023210235` a `...38`), con `verify-contact-merge` y `verify-rls --despues-de-00143 --despues-de-00208` en verde. La `00259` a la `00261` son de «Esperando respuesta» (ver esa sección): **la próxima libre es la `00262`** (confirmar con `list_migrations`).
 
+# Tildes de entregado y leído (00558, 7/12/2026)
+
+WhatsApp (`MESSAGES_UPDATE` de Evolution) e Instagram (`message.read` de Zernio) avisan cuando un mensaje nuestro llegó o se leyó; la burbuja y la lista muestran ✓ / ✓✓ / ✓✓ azul. Detalle en [docs/flujo-de-mensajes.md](docs/flujo-de-mensajes.md) («Entregado y leído»).
+
+- **`messages.status` no cambió**: la entrega y la lectura son `messages.delivered_at` / `read_at`, escritas SOLO por `record_message_receipts` (solo `service_role`; guardia `messages_guard_receipts`). Solo avanzan.
+- **Un aviso no es un mensaje**: lo atajan los dos receptores antes del camino de los mensajes; nada de automatizaciones, agente ni no leídos.
+- **La lista lee `conversations.last_message_receipt`**, que mantiene `messages_refresh_last_message` (copia de la 00356 con el cambio marcado «00558»). Un aviso sobre el último mensaje actualiza la conversación y el hilo abierto se vuelve a pedir.
+- **Un número de WhatsApp conectado antes** recibe los avisos después de volver a registrar el webhook (abrir Grupos una vez o reconectar); Instagram, después de guardar la clave o «Sincronizar canales».
+- `00558_message_receipts` (aditiva) va **ANTES** de desplegar el código.
+
 # Bandeja: la barra de la lista (6/11/2026)
 
 Todo lo que filtra la lista vive arriba de ella (`components/inbox/inbox-list-header.tsx`): la cantidad, el boton **Filtros** (`InboxFiltersMenu`), el icono de buscar y los borradores.

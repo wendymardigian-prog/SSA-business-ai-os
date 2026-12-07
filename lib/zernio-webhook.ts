@@ -35,7 +35,9 @@ export type WebhookEvent =
   | "post.platform.published"
   | "post.platform.failed"
   | "account.connected"
-  | "account.disconnected";
+  | "account.disconnected"
+  | "message.delivered"
+  | "message.read";
 
 /**
  * Eventos que la app se suscribe. `message.sent` trae los ecos de lo que se
@@ -68,6 +70,9 @@ export const SUBSCRIBED_EVENTS: WebhookEvent[] = [
   "post.platform.failed",
   "account.connected",
   "account.disconnected",
+  // Que un mensaje nuestro le llego o lo leyo (00558, las tildes de la bandeja). Instagram solo avisa la lectura.
+  "message.delivered",
+  "message.read",
 ];
 
 export interface EnsureWebhookOptions {

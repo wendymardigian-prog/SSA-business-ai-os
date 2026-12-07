@@ -76,6 +76,10 @@ vi.mock("@/lib/contacts/touch-inbound", async (importOriginal) => {
 const attributeComment = vi.fn();
 vi.mock("@/lib/comments/attribution", () => ({ attributeComment }));
 
+// Las tildes (00558): guardar el aviso es una RPC; aca se prueba que la ruta la llame con lo correcto.
+const recordMessageReceipts = vi.fn();
+vi.mock("@/lib/messages/receipts-record", () => ({ recordMessageReceipts }));
+
 // Los avisos de cuenta (account.connected / disconnected): el trabajo de releer
 // Zernio tiene sus tests en lib/channels/zernio-account-events.test.ts. Aca se
 // prueba la firma y que se encole en el after(); la busqueda del negocio es real.
@@ -1010,3 +1014,51 @@ describe("webhook de Zernio: una cuenta conectada o desconectada", () => {
   });
 });
 
+
+describe("webhook de Zernio: entregado y leido (00558)", () => {
+  const read = (over: Record<string, unknown> = {}) => ({
+    id: "evt-r1",
+    event: "message.read",
+    account: { id: ACCOUNT, platform: "instagram", username: "minegocio" },
+    conversation: { id: "zconv-1" },
+    message: { id: "zmsg-1", platformMessageId: "aWdfbWlk", direction: "outgoing" },
+    statusAt: "2026-12-07T11:35:00.000Z",
+    ...over,
+  });
+
+  it("message.read marca el mensaje por los dos ids y no es un mensaje", async () => {
+    db();
+    const res = await callRoute(post(read()));
+    await runAfter();
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, queued: "receipt" });
+    expect(recordMessageReceipts).toHaveBeenCalledWith(expect.anything(), {
+      workspaceId: WS,
+      channelId: expect.any(String),
+      platformIds: ["zmsg-1", "aWdfbWlk"],
+      kind: "read",
+      at: "2026-12-07T11:35:00.000Z",
+    });
+    expect(claimWebhookEvent).not.toHaveBeenCalled();
+    expect(persistInboundMessage).not.toHaveBeenCalled();
+    expect(handleMessageSentEcho).not.toHaveBeenCalled();
+    expect(maybeScheduleAgentTurn).not.toHaveBeenCalled();
+  });
+
+  it("sin firma valida no marca nada", async () => {
+    db();
+    const res = await callRoute(post(read(), { signature: "mala" }));
+    await runAfter();
+    expect(res.status).toBe(401);
+    expect(recordMessageReceipts).not.toHaveBeenCalled();
+  });
+
+  it("el aviso de un mensaje entrante se ignora", async () => {
+    db();
+    const res = await callRoute(post(read({ message: { id: "z", direction: "incoming" } })));
+    await runAfter();
+    expect(await res.json()).toEqual({ ok: true, skipped: "aviso de un mensaje entrante" });
+    expect(recordMessageReceipts).not.toHaveBeenCalled();
+  });
+});

@@ -42,6 +42,9 @@ export interface LocalMessageMedia {
    * Extra I (F44) sigan siendo validas; sin el dato, el mensaje no lleva el chip "Vino de".
    */
   origin_context?: unknown;
+  /** Entrega y lectura guardadas por los avisos (00558). Opcionales: una consulta vieja no las trae. */
+  delivered_at?: string | null;
+  read_at?: string | null;
 }
 
 /**
@@ -117,6 +120,9 @@ export function mergeThreadWithLocal(
       media_description: match.media_description,
       // El origen vive solo en nuestra tabla (Zernio no lo conoce): se cruza igual que la media (Extra I, F44).
       origin_context: match.origin_context ?? null,
+      // Lo que avisaron los webhooks (00558) o, si no llego, lo que trae el hilo de Zernio.
+      delivered_at: match.delivered_at ?? message.delivered_at,
+      read_at: match.read_at ?? message.read_at,
     };
   });
 }

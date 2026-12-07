@@ -472,6 +472,18 @@ Cuando alguien borra un mensaje de WhatsApp «para todos» (el contacto, el tel�
 - **Un número conectado antes de este cambio no recibe los avisos de borrado** hasta que se vuelva a registrar su webhook (reconectarlo o guardar «Llamadas» una vez): los eventos se suscriben en `setWebhook`.
 - Pendiente: los grupos (sus mensajes viven en `whatsapp_group_messages`) y las ediciones.
 
+## Entregado y leído (00558, 7/12/2026)
+
+Las tildes de cada mensaje nuestro, como en WhatsApp: ✓ gris salió, ✓✓ gris le llegó, ✓✓ azul lo leyó (una nota de voz escuchada cuenta como leída). Están en la burbuja (con la hora al pasar el mouse) y en la lista, al lado del «Vos: …».
+
+- **WhatsApp** (Evolution 2.3.7): el aviso es `MESSAGES_UPDATE` (`keyId` = nuestro `platform_message_id`, `status` `DELIVERY_ACK` / `READ` / `PLAYED`). Lo lee `parseEvolutionReceipts` (`lib/messages/receipts.ts`): solo lo que mandamos nosotros (`fromMe`), nunca grupos ni estados. Un número conectado antes de este cambio recibe los avisos recién después de volver a registrar el webhook (abrir Grupos de WhatsApp una vez o reconectar).
+- **Instagram** (Zernio): solo avisa la lectura (`message.read`); Instagram no tiene aviso de entrega. Se busca por el id de Zernio y el de Meta. Además el hilo en vivo de Zernio trae `readAt`, así que los mensajes viejos también se ven leídos. Una instalación vieja suma el evento al guardar la clave o al tocar «Sincronizar canales».
+- **Un aviso no es un mensaje**: no pasa por `claimWebhookEvent` (es idempotente), no dispara automatizaciones ni el agente, no toca «Esperando respuesta» ni el no leído.
+- **Una sola puerta**: `record_message_receipts` (solo `service_role`, `lib/messages/receipts-record.ts`). Solo avanza (leído implica entregado), no escribe si no cambia nada y nunca marca un entrante, un fallido o uno en vuelo. La guardia `messages_guard_receipts` cierra esas columnas a la sesión de una persona.
+- **La lista** lee `conversations.last_message_receipt`, que mantiene `messages_refresh_last_message` (el mismo que elige el último mensaje). Un aviso sobre el último mensaje actualiza la conversación, y con eso el hilo abierto se vuelve a pedir: las tildes cambian solas sin publicar `messages` en Realtime.
+- **Qué se dibuja** lo decide `lib/inbox/receipt-state.ts` (puro): canal con avisos (rama explícita por proveedor), saliente, ni fallido ni borrado ni email.
+- Si la persona apagó la confirmación de lectura en WhatsApp, nunca llega el «leído»: queda ✓✓ gris.
+
 ## Una cuenta nueva en Zernio (22/10/2026)
 
 Un DM entra a la bandeja solo si su cuenta tiene **canal** (`channels.late_account_id`): si no, el receptor responde 404 y el mensaje se pierde. Antes los canales se creaban solo al guardar la clave de Zernio o con «Sincronizar canales», así que una segunda Instagram conectada en Zernio después no recibía nada hasta apretar el botón.

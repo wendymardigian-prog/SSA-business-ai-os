@@ -40,6 +40,8 @@ import { ConversationMenu } from "@/components/inbox/conversation-menu";
 import { planHeaderActions } from "@/lib/inbox/header-actions";
 import { canMarkNoReply } from "@/lib/inbox/awaiting";
 import { formatReplyTime, replyTimesByMessage, type MessageReplyTime } from "@/lib/messages/reply-time";
+import { receiptState, receiptTitle } from "@/lib/inbox/receipt-state";
+import { MessageReceipt } from "@/components/inbox/message-receipt";
 import { NoReplyBanner } from "@/components/inbox/no-reply-banner";
 import { ManualQuotaNotice } from "@/components/inbox/manual-quota-notice";
 import { canRetrySend } from "@/lib/inbox/send-failure";
@@ -148,8 +150,11 @@ function MessageBubble({
   onDelete,
   saveDetailsContactId = null,
   onContactUpdated,
+  channelProvider = null,
 }: {
   message: Message;
+  /** El proveedor del canal: decide si el mensaje lleva tildes de entregado y leido (00558). */
+  channelProvider?: string | null;
   /**
    * El contacto donde se pueden guardar los emails y telefonos que escribio en este mensaje («Guardar en el
    * contacto»); null = no se ofrece (sin `contacts.edit`, sin contacto). Solo aplica a mensajes entrantes de chat.
@@ -192,6 +197,7 @@ function MessageBubble({
   const isInbound = message.direction === "inbound";
   const isBot = message.sent_by_flow_id !== null || Boolean(message.sent_by_agent_id);
   const failed = !isInbound && message.status === "failed";
+  const receipt = receiptState(message, channelProvider);
   // Borrado "para todos" en WhatsApp (00356): la burbuja dice «Mensaje eliminado» y lo que decia queda plegado.
   const deleted = deletedBubbleView(message);
   const stickerOnly = !deleted && isStickerOnlyMessage(message, failed);
@@ -301,7 +307,12 @@ function MessageBubble({
               </span>
             </Tip>
           )}
-          {!isInbound && message.status === "delivered" && <span>Entregado</span>}
+          {receipt && (
+            <MessageReceipt
+              state={receipt}
+              title={receiptTitle(receipt, message, (iso) => formatMessageTime(iso, timeZone))}
+            />
+          )}
           {!deleted && canReact && reactionCap && onReact && (
             <ReactButton capability={reactionCap} mine={myReactionEmoji} busy={reacting} onReact={onReact} />
           )}
@@ -977,6 +988,8 @@ export function MessageThread({
       deleted_for_everyone_at: null,
       deleted_for_everyone_source: null,
       deleted_for_everyone_by: null,
+      delivered_at: null,
+      read_at: null,
       conversation_id: conversation.id,
       direction: "outbound",
       text,
@@ -1676,6 +1689,7 @@ export function MessageThread({
               )}
               <MessageBubble
                 message={message}
+                channelProvider={channelProvider}
                 linkCards={linkCards}
                 activity={activityMap.get(message.id)}
                 showMarker={markerMessageIds.has(message.id)}

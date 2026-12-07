@@ -319,8 +319,10 @@ export async function setWebhook(
   // GROUPS_UPSERT / GROUP_UPDATE: un grupo nuevo o un cambio de nombre, foto, permisos o comunidad.
   // MESSAGES_DELETE / MESSAGES_EDITED (00356): un mensaje borrado "para todos". Evolution 2.3.7 manda el borrado por
   // los dos (lib/messages/revoke.ts); sin ellos la bandeja seguia mostrando lo que en WhatsApp ya no existe.
+  // MESSAGES_UPDATE (00558): que un mensaje nuestro le llego o lo leyo (las tildes de la bandeja, lib/messages/receipts.ts).
   const events = [
     "MESSAGES_UPSERT",
+    "MESSAGES_UPDATE",
     "MESSAGES_DELETE",
     "MESSAGES_EDITED",
     "CONNECTION_UPDATE",
