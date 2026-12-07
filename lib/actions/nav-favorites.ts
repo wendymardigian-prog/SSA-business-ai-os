@@ -2,10 +2,13 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { isValidTimeZone } from "@/lib/timezone";
-import { COLLAPSIBLE_GROUPS, isFavoriteCandidate, parseNavFavorites, type NavFavorites, type NavGroupId } from "@/lib/nav/items";
+import { COLLAPSIBLE_GROUPS, isFavoriteCandidate, type NavFavorites, type NavGroupId } from "@/lib/nav/items";
+import { mergeFavoritesJson, type FavoritesChange, type FavoritesJson } from "@/lib/nav/favorites-json";
+import { isDashboardFavoriteCandidate } from "@/lib/dashboards/favorite";
 import type { Json } from "@/lib/types/database";
 
 type Result = { ok: true; favorites: NavFavorites } | { ok: false; error: string };
+type DashboardResult = { ok: true; favorite: string | null } | { ok: false; error: string };
 
 const FAILED = "No pude guardar la favorita. Probá de nuevo.";
 
@@ -23,6 +26,30 @@ export async function setNavFavorite(input: { group: string; href: string | null
   if (!COLLAPSIBLE_GROUPS.includes(input.group as NavGroupId)) return { ok: false, error: "Esa sección no existe." };
   if (input.href !== null && !isFavoriteCandidate(input.group, input.href)) return { ok: false, error: "Esa pantalla no es de esta sección." };
 
+  const saved = await writeFavorites({ kind: "nav", group: input.group as NavGroupId, href: input.href }, input.browserTimezone);
+  return saved.ok ? { ok: true, favorites: saved.json.nav } : saved;
+}
+
+/**
+ * Fija (o saca, con `key: null`) el dashboard favorito de quien mira: el que abre «Dashboards». Es uno
+ * por persona, para todos sus negocios. Misma regla que el menu: sale de la sesion, lista blanca
+ * (`DASHBOARDS`) y sin permisos (si no lo puede ver en un negocio, `defaultDashboard` lo ignora).
+ */
+export async function setDashboardFavorite(input: { key: string | null; browserTimezone?: string }): Promise<DashboardResult> {
+  if (input.key !== null && !isDashboardFavoriteCandidate(input.key)) return { ok: false, error: "Ese dashboard no existe." };
+
+  const saved = await writeFavorites({ kind: "dashboard", key: input.key }, input.browserTimezone);
+  return saved.ok ? { ok: true, favorite: saved.json.dashboard } : saved;
+}
+
+/**
+ * Lee lo guardado, aplica el cambio sin perder la otra parte (menu o dashboard: `mergeFavoritesJson`)
+ * y escribe. Un error al leer NO se toma como «sin favoritas»: pisaria lo guardado.
+ */
+async function writeFavorites(
+  change: FavoritesChange,
+  browserTimezone: string | undefined,
+): Promise<{ ok: true; json: FavoritesJson } | { ok: false; error: string }> {
   const supabase = await createClient();
   const { data: auth, error: authError } = await supabase.auth.getUser();
   if (authError || !auth.user) return { ok: false, error: "Tu sesión venció. Volvé a entrar." };
@@ -34,11 +61,8 @@ export async function setNavFavorite(input: { group: string; href: string | null
     return { ok: false, error: FAILED };
   }
 
-  const next: NavFavorites = { ...parseNavFavorites(row?.nav_favorites) };
-  const group = input.group as NavGroupId;
-  if (input.href === null) delete next[group];
-  else next[group] = input.href;
-  const value = next as unknown as Json;
+  const json = mergeFavoritesJson(row?.nav_favorites, change);
+  const value = json.value as unknown as Json;
 
   if (row) {
     const { error } = await supabase.from("user_preferences").update({ nav_favorites: value }).eq("user_id", userId);
@@ -46,13 +70,13 @@ export async function setNavFavorite(input: { group: string; href: string | null
       console.error("[menu] no pude guardar la favorita:", error.message);
       return { ok: false, error: FAILED };
     }
-    return { ok: true, favorites: next };
+    return { ok: true, json };
   }
 
-  if (!input.browserTimezone || !isValidTimeZone(input.browserTimezone)) return { ok: false, error: FAILED };
+  if (!browserTimezone || !isValidTimeZone(browserTimezone)) return { ok: false, error: FAILED };
   const { error } = await supabase
     .from("user_preferences")
-    .insert({ user_id: userId, timezone: input.browserTimezone, timezone_source: "browser", nav_favorites: value });
+    .insert({ user_id: userId, timezone: browserTimezone, timezone_source: "browser", nav_favorites: value });
   if (error?.code === "23505") {
     // La fila aparecio entre la lectura y esto (el arranque guardo la zona): se guarda como cambio.
     const { error: updateError } = await supabase.from("user_preferences").update({ nav_favorites: value }).eq("user_id", userId);
@@ -60,11 +84,11 @@ export async function setNavFavorite(input: { group: string; href: string | null
       console.error("[menu] no pude guardar la favorita:", updateError.message);
       return { ok: false, error: FAILED };
     }
-    return { ok: true, favorites: next };
+    return { ok: true, json };
   }
   if (error) {
     console.error("[menu] no pude crear las preferencias:", error.message);
     return { ok: false, error: FAILED };
   }
-  return { ok: true, favorites: next };
+  return { ok: true, json };
 }

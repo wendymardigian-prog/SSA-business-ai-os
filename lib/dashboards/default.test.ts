@@ -32,4 +32,19 @@ describe("el dashboard que se abre por defecto", () => {
     expect(defaultDashboard({ can: nada, adsConnected: true })).toBe("/dashboard/cuenta");
     expect(defaultDashboard({ can: nada, adsConnected: false })).toBe("/dashboard/cuenta");
   });
+
+  it("con favorito visible, abre el favorito", () => {
+    expect(defaultDashboard({ can: todo, adsConnected: true, favorite: "agenda" })).toBe("/dashboard/dashboards/agenda");
+    expect(defaultDashboard({ can: todo, adsConnected: false, favorite: "unified" })).toBe("/dashboard/dashboards/unified");
+  });
+
+  it("con Meta Ads fijado y Meta desconectado, abre Meta Ads igual (lo eligio la persona)", () => {
+    expect(defaultDashboard({ can: todo, adsConnected: false, favorite: "ads" })).toBe("/dashboard/dashboards/ads");
+  });
+
+  it("un favorito que no puede ver o que no existe se ignora", () => {
+    expect(defaultDashboard({ can: solo("dashboards.chat.view"), adsConnected: false, favorite: "ads" })).toBe("/dashboard/dashboards/chat");
+    expect(defaultDashboard({ can: todo, adsConnected: true, favorite: "inventado" })).toBe("/dashboard/dashboards/ads");
+    expect(defaultDashboard({ can: nada, adsConnected: true, favorite: "chat" })).toBe("/dashboard/cuenta");
+  });
 });
