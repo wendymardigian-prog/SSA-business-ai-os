@@ -1335,6 +1335,8 @@ export interface Database {
           /** Crear los 7 flujos sugeridos al crear un evento (Etapa 4, F49). */
           scheduling_auto_create_flows?: boolean;
           scheduling_public_base_url?: string | null;
+          /** El usuario del link de los eventos rotatorios del negocio (00557). */
+          scheduling_username?: string | null;
           id: string;
           name: string;
           slug: string;
@@ -1441,6 +1443,8 @@ export interface Database {
           content_copy_settings?: Json;
           scheduling_auto_create_flows?: boolean;
           scheduling_public_base_url?: string | null;
+          /** El usuario del link de los eventos rotatorios del negocio (00557). */
+          scheduling_username?: string | null;
           timezone?: string;
           enabled_payment_methods?: string[]; // @plantilla-quitar(ventas) // @plantilla-quitar(ventas)
           payment_methods?: Json;
@@ -1497,6 +1501,8 @@ export interface Database {
           content_copy_settings?: Json;
           scheduling_auto_create_flows?: boolean;
           scheduling_public_base_url?: string | null;
+          /** El usuario del link de los eventos rotatorios del negocio (00557). */
+          scheduling_username?: string | null;
           timezone?: string;
           enabled_payment_methods?: string[]; // @plantilla-quitar(ventas) // @plantilla-quitar(ventas)
           payment_methods?: Json;
@@ -7221,7 +7227,10 @@ export interface Database {
           id: string;
           workspace_id: string;
           category_id: string;
-          owner_user_id: string;
+          /** Vacío solo en los eventos rotatorios del negocio (00557). */
+          owner_user_id: string | null;
+          /** Eventos rotatorios (00557): reglas y participantes. */
+          round_robin: Json | null;
           title: string;
           slug: string;
           description_md: string | null;
@@ -7260,7 +7269,9 @@ export interface Database {
           id?: string;
           workspace_id: string;
           category_id: string;
-          owner_user_id: string;
+          owner_user_id?: string | null;
+          /** Eventos rotatorios (00557): reglas y participantes. Solo cambia por set_round_robin_*. */
+          round_robin?: Json | null;
           title: string;
           slug: string;
           description_md?: string | null;
@@ -7924,6 +7935,35 @@ export interface Database {
       };
       // @plantilla-hasta(ventas)
       /** Crea la agenda entera en una transaccion (00099, F26). */
+      book_round_robin: {
+        Args: {
+          p_event_type_id: string;
+          p_free: string[];
+          p_reachable: string[];
+          p_anchor: Json | null;
+          p_manual_host: string | null;
+          p_host_timezones: Json;
+          p_booking: Json;
+          p_now?: string;
+        };
+        Returns: Json;
+      };
+      set_round_robin_settings: {
+        Args: { p_event_type_id: string; p_settings: Json };
+        Returns: Json;
+      };
+      set_round_robin_participant: {
+        Args: { p_event_type_id: string; p_user_id: string; p_action: string; p_patch?: Json; p_now?: string };
+        Returns: Json;
+      };
+      round_robin_state_for: {
+        Args: { p_event_type_id: string; p_now?: string };
+        Returns: Json;
+      };
+      round_robin_settings_problems: {
+        Args: { p: Json };
+        Returns: string[];
+      };
       create_booking: {
         Args: {
           p_workspace_id: string;
