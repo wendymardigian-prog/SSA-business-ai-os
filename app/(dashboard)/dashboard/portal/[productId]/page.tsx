@@ -28,6 +28,7 @@ import { after } from "next/server";
 import { PAGE_LESSON_TYPES, PAGE_SOURCE_FILENAME, indexLessonPageQuietly } from "@/lib/program/page-store";
 import type { PortalFormInitial } from "@/components/services/portal/portal-form-editor";
 import { loadActivityRatings } from "@/lib/program/load-activity-ratings";
+import { parseItemStats } from "@/lib/program/content-stats";
 import { LinkQuickFilterMenu, LinkViewToggle, PrimaryButton, TopbarMoreMenu, type MoreAction } from "@/components/ui/topbar-controls";
 import { MonthNav } from "@/components/ui/month-nav";
 import { intentHref } from "@/lib/ui/url-intent";
@@ -127,7 +128,11 @@ export default async function PortalProgramPage({ params, searchParams }: { para
       const d = (f?.draft_definition ?? {}) as { intro?: string; fields?: PortalFormInitial["fields"]; quiz?: PortalFormInitial["quiz"]; grading?: PortalFormInitial["grading"]; submission?: PortalFormInitial["submission"] };
       return { ...r, hasTranscript: transcriptOf.has(r.id), transcript: transcriptOf.get(r.id) ?? null, portalForm: f ? { name: f.name, intro: d.intro ?? "", fields: d.fields ?? [], quiz: d.quiz ?? {}, grading: d.grading ?? { enabled: false }, submission: d.submission, points: r.points ?? null, ratings: ratingsByForm.get(f.id) } : null };
     });
-    const counts = await svcRpc<{ by_item?: Record<string, number> }>(supabase, "community_item_counts", { p_product_id: productId });
+    // Los comentarios sin contestar y los números de cada clase (00556), en paralelo. Si uno falla, la pantalla se ve igual.
+    const [counts, itemStats] = await Promise.all([
+      svcRpc<{ by_item?: Record<string, number> }>(supabase, "community_item_counts", { p_product_id: productId }),
+      svcRpc<unknown>(supabase, "program_item_stats", { p_product_id: productId }),
+    ]);
     // F50: los otros programas del negocio (productos con portal), para «Copiar a otro programa».
     const { data: progs } = await supabase.from("products").select("id, name").eq("workspace_id", workspace.id).eq("portal_enabled" as never, true as never).neq("id", productId).order("name");
     const otherPrograms = ((progs ?? []) as Array<{ id: string; name: string }>).map((p) => ({ id: p.id, name: p.name }));
@@ -143,6 +148,7 @@ export default async function PortalProgramPage({ params, searchParams }: { para
         canManage={ctx.can("program.manage")}
         canActivate={ctx.can("program.activate")}
         commentCounts={counts.ok ? counts.data?.by_item ?? {} : {}}
+        stats={itemStats.ok ? parseItemStats(itemStats.data) : null}
         otherPrograms={otherPrograms}
         journeyVariants={journeyVariants}
       />
@@ -349,6 +355,13 @@ export default async function PortalProgramPage({ params, searchParams }: { para
   const moreActions: MoreAction[] = [];
   if (tab === "contenido" && ctx.can("program.manage")) {
     primary = <PrimaryButton label="Nuevo módulo" text="Módulo" href={intentHref(`${base}?tab=contenido`, "nuevo", "modulo")} />;
+  }
+  if (tab === "contenido") {
+    // Las tarjetas de los módulos se abren y cierran todas juntas desde el ⋯ (la orden llega por la URL).
+    moreActions.push(
+      { key: "abrir-modulos", label: "Abrir todos los módulos", href: intentHref(`${base}?tab=contenido`, "modulos", "abrir") },
+      { key: "cerrar-modulos", label: "Cerrar todos los módulos", href: intentHref(`${base}?tab=contenido`, "modulos", "cerrar") },
+    );
   } else if (tab === "calendario") {
     view = (
       <LinkViewToggle

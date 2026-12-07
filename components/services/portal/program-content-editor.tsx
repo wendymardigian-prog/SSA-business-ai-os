@@ -1,12 +1,12 @@
 "use client";
 // @plantilla-quitar(servicios)
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, ClipboardCheck, File, FileText, ListChecks, MessageSquare, Pencil, PlayCircle, Plus, type LucideIcon } from "lucide-react";
 import { copyProgramItemToProduct, createProgramItem, reorderProgramItems, saveLessonTranscript, setProgramItemStatus, updateProgramItem, uploadProgramFile, type ProgramUploadKind } from "@/lib/actions/program";
-import { buildTree, flattenTree, inactiveDescendants, reorderTree, type ProgramRow, type TreeNode } from "@/lib/program/tree";
+import { buildTree, inactiveDescendants, reorderTree, type ProgramRow, type TreeNode } from "@/lib/program/tree";
 import { LESSON_TYPE_LABELS } from "@/lib/program/lesson";
 import { transcriptFormat } from "@/lib/program/transcript";
 import { transcriptBadge, type TranscriptInfo } from "@/lib/program/transcript-status";
@@ -19,6 +19,9 @@ import { useViewerTimezone } from "@/components/dashboard-chrome";
 import { parseTargetValue, staleTargetLabel, targetValueOf, unlockTargetOptions } from "@/lib/program/unlock-targets";
 import type { PickerVariant } from "@/lib/services/service-picker";
 import { Tip } from "@/components/ui/tooltip";
+import { Switch } from "@/components/ui/switch";
+import { isActivityType, lessonStatsView, moduleCountLabels, moduleSummary, studentsLabel, type ItemStats } from "@/lib/program/content-stats";
+import { readOpenModules, setAllOpen, toggleOpen, writeOpenModules } from "@/lib/program/content-open";
 
 export interface ContentRow extends ProgramRow {
   /** El formulario de una evaluación o actividad (bloque EV), si ya tiene uno. */
@@ -27,6 +30,8 @@ export interface ContentRow extends ProgramRow {
   points?: PortalFormInitial["points"];
   /** F46: la grabación de Fathom de una clase de video («Elegir un Fathom»). */
   source_call_id?: string | null;
+  /** El formulario de una evaluación o actividad (para contar sus entregas). */
+  form_id?: string | null;
   description: string | null;
   required: boolean;
   comments_enabled: boolean;
@@ -46,6 +51,8 @@ function autoLockText(ruleType: string, display: string): string {
   return "Todavía no está disponible";
 }
 
+const LESSON_ICONS: Record<string, LucideIcon> = { video: PlayCircle, html: FileText, document: File, quiz: ListChecks, activity: ClipboardCheck };
+
 const STATUS_LABEL = { active: "Activo", inactive: "Inactivo", archived: "Archivado" } as const;
 const UNLOCK_LABEL: Record<string, string> = {
   open: "",
@@ -58,9 +65,11 @@ const UNLOCK_LABEL: Record<string, string> = {
 };
 
 /**
- * Portal › programa › Contenido (F45-F49, F102, F112): el árbol de módulos, submódulos y clases. Cada fila se prende o
- * apaga (lo nuevo nace inactivo), se sube o se baja (botones y Alt+↑/↓), y abre su drawer con el contenido, el
- * desbloqueo y la transcripción.
+ * Portal › programa › Contenido (F45-F49, F102, F112): cada módulo es una tarjeta cerrada con sus contadores (clases y
+ * actividades activas, submódulos, apagadas, por revisar, comentarios nuevos) que se abre con un clic; adentro, sus
+ * clases y submódulos con lo que vieron, comentaron y entregaron (00556, `lib/program/content-stats.ts`). Cada fila se
+ * prende o apaga con un interruptor (lo nuevo nace inactivo), se sube o se baja (botones y Alt+↑/↓), y abre su drawer
+ * con el contenido, el desbloqueo y la transcripción.
  */
 export function ProgramContentEditor({
   productId,
@@ -68,6 +77,7 @@ export function ProgramContentEditor({
   canManage,
   canActivate,
   commentCounts = {},
+  stats = null,
   otherPrograms = [],
   journeyVariants = [],
 }: {
@@ -77,6 +87,8 @@ export function ProgramContentEditor({
   canActivate: boolean;
   /** Comentarios sin contestar por clase (F111, «N comentarios nuevos»). */
   commentCounts?: Record<string, number>;
+  /** Personas con acceso y los números de cada clase (00556); null = sin números. */
+  stats?: ItemStats | null;
   /** F50: los otros programas del negocio, para «Copiar a otro programa». */
   otherPrograms?: Array<{ id: string; name: string }>;
   /** Los caminos de las variantes del producto, para «Se abre al completar algo» (un paso del camino). */
@@ -84,7 +96,6 @@ export function ProgramContentEditor({
 }) {
   const router = useRouter();
   const tree = useMemo(() => buildTree(rows), [rows]);
-  const flat = useMemo(() => flattenTree(tree), [tree]);
   const byId = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState<{ kind: "module" | "submodule" | "lesson"; parentId: string | null } | null>(null);
@@ -96,6 +107,23 @@ export function ProgramContentEditor({
     if (v === "modulo" && canManage) setAdding({ kind: "module", parentId: null });
   });
   const [pending, start] = useTransition();
+  // Los módulos abiertos, recordados en el navegador de cada persona (arranca cerrado hasta leerlos).
+  const moduleIds = useMemo(() => tree.filter((n) => n.kind !== "lesson").map((n) => n.id), [tree]);
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    setOpen(readOpenModules(productId, moduleIds));
+    // Solo al entrar al programa: después manda lo que la persona abre y cierra.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productId]);
+  const changeOpen = (next: Set<string>) => {
+    setOpen(next);
+    writeOpenModules(productId, next);
+  };
+  // «Abrir todos / Cerrar todos» viven en el ⋯ de la barra superior: llegan como `?modulos=abrir|cerrar`.
+  useUrlIntent("modulos", (v) => {
+    if (v === "abrir" || v === "cerrar") changeOpen(setAllOpen(moduleIds, v === "abrir"));
+  });
+  const reviewHref = `/dashboard/portal?tab=revisar&programa=${productId}`;
 
   const run = (fn: () => Promise<{ ok: boolean; error?: { message: string } }>) =>
     start(async () => {
@@ -131,72 +159,231 @@ export function ProgramContentEditor({
     });
   }
 
-  return (
-    <div className="space-y-3">
-      {flat.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Todavía no hay contenido. Empezá con un módulo: lo nuevo nace inactivo, así podés armarlo antes de que lo vean.</p>
-      ) : (
-        <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-          {flat.map((n) => (
-            <li
-              key={n.id}
-              className={cn("flex flex-wrap items-center gap-2 px-3 py-2", (n.status !== "active" || n.hiddenByParent) && "opacity-60")}
-              style={{ paddingLeft: `${0.75 + n.depth * 1.25}rem` }}
-              onKeyDown={(e) => {
-                if (!canManage || !e.altKey) return;
-                if (e.key === "ArrowUp") {
-                  e.preventDefault();
-                  move(n, -1);
-                } else if (e.key === "ArrowDown") {
-                  e.preventDefault();
-                  move(n, 1);
-                }
-              }}
-            >
-              <button type="button" onClick={() => setEditing(n.id)} className="min-w-0 flex-1 truncate text-left text-sm text-foreground hover:underline">
-                {n.title}
-                <span className="ml-2 text-xs text-muted-foreground">
-                  {n.kind === "module" ? (n.is_extra ? "Módulo · Extra" : "Módulo") : n.kind === "submodule" ? "Submódulo" : LESSON_TYPE_LABELS[n.lesson_type ?? ""] ?? "Clase"}
-                  {UNLOCK_LABEL[(n.unlock_rule?.type as string) ?? "open"] ? ` · ${UNLOCK_LABEL[(n.unlock_rule?.type as string) ?? "open"]}` : ""}
-                  {n.hiddenByParent ? " · Oculto porque el módulo está inactivo" : ""}
-                  {n.kind === "lesson" && n.lesson_type === "video" && !byId.get(n.id)?.hasTranscript ? " · Sin transcripción" : ""}
-                  {n.kind === "lesson" && byId.get(n.id)?.transcript && byId.get(n.id)?.transcript?.status !== "ready" ? " · Transcripción sin indexar" : ""}
+  const statsLine = studentsLabel(stats);
+  const ordered = (parentId: string | null) => rows.filter((r) => r.parent_id === parentId && r.status !== "archived").sort((a, b) => a.position - b.position);
+  const edges = (node: TreeNode) => {
+    const ids = ordered(node.parent_id).map((r) => r.id);
+    return { first: ids[0] === node.id, last: ids[ids.length - 1] === node.id };
+  };
+  const altMove = (n: TreeNode) => (e: React.KeyboardEvent) => {
+    if (!canManage || !e.altKey) return;
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      e.stopPropagation();
+      move(n, -1);
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      e.stopPropagation();
+      move(n, 1);
+    }
+  };
+
+  /** El interruptor, Editar y ↑↓ de una fila o un módulo. Un clic acá nunca abre ni cierra la tarjeta. */
+  const controls = (n: TreeNode) => {
+    const { first, last } = edges(n);
+    const kindLabel = n.kind === "module" ? "el módulo" : n.kind === "submodule" ? "el submódulo" : "la clase";
+    return (
+      <div className="flex shrink-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+        {canActivate ? (
+          <Switch size="sm" checked={n.status === "active"} disabled={pending} onChange={() => toggle(n)} label={`${n.status === "active" ? "Apagar" : "Prender"} ${kindLabel} «${n.title}»`} />
+        ) : (
+          <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">{STATUS_LABEL[n.status]}</span>
+        )}
+        <button type="button" onClick={() => setEditing(n.id)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
+          <Pencil className="h-3 w-3" aria-hidden />
+          Editar
+        </button>
+        {canManage && (
+          <>
+            <button type="button" aria-label={`Subir ${kindLabel}`} onClick={() => move(n, -1)} disabled={pending || first} className="rounded-md p-1 hover:bg-accent disabled:opacity-30">
+              <ArrowUp className="h-3.5 w-3.5" aria-hidden />
+            </button>
+            <button type="button" aria-label={`Bajar ${kindLabel}`} onClick={() => move(n, 1)} disabled={pending || last} className="rounded-md p-1 hover:bg-accent disabled:opacity-30">
+              <ArrowDown className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          </>
+        )}
+      </div>
+    );
+  };
+
+  /** Los avisos que antes iban al lado del título (desbloqueo, transcripción, oculto por el módulo). */
+  const notes = (n: TreeNode) => {
+    const out: string[] = [];
+    const unlock = UNLOCK_LABEL[(n.unlock_rule?.type as string) ?? "open"];
+    if (unlock) out.push(unlock);
+    if (n.kind === "module" && n.is_extra) out.push("Extra");
+    if (n.hiddenByParent) out.push("Oculto porque el módulo está inactivo");
+    if (n.kind === "lesson" && n.lesson_type === "video" && !byId.get(n.id)?.hasTranscript) out.push("Sin transcripción");
+    if (n.kind === "lesson" && byId.get(n.id)?.transcript && byId.get(n.id)?.transcript?.status !== "ready") out.push("Transcripción sin indexar");
+    return out;
+  };
+
+  const lessonRow = (n: TreeNode, indent: boolean) => {
+    const view = lessonStatsView({ id: n.id, lesson_type: n.lesson_type, form_id: byId.get(n.id)?.form_id ?? null }, stats, commentCounts);
+    const Icon = LESSON_ICONS[n.lesson_type ?? ""] ?? FileText;
+    const extra = notes(n);
+    return (
+      <li key={n.id} onKeyDown={altMove(n)} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 py-2 pr-3", indent ? "pl-10 md:pl-14" : "pl-4 md:pl-10", (n.status !== "active" || n.hiddenByParent) && "opacity-60")}>
+        <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+        <button type="button" onClick={() => setEditing(n.id)} className="min-w-0 flex-1 text-left">
+          <span className="block truncate text-sm text-foreground hover:underline">{n.title}</span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {isActivityType(n.lesson_type) ? (n.lesson_type === "quiz" ? "Evaluación" : "Actividad") : `Clase · ${LESSON_TYPE_LABELS[n.lesson_type ?? ""] ?? "Clase"}`}
+            {extra.length ? ` · ${extra.join(" · ")}` : ""}
+          </span>
+        </button>
+        {(view.parts.length > 0 || view.highlight) && (
+          <span className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 pl-7 text-xs text-muted-foreground md:w-auto md:pl-0">
+            {view.parts.map((p, i) => (
+              <span key={i} className="inline-flex items-center gap-1 tabular-nums">
+                {i === 1 && !isActivityType(n.lesson_type) && <MessageSquare className="h-3 w-3" aria-hidden />}
+                {p}
+              </span>
+            ))}
+            {view.highlight?.kind === "pending" && (
+              <Link href={reviewHref} className="rounded-full bg-warn/15 px-2 py-0.5 font-medium text-foreground hover:underline">
+                {view.highlight.label}
+              </Link>
+            )}
+            {view.highlight?.kind === "comments" && (
+              <Link href={`/dashboard/portal/${productId}?tab=comunidad&clase=${n.id}`} className="rounded-full bg-warn/15 px-2 py-0.5 font-medium text-foreground hover:underline">
+                {view.highlight.label}
+              </Link>
+            )}
+            {view.nonePending && <span className="rounded-full bg-muted px-2 py-0.5">0 por revisar</span>}
+          </span>
+        )}
+        {controls(n)}
+      </li>
+    );
+  };
+
+  const addButtons = (n: TreeNode) =>
+    canManage ? (
+      <div className="flex flex-wrap gap-2 border-t border-border px-4 py-2 md:pl-10">
+        <button type="button" onClick={() => setAdding({ kind: "lesson", parentId: n.id })} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
+          <Plus className="h-3 w-3" aria-hidden /> Clase
+        </button>
+        {n.kind === "module" && (
+          <button type="button" onClick={() => setAdding({ kind: "submodule", parentId: n.id })} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
+            <Plus className="h-3 w-3" aria-hidden /> Submódulo
+          </button>
+        )}
+      </div>
+    ) : null;
+
+  const moduleCard = (m: TreeNode) => {
+    const isOpen = open.has(m.id);
+    const summary = moduleSummary(m, stats, commentCounts);
+    const bodyId = `modulo-${m.id}`;
+    const extra = notes(m);
+    return (
+      <li key={m.id} className={cn("overflow-hidden rounded-xl border border-border bg-card", m.status !== "active" && "opacity-70")}>
+        <div
+          onClick={() => changeOpen(toggleOpen(open, m.id))}
+          onKeyDown={altMove(m)}
+          className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3 hover:bg-accent/40 md:flex-nowrap"
+        >
+          <button
+            type="button"
+            aria-expanded={isOpen}
+            aria-controls={bodyId}
+            aria-label={`${isOpen ? "Cerrar" : "Abrir"} el módulo «${m.title}»`}
+            onClick={(e) => {
+              e.stopPropagation();
+              changeOpen(toggleOpen(open, m.id));
+            }}
+            className="rounded-md p-1 text-muted-foreground hover:bg-accent"
+          >
+            <ChevronRight className={cn("h-4 w-4 transition-transform", isOpen && "rotate-90")} aria-hidden />
+          </button>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{m.is_extra ? "Módulo extra" : "Módulo"}</span>
+              <span className="truncate text-sm font-semibold text-foreground">{m.title}</span>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              {moduleCountLabels(summary).map((t) => (
+                <span key={t} className="tabular-nums">
+                  {t}
                 </span>
-              </button>
-              {(commentCounts[n.id] ?? 0) > 0 && (
-                <Link href={`/dashboard/portal/${productId}?tab=comunidad&clase=${n.id}`} className="rounded-full bg-warn/15 px-2 py-0.5 text-xs text-foreground hover:underline">
-                  {commentCounts[n.id] === 1 ? "1 comentario nuevo" : `${commentCounts[n.id]} comentarios nuevos`}
+              ))}
+              {extra.map((t) => (
+                <span key={t}>{t}</span>
+              ))}
+              {stats && summary.pending > 0 && (
+                <Link href={reviewHref} onClick={(e) => e.stopPropagation()} className="rounded-full bg-warn/15 px-2 py-0.5 font-medium text-foreground hover:underline">
+                  {summary.pending.toLocaleString("es")} por revisar
                 </Link>
               )}
-              <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">{STATUS_LABEL[n.status]}</span>
-              {canActivate && (
-                <button type="button" onClick={() => toggle(n)} disabled={pending} className="rounded-md px-2 py-1 text-xs hover:bg-accent">
-                  {n.status === "active" ? "Apagar" : "Prender"}
-                </button>
+              {summary.newComments > 0 && (
+                <Link href={`/dashboard/portal/${productId}?tab=comunidad&espacio=clases`} onClick={(e) => e.stopPropagation()} className="rounded-full bg-warn/15 px-2 py-0.5 font-medium text-foreground hover:underline">
+                  {summary.newComments === 1 ? "1 comentario nuevo" : `${summary.newComments.toLocaleString("es")} comentarios nuevos`}
+                </Link>
               )}
-              {canManage && (
-                <>
-                  <button type="button" aria-label="Subir" onClick={() => move(n, -1)} disabled={pending} className="rounded-md p-1 hover:bg-accent">
-                    <ArrowUp className="h-3.5 w-3.5" aria-hidden />
-                  </button>
-                  <button type="button" aria-label="Bajar" onClick={() => move(n, 1)} disabled={pending} className="rounded-md p-1 hover:bg-accent">
-                    <ArrowDown className="h-3.5 w-3.5" aria-hidden />
-                  </button>
-                  {n.kind !== "lesson" && (
-                    <button type="button" onClick={() => setAdding({ kind: "lesson", parentId: n.id })} className="rounded-md px-2 py-1 text-xs hover:bg-accent">
-                      + Clase
-                    </button>
-                  )}
-                  {n.kind === "module" && (
-                    <button type="button" onClick={() => setAdding({ kind: "submodule", parentId: n.id })} className="rounded-md px-2 py-1 text-xs hover:bg-accent">
-                      + Submódulo
-                    </button>
-                  )}
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
+            </div>
+          </div>
+          {controls(m)}
+        </div>
+        {isOpen && (
+          <div id={bodyId} className="border-t border-border">
+            {m.children.length > 0 && (
+              <ul className="divide-y divide-border">
+                {m.children.map((c) =>
+                  c.kind === "submodule" ? (
+                    <li key={c.id} className={cn(c.status !== "active" && "opacity-70")}>
+                      <div onKeyDown={altMove(c)} className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-muted/40 py-2 pl-4 pr-3 md:pl-10">
+                        <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Submódulo</span>
+                        <button type="button" onClick={() => setEditing(c.id)} className="min-w-0 flex-1 truncate text-left text-sm font-medium text-foreground hover:underline">
+                          {c.title}
+                          {notes(c).length ? <span className="ml-2 text-xs font-normal text-muted-foreground">{notes(c).join(" · ")}</span> : null}
+                        </button>
+                        {controls(c)}
+                      </div>
+                      {c.children.length > 0 && <ul className="divide-y divide-border border-t border-border">{c.children.map((l) => lessonRow(l, true))}</ul>}
+                      {canManage && (
+                        <div className="border-t border-border py-1.5 pl-10 md:pl-14">
+                          <button type="button" onClick={() => setAdding({ kind: "lesson", parentId: c.id })} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
+                            <Plus className="h-3 w-3" aria-hidden /> Clase en «{c.title}»
+                          </button>
+                        </div>
+                      )}
+                    </li>
+                  ) : (
+                    lessonRow(c, false)
+                  ),
+                )}
+              </ul>
+            )}
+            {addButtons(m)}
+          </div>
+        )}
+      </li>
+    );
+  };
+
+  return (
+    <div className="space-y-3">
+      {tree.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Todavía no hay contenido. Empezá con un módulo: lo nuevo nace inactivo, así podés armarlo antes de que lo vean.</p>
+      ) : (
+        <>
+          <p className="text-xs text-muted-foreground">
+            {statsLine ? `${statsLine}. ` : ""}Tocá un módulo para ver sus clases y actividades.
+          </p>
+          <ul className="space-y-2.5">
+            {tree.map((n) =>
+              n.kind === "module" || n.kind === "submodule" ? (
+                moduleCard(n)
+              ) : (
+                <li key={n.id} className="overflow-hidden rounded-xl border border-border bg-card">
+                  <ul>{lessonRow(n, false)}</ul>
+                </li>
+              ),
+            )}
+          </ul>
+        </>
       )}
       <p className="text-xs text-muted-foreground">Alt + ↑ / ↓ mueve la fila con el teclado. Lo inactivo no existe para el estudiante; lo archivado se oculta y conserva el avance.</p>
       {msg && (
@@ -204,7 +391,6 @@ export function ProgramContentEditor({
           {msg}
         </p>
       )}
-
       {adding && (
         <div role="dialog" aria-modal="true" aria-label="Agregar" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-sm space-y-3 rounded-xl border border-border bg-background p-4 shadow-xl">
