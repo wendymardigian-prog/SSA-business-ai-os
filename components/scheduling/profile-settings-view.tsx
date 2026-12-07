@@ -249,7 +249,7 @@ export function ProfileSettingsView({
       {canManageSettings && (
         <section className="rounded-xl border border-border bg-card p-5">
           <h2 className="text-sm font-semibold">Del workspace</h2>
-          <p className="mt-1 text-xs text-muted-foreground">Solo Owner y Admin. Vale para todo el negocio, no solo para tu agenda.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Lo ve quien puede cambiar la configuración general. Vale para todo el negocio, no solo para tu agenda.</p>
 
           <label className="mt-3 flex items-start justify-between gap-4">
             <span>

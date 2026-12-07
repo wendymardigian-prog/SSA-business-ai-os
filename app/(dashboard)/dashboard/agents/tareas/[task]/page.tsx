@@ -15,7 +15,7 @@ import { listConnectedAiProviders } from "@/lib/ai/provider";
 import { PROVIDERS } from "@/lib/integrations/providers";
 import { resolveBackgroundSettings } from "@/lib/background/settings";
 import { loadBackgroundScreen, loadReviewCategories } from "@/lib/background/screen-data";
-import { loadRuns, RUNS_PAGE_SIZE } from "@/lib/agent/runs-query";
+import { loadRuns, RUNS_PAGE_SIZE, runsSeeAll } from "@/lib/agent/runs-query";
 import { loadRunsScreenInputs } from "@/lib/agent/runs-screen-data";
 import { getWorkspaceMembers } from "@/lib/workspace-members";
 import { getSavedViewerTimezone, resolveViewerTimezone } from "@/lib/user-timezone";
@@ -124,7 +124,7 @@ export default async function TaskDetailPage({
       channelLabels: new Map(channels.map((c) => [c.id, c.label])),
       dateRange,
     });
-    return { rows, total, pageSize: RUNS_PAGE_SIZE, filters, showCost: includeCost, isAdmin: true, canExport: permissions.can("data.export"), options };
+    return { rows, total, pageSize: RUNS_PAGE_SIZE, filters, showCost: includeCost, seesAll: runsSeeAll(permissions), canExport: permissions.can("data.export"), options };
   };
 
   // @plantilla-desde(llamadas)

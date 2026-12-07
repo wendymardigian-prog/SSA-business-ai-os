@@ -490,7 +490,7 @@ export const PAGE_META: Record<string, PageMeta> = {
   },
   "/dashboard/settings/actividad": {
     title: "Actividad",
-    tooltip: "Todo lo que se hizo en el workspace: quién, qué y cuándo, con lo que cambió. Solo Owner y Admin.",
+    tooltip: "Todo lo que se hizo en el workspace: quién, qué y cuándo, con lo que cambió. La ve quien tiene el permiso «Ver la actividad».",
   },
   // @plantilla-desde(tareas)
   "/dashboard/tareas": {

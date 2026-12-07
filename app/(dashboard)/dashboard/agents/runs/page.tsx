@@ -2,7 +2,7 @@ import { getWorkspace } from "@/lib/workspace";
 import { getPermissionContext, requirePermission } from "@/lib/auth/guards";
 import { createServiceClient } from "@/lib/supabase/server";
 import { redirectIfAgentsEmpty } from "@/lib/agent/usage";
-import { RUNS_PAGE_SIZE, loadRuns } from "@/lib/agent/runs-query";
+import { RUNS_PAGE_SIZE, loadRuns, runsSeeAll } from "@/lib/agent/runs-query";
 import { loadRunsScreenInputs } from "@/lib/agent/runs-screen-data";
 import { PageHeader } from "@/components/page-header";
 import { resolveViewerTimezone } from "@/lib/user-timezone";
@@ -60,7 +60,7 @@ export default async function AgentRunsPage({
     <div className="flex h-full flex-col">
       <PageHeader route="/dashboard/agents/runs" filters={<AiPeriodControl timezone={timeZone} />} />
       <div className="flex-1 overflow-auto px-4 py-6 md:px-8">
-        <RunsScreen rows={rows} total={total} pageSize={RUNS_PAGE_SIZE} filters={filters} showCost={includeCost} isAdmin={permissions.can("agents.edit")} canExport={permissions.can("data.export")} options={options} />
+        <RunsScreen rows={rows} total={total} pageSize={RUNS_PAGE_SIZE} filters={filters} showCost={includeCost} seesAll={runsSeeAll(permissions)} canExport={permissions.can("data.export")} options={options} />
       </div>
     </div>
   );
