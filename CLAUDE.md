@@ -2997,3 +2997,10 @@ El destino de un enlace en un email, el correo de la copia de un contrato y un m
 - **«Enviar WhatsApp a un número» firma los `{{form_link…}}`**; sin contacto los saca del texto. Nunca sale el código crudo.
 - `lib/editor/system-links.ts` no importa nada de `lib/forms` (la plantilla de estudiantes no tiene Formularios).
 
+# Notificaciones: filtro, botones por aviso y paginación (6/12/2026)
+
+Filtro por categoría, «Marcar esta página como leída» (todas en el ⋯), paginación con campo de página y botones en cada aviso («Abrir …», «Abrir contacto», Confirmar / Rechazar un pedido de asistencia, «No avisarme más» de un formulario). Detalle en [docs/cuenta-y-notificaciones.md](docs/cuenta-y-notificaciones.md) («Filtro, botones por aviso y paginación»).
+
+- **Los botones se cargan solo para la página visible y con la sesión** (`lib/notifications/related.ts`): lo que la RLS no deja ver no genera botón, y un fallo deja la fila sin botones. Las etiquetas y los links son puros (`lib/notifications/row-actions.ts`).
+- **Un pedido de asistencia es una tarea** `portal_att:<clase>:<día>` (la crea el portal): Confirmar = `attendance_mark` + completar la tarea; Rechazar = solo completarla (`resolveAttendanceRequest`, `attendance.manage`).
+- **`00552_attendance_request_notification`** (aditiva: un trigger sobre `tasks` que deja `attendance_requested` para quien tiene la tarea; nunca tumba el alta). Puede ir antes o después del deploy: **aplicada y registrada** el 7/12/2026 UTC (versión `20261207013458`), después de ensayarla en una transacción que se deshizo sola. La próxima libre es la `00553` (confirmar con `list_migrations` y las ramas locales).

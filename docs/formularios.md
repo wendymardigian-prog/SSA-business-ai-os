@@ -303,3 +303,11 @@ node scripts/verify-form-partials.mjs   # 00541: RLS, guardado parcial, sin term
 ```
 
 Crea y limpia sus datos (prefijo `zz-test-`) y no se corre en simultáneo con los otros `verify-*`.
+
+## «No avisarme más de este formulario» (6/12/2026)
+
+Desde Notificaciones, en el aviso de una respuesta, quien tiene `forms.manage` se saca de los avisos de ESE formulario (`muteFormNotificationsForMe`, regla pura `muteMeFromFormNotify` en `lib/forms/notify.ts`):
+
+- Si estaba en la lista de «Avisar cuando llega una respuesta», sale de ella; si la lista queda vacía, el aviso se **apaga** (vacía significaría «todos los Owner y Admin», justo lo contrario).
+- Si la lista estaba vacía (avisaba a todos los Owner y Admin), pasa a ser esos Owner y Admin menos quien lo pidió; sin nadie más, se apaga. Un Admin que entre después no recibe esos avisos hasta que alguien lo sume en la pestaña Contacto.
+- Queda en `audit_log` como `form.updated`. Silenciar TODAS las respuestas para una persona sigue siendo Mi cuenta → Notificaciones.

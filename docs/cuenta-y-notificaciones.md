@@ -66,6 +66,16 @@ El catálogo es `lib/notifications/preferences.ts` y es la única lista: la usan
 - Cada fila: punto de no leída, ícono por a qué apunta (`lib/notifications/page-view.ts`), título, texto, el negocio del cliente si viene en la metadata, la hora corta y el check para marcarla leída sin abrirla. Se actualiza sola por Realtime.
 - «Notificaciones» del pie del menú lateral lleva a esta pantalla (con su número). La campana de la barra del teléfono conserva su panel y suma «Ver todas». No pide permisos: es de cada persona, como Mi cuenta (`PROFILE_MENU_ROUTES`).
 
+### Filtro, botones por aviso y paginación (6/12/2026)
+
+- **Categoría** (`?categoria=`): las secciones de Mi cuenta → Notificaciones que la persona ve (`sectionsFor`); una inválida o ajena es «todas» (`parseNotificationCategory`). Filtra la lista, los contadores de las pestañas y «Marcar todas». Los tipos de cada categoría salen de `typesForSection`.
+- **Marcar**: el botón principal es «Marcar esta página como leída» (`markNotificationsRead`, solo los ids visibles, mismo alcance que la campana). «Marcar todas como leídas» quedó en el ⋯, con confirmación y el número.
+- **Paginación** (`NotificationsPager`): «51–100 de N», primera / anterior / siguiente / última y un campo para escribir la página. Una página que se pasó se lleva a la última (`paginationInfo`).
+- **Botones de cada aviso** (`lib/notifications/row-actions.ts`, puro): «Abrir …» (el mismo destino que el clic en la fila, con el nombre de la entidad) y «Abrir contacto». Los datos los trae `lib/notifications/related.ts` **solo para la página visible y con la sesión**: lo que la RLS no deja ver no genera botón; una consulta que falla deja la fila sin botones, nunca se cae la pantalla.
+- **Pedido de asistencia del portal** (tarea `source_ref = portal_att:<clase>:<día>`): «Confirmar asistencia» marca la asistencia (`attendance_mark`, idempotente) y completa la tarea; «Rechazar» solo completa la tarea. `resolveAttendanceRequest` (`lib/actions/attendance-requests.ts`) pide `attendance.manage`, lee la tarea con la sesión y, si ya estaba completada, responde «Ya estaba resuelto». Si marcar falla, la tarea queda abierta.
+- **Aviso al pedir asistencia** (`attendance_requested`, 00552): un trigger sobre `tasks` (la función que crea el pedido vive en el repo del portal) avisa a quien tiene la tarea a cargo (sin nadie, a Owner y Admin). Nunca tumba el alta de la tarea.
+- **«No avisarme más de este formulario»** en las respuestas, con `forms.manage` (`muteFormNotificationsForMe`, regla en `muteMeFromFormNotify`): ver docs/formularios.md.
+
 ### Email y WhatsApp
 
 Cada aviso nuevo encola un job `notification_deliver` (trigger de la 00275, que nunca puede tumbar el insert del aviso). El job (`lib/notifications/deliver.ts`):

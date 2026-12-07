@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { notifyRecipients, contactOutcome, notificationContent } from "./notify";
+import { notifyRecipients, contactOutcome, notificationContent, muteMeFromFormNotify } from "./notify";
 
 describe("notifyRecipients", () => {
   it("apagado: a nadie", () => {
@@ -32,5 +32,25 @@ describe("notificationContent", () => {
   });
   it("un nombre vacío no rompe el título", () => {
     expect(notificationContent({ formName: "  ", type: "custom", outcome: "linked" }).title).toBe("Nueva respuesta en «Formulario»");
+  });
+});
+
+describe("muteMeFromFormNotify", () => {
+  const base = { me: "yo", adminIds: ["yo", "otra-admin"] };
+  it("me saca de la lista y los demás siguen", () => {
+    expect(muteMeFromFormNotify({ ...base, notifyEnabled: true, notifyUserIds: ["yo", "ana"] })).toEqual({ notifyEnabled: true, notifyUserIds: ["ana"], changed: true });
+  });
+  it("si era la única, el aviso se apaga (no vuelve a caer en todos los admins)", () => {
+    expect(muteMeFromFormNotify({ ...base, notifyEnabled: true, notifyUserIds: ["yo"] })).toEqual({ notifyEnabled: false, notifyUserIds: [], changed: true });
+  });
+  it("con la lista vacía (todos los admins) pasa a los demás admins", () => {
+    expect(muteMeFromFormNotify({ ...base, notifyEnabled: true, notifyUserIds: [] })).toEqual({ notifyEnabled: true, notifyUserIds: ["otra-admin"], changed: true });
+  });
+  it("con la lista vacía y sin otros admins, se apaga", () => {
+    expect(muteMeFromFormNotify({ me: "yo", adminIds: ["yo"], notifyEnabled: true, notifyUserIds: [] })).toEqual({ notifyEnabled: false, notifyUserIds: [], changed: true });
+  });
+  it("si no me llegaba o estaba apagado, no cambia nada", () => {
+    expect(muteMeFromFormNotify({ ...base, notifyEnabled: true, notifyUserIds: ["ana"] }).changed).toBe(false);
+    expect(muteMeFromFormNotify({ ...base, notifyEnabled: false, notifyUserIds: ["yo"] }).changed).toBe(false);
   });
 });
