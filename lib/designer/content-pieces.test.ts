@@ -23,7 +23,7 @@ describe("networkLabel y pieceSummary", () => {
 
   it("el resumen dice el estado y las redes, o que no tiene ninguna todavía", () => {
     expect(pieceSummary("draft", [{ platform: "instagram", format: "carousel" }, { platform: "linkedin", format: "pdf" }])).toBe("Borrador · Instagram Carrusel · LinkedIn Carrusel PDF");
-    expect(pieceSummary("in_review", [])).toBe("En revision · sin redes todavía");
+    expect(pieceSummary("in_review", [])).toBe("En revisión · sin redes todavía");
   });
 });
 
