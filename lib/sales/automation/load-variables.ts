@@ -3,12 +3,13 @@
  * `{{contact.*}}` con `salesVariables`. La usan los disparadores de Ventas y los de Servicios (un servicio nace de una
  * venta: sus flujos ven los mismos datos).
  *
- * Nunca lanza por los nombres del equipo: si no se pueden leer, el vendedor y el setter quedan vacíos.
+ * Nunca lanza por los nombres del equipo ni por el WhatsApp del vendedor: si no se pueden leer, quedan vacíos.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database";
 import { salesVariables, type SalesVariables } from "./variables";
 import { loadCatalogDescriptions } from "@/lib/catalog/descriptions";
+import { profileWhatsapp } from "@/lib/account/whatsapp";
 
 type Db = SupabaseClient<Database>;
 
@@ -58,6 +59,42 @@ export async function loadSaleFlowVariables(
     contact = (data as { display_name: string | null } | null) ?? null;
   }
   // La descripción de HOY del producto y de la variante (00549). Nunca lanza.
-  const descriptions = sale ? await loadCatalogDescriptions(db, input.workspaceId, sale.product_variant_id) : null;
-  return salesVariables({ sale: sale ?? null, salePayments: salePayments ?? undefined, payment: payment ?? null, event: input.payload ?? {}, names, contact, descriptions });
+  const [descriptions, vendedorWhatsapp] = await Promise.all([
+    sale ? loadCatalogDescriptions(db, input.workspaceId, sale.product_variant_id) : Promise.resolve(null),
+    vendedorWhatsappOf(db, sale?.vendedor_id ?? null),
+  ]);
+  return salesVariables({
+    sale: sale ?? null,
+    salePayments: salePayments ?? undefined,
+    payment: payment ?? null,
+    event: input.payload ?? {},
+    names,
+    vendedorWhatsapp,
+    contact,
+    descriptions,
+  });
+}
+
+/**
+ * `{{sale.vendedor_whatsapp}}`: el WhatsApp que el vendedor cargó en Mi cuenta → Perfil (misma regla que
+ * `{{booking.host_whatsapp}}` y los avisos). Lo lee el cliente de servicio de la cola (la RLS de `user_profiles` deja ver
+ * solo la fila propia). Un error o una persona sin número dejan `null`: el paso que le escribe se saltea con su motivo.
+ */
+async function vendedorWhatsappOf(db: Db, vendedorId: string | null): Promise<string | null> {
+  if (!vendedorId) return null;
+  try {
+    const { data, error } = await db
+      .from("user_profiles")
+      .select("phone, whatsapp_phone, whatsapp_same_as_phone")
+      .eq("user_id", vendedorId)
+      .maybeSingle();
+    if (error) {
+      console.error("[ventas] no pude leer el WhatsApp del vendedor:", error.message);
+      return null;
+    }
+    return profileWhatsapp(data);
+  } catch (err) {
+    console.error("[ventas] no pude leer el WhatsApp del vendedor:", err instanceof Error ? err.message : "error");
+    return null;
+  }
 }
