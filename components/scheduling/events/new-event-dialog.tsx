@@ -159,7 +159,7 @@ export function NewEventDialog({
         {roundRobin && !businessUsername && (
           <DialogField label="Usuario de agenda del negocio">
             <input value={business} onChange={(e) => setBusiness(e.target.value.toLowerCase())} maxLength={40} className={inputClass} placeholder="mi-negocio" spellCheck={false} />
-            <p className={`mt-1 text-xs ${businessCheck?.ok ? "text-muted-foreground" : "text-red-600"}`}>
+            <p className={`mt-1 text-xs ${business.length === 0 || businessCheck?.ok ? "text-muted-foreground" : "text-red-600"}`}>
               {business.length === 0 ? "Va en el link de los eventos del negocio: " + publicBase + "mi-negocio/…" : businessCheck?.ok ? "✓ Se ve bien" : businessCheck?.message}
             </p>
           </DialogField>
