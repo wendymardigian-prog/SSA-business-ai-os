@@ -25,6 +25,8 @@ import { categorySnapshot } from "@/lib/scheduling/categories";
 import { bookingDetailsPatch } from "@/lib/scheduling/booking-detail-view";
 import { listCategories, toCategoryRow } from "@/lib/scheduling/data/event-types";
 import { sanitizeSearch } from "@/lib/url-params";
+import { canEditLocation, meetRequestId, planLocationEdit, type LocationKind } from "@/lib/scheduling/booking/edit-rules";
+import { canHostCreateMeet } from "@/lib/scheduling/data/meet-availability";
 
 /**
  * Las acciones del anfitrion sobre una agenda (F36, F37).
@@ -291,8 +293,101 @@ export async function updateBookingDetails(input: {
   if ("location_text" in patch && booking.google_event_id) {
     await service.from("scheduled_jobs").insert({
       type: BOOKING_GOOGLE_SYNC_JOB,
-      payload: { booking_id: booking.id, action: "update", attempt: 0 } as unknown as Json,
+      payload: { booking_id: booking.id, action: "update", location_changed: true, attempt: 0 } as unknown as Json,
       run_at: new Date().toISOString(),
+      status: "pending",
+    });
+  }
+
+  revalidatePath(PATH);
+  return { ok: true };
+}
+
+/**
+ * Cambiar dónde es la reunión desde el panel (diciembre 2026): Google Meet automático u otro link o lugar, en los
+ * dos sentidos. Pasar a un link propio le saca el Meet al evento de Google; volver a Meet le pide uno nuevo. Las
+ * reglas son puras (`planLocationEdit`); acá se comprueba el permiso, si quien atiende puede crear un Meet, y se
+ * escribe y encola. Un cambio solo del texto de un lugar sigue yendo por `updateBookingDetails` (autoguardado).
+ */
+export async function updateBookingLocation(input: { bookingId: string; kind: LocationKind; text?: string | null }): Promise<BookingActionResult> {
+  if (input?.kind !== "google_meet" && input?.kind !== "manual") return { ok: false, error: "Elegí dónde es la reunión." };
+  const found = await visibleBooking(input.bookingId);
+  if (found.error !== undefined) return { ok: false, error: found.error };
+  const { ctx, booking } = found;
+  if (!isBookingStatus(booking.status) || !canEditLocation(booking.status)) return { ok: false, error: "Una reunión cancelada no se edita." };
+
+  const service = await createServiceClient();
+  let meetAllowed = false;
+  if (input.kind === "google_meet" && booking.location_type !== "google_meet") {
+    const { data: event } = await service.from("event_types").select("destination_calendar_id").eq("id", booking.event_type_id).maybeSingle();
+    meetAllowed = await canHostCreateMeet(service, booking.workspace_id, booking.host_user_id, event?.destination_calendar_id ?? null);
+  }
+  const gi = (booking.metadata as { google_import?: { organizer_self?: boolean } } | null)?.google_import;
+  const plan = planLocationEdit(
+    {
+      locationType: booking.location_type,
+      locationText: booking.location_text,
+      hasGoogleEvent: Boolean(booking.google_event_id),
+      googleImport: gi ? { organizerSelf: gi.organizer_self !== false } : null,
+    },
+    { kind: input.kind, text: input.text ?? null },
+    { meetAllowed },
+  );
+  if (!plan.ok) return { ok: false, error: plan.error };
+  if (plan.change === "none") return { ok: true };
+
+  const now = new Date();
+  const patch: Record<string, unknown> = { ...plan.patch };
+  if (plan.sync) Object.assign(patch, { google_sync_status: "pending", google_sync_error: null });
+  const { data: updated, error } = await service.from("bookings").update(patch as never).eq("id", booking.id).neq("status_group", "cancelled").select("id");
+  if (error) return { ok: false, error: `No pude guardar: ${error.message}` };
+  if (!updated?.length) return { ok: false, error: "No pude guardar la ubicación." };
+
+  await logAudit({
+    supabase: service,
+    workspaceId: booking.workspace_id,
+    entityType: "booking",
+    entityId: booking.id,
+    action: "booking.updated",
+    changes: {
+      ...("location_type" in plan.patch && plan.patch.location_type !== booking.location_type
+        ? { location_type: { old: booking.location_type, new: plan.patch.location_type ?? null } }
+        : {}),
+      ...("location_text" in plan.patch && plan.patch.location_text !== booking.location_text
+        ? { location_text: { old: booking.location_text, new: plan.patch.location_text ?? null } }
+        : {}),
+    },
+    performedBy: ctx.user.id,
+  });
+
+  await service.from("automation_events").insert({
+    workspace_id: booking.workspace_id,
+    event_type: "booking_updated",
+    contact_id: booking.contact_id,
+    payload: {
+      booking_id: booking.id,
+      event_type_id: booking.event_type_id,
+      host_user_id: booking.host_user_id,
+      fields: Object.keys(plan.patch).filter((k) => k !== "meet_url"),
+    } as unknown as Json,
+  });
+
+  if (plan.sync) {
+    const payload =
+      plan.sync.action === "create"
+        ? { booking_id: booking.id, action: "create", attempt: 0 }
+        : {
+            booking_id: booking.id,
+            action: "update",
+            location_changed: true,
+            attempt: 0,
+            ...(plan.sync.conference ? { conference: plan.sync.conference } : {}),
+            ...(plan.sync.conference === "create" ? { conference_request_id: meetRequestId(booking.uid, now) } : {}),
+          };
+    await service.from("scheduled_jobs").insert({
+      type: BOOKING_GOOGLE_SYNC_JOB,
+      payload: payload as unknown as Json,
+      run_at: now.toISOString(),
       status: "pending",
     });
   }

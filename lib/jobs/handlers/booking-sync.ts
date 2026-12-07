@@ -53,10 +53,34 @@ export interface SyncPayload {
   old_connection_id?: string | null;
   old_calendar_id?: string | null;
   old_event_id?: string | null;
+  /**
+   * Solo para "update" (editar la ubicación desde el panel): crear un Meet nuevo en el evento o sacarle el que tiene.
+   * `conference_request_id` se arma al encolar (`meetRequestId`), así los reintentos usan el mismo.
+   */
+  conference?: "create" | "remove";
+  conference_request_id?: string | null;
+  /** Solo para "update": cambió la ubicación. En una reunión pasada desde Google, sin esto solo se mueve el horario. */
+  location_changed?: boolean;
 }
 
 export { googleImportOf, type GoogleImportMeta } from "@/lib/google-calendar/import-meta";
 import { googleImportOf } from "@/lib/google-calendar/import-meta";
+
+/**
+ * La ubicación que se le manda a Google en un "update". Sin cambio de conferencia, lo de siempre: el texto si es un
+ * lugar escrito a mano. Al pedir un Meet nuevo se vacía el lugar viejo; al sacarlo, va el texto nuevo. Exportada para
+ * los tests.
+ */
+export function locationUpdateFor(
+  booking: { location_type: string | null; location_text: string | null },
+  payload: Pick<SyncPayload, "conference" | "conference_request_id">,
+): { locationText?: string | null; conference?: { kind: "create"; requestId: string } | { kind: "remove" } } {
+  if (payload.conference === "create" && payload.conference_request_id) {
+    return { locationText: null, conference: { kind: "create", requestId: payload.conference_request_id } };
+  }
+  if (payload.conference === "remove") return { locationText: booking.location_text ?? null, conference: { kind: "remove" } };
+  return { locationText: booking.location_type === "manual" ? booking.location_text : undefined };
+}
 
 /** Cuando reintentar, o null si ya no hay que reintentar. */
 export function nextSyncRunAt(attempt: number, now: Date = new Date()): Date | null {
@@ -318,12 +342,17 @@ export async function handleBookingGoogleSync(ctx: JobContext): Promise<void> {
       // Solo el horario: la descripción y el lugar son los que la persona escribió en Google.
       const { data: cal } = await service.from("calendars").select("external_calendar_id").eq("id", booking.google_calendar_id).maybeSingle();
       if (!cal) throw new GoogleCalendarError("El calendario ya no existe", "permanent", null, "no_calendar");
-      await updateEvent({ supabase: service }, booking.google_connection_id, cal.external_calendar_id, booking.google_event_id, {
+      const location = locationUpdateFor(booking, payload);
+      const updated = await updateEvent({ supabase: service }, booking.google_connection_id, cal.external_calendar_id, booking.google_event_id, {
         startUtc: booking.start_at,
         endUtc: booking.end_at,
         timeZone: googleEventTimezone(booking),
+        ...(payload.location_changed ? location : {}),
       });
-      await service.from("bookings").update({ google_sync_status: "synced", google_sync_error: null }).eq("id", booking.id);
+      await service
+        .from("bookings")
+        .update({ google_sync_status: "synced", google_sync_error: null, ...(payload.conference ? { meet_url: updated.meetUrl } : {}) })
+        .eq("id", booking.id);
     } else if (payload.action === "delete") {
       if (booking.google_event_id && booking.google_connection_id && booking.google_calendar_id) {
         const { data: cal } = await service.from("calendars").select("external_calendar_id").eq("id", booking.google_calendar_id).maybeSingle();
@@ -343,11 +372,11 @@ export async function handleBookingGoogleSync(ctx: JobContext): Promise<void> {
         endUtc: booking.end_at,
         timeZone: googleEventTimezone(booking),
         description: await descriptionFor(service, booking, manageUrl),
-        locationText: booking.location_type === "manual" ? booking.location_text : undefined,
+        ...locationUpdateFor(booking, payload),
       });
       await service
         .from("bookings")
-        .update({ google_sync_status: "synced", google_sync_error: null, meet_url: updated.meetUrl ?? booking.meet_url })
+        .update({ google_sync_status: "synced", google_sync_error: null, meet_url: payload.conference ? updated.meetUrl : (updated.meetUrl ?? booking.meet_url) })
         .eq("id", booking.id);
     } else if (payload.action === "refresh_description") {
       // Solo la descripción, sin avisar al invitado. Si el evento todavía no existe, el create ya la escribe completa.

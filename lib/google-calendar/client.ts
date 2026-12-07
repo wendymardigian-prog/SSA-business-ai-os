@@ -80,6 +80,11 @@ export interface UpdateEventInput {
    * interno.
    */
   sendUpdates?: "all" | "none" | "externalOnly";
+  /**
+   * Editar la ubicación desde el panel: crear un Meet nuevo en el evento (con un `requestId` que no se haya usado
+   * nunca: Google no repite uno) o sacarle el que tiene. Las dos piden `conferenceDataVersion=1`.
+   */
+  conference?: { kind: "create"; requestId: string } | { kind: "remove" };
 }
 
 async function call(
@@ -264,15 +269,22 @@ export async function updateEvent(
   if (input.transparency) body.transparency = input.transparency;
   if (input.attendees) body.attendees = input.attendees.map((a) => ({ email: a.email, ...(a.displayName ? { displayName: a.displayName } : {}), ...(a.responseStatus ? { responseStatus: a.responseStatus } : {}) }));
   if (input.guestsCanModify !== undefined) body.guestsCanModify = input.guestsCanModify;
+  if (input.conference?.kind === "create") {
+    body.conferenceData = { createRequest: { requestId: input.conference.requestId, conferenceSolutionKey: { type: "hangoutsMeet" } } };
+  } else if (input.conference?.kind === "remove") {
+    body.conferenceData = null;
+  }
+  const query: Record<string, string> = { sendUpdates: input.sendUpdates ?? "all" };
+  if (input.conference) query.conferenceDataVersion = "1";
   const { json } = await call(
     deps,
     connectionId,
     "PATCH",
     `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
-    { query: { sendUpdates: input.sendUpdates ?? "all" }, body, fallback: "No pude actualizar el evento en Google Calendar" },
+    { query, body, fallback: "No pude actualizar el evento en Google Calendar" },
   );
-  const ev = json as { hangoutLink?: string };
-  return { meetUrl: ev.hangoutLink ?? null };
+  const ev = json as { hangoutLink?: string; conferenceData?: { entryPoints?: Array<{ entryPointType?: string; uri?: string }> } };
+  return { meetUrl: ev.hangoutLink ?? ev.conferenceData?.entryPoints?.find((e) => e.entryPointType === "video")?.uri ?? null };
 }
 
 export type GoogleResponseStatus = "needsAction" | "declined" | "tentative" | "accepted";

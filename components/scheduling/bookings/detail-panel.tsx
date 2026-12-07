@@ -35,7 +35,9 @@ import { needsOutcome } from "@/lib/scheduling/bookings-view";
 import { capitalize, formatDateTimeWithZone } from "@/lib/scheduling/booker/format";
 import { categoryTree, type CategoryRow } from "@/lib/scheduling/categories";
 import { meetJoinHref, waitingForMeet } from "@/lib/scheduling/meet-link";
-import { changeBookingStatus, cancelBookingAsHost, reopenBookingAsHost, fixBookingCategory, getBookingMeetState, occupyBookingSlotAsHost, reassignBookingHostAsHost, releaseBookingSlotAsHost, retryBookingSync, updateBookingDetails } from "@/lib/actions/scheduling/bookings";
+import { changeBookingStatus, cancelBookingAsHost, reopenBookingAsHost, fixBookingCategory, getBookingMeetState, occupyBookingSlotAsHost, reassignBookingHostAsHost, releaseBookingSlotAsHost, retryBookingSync, updateBookingDetails, updateBookingLocation } from "@/lib/actions/scheduling/bookings";
+import { canEditLocation, canEditWhen, locationKindOf, type LocationKind } from "@/lib/scheduling/booking/edit-rules";
+import { EditWhenDialog } from "./edit-when-dialog";
 import { StartWhatsappButton } from "./start-whatsapp-button";
 import { StatusChip, SlotReleasedChip, statusDotClass } from "./status-chip";
 import { CallSectionList } from "@/components/calls/call-section-list"; // @plantilla-quitar(llamadas)
@@ -80,6 +82,8 @@ export interface BookingDetailData {
   locationType: string | null;
   locationText: string | null;
   meetUrl: string | null;
+  /** Si quien atiende puede tener un Google Meet en esta reunión (editar la ubicación). */
+  meetAvailable: boolean;
   origin: string;
   categoryId: string | null;
   categoryLabel: string;
@@ -275,6 +279,12 @@ export function BookingDetailPanel({
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState({ notes: booking.internalNotes ?? "", location: booking.locationText ?? "" });
   const isMeet = booking.locationType === "google_meet";
+  const savedKind = locationKindOf(booking.locationType);
+  // El tipo elegido en el selector de «Dónde». Distinto del guardado = hay un cambio para confirmar.
+  // Lo que eligió la persona (null = nada todavía). Cuando el guardado pasa a ser ese, el aviso desaparece solo.
+  const [pickedKind, setLocKind] = useState<LocationKind | null>(null);
+  const locKind: LocationKind = pickedKind ?? savedKind;
+  const [editWhenOpen, setEditWhenOpen] = useState(false);
   // «Dónde» y las notas se guardan solas al dejar de escribir; no hay botón de guardar.
   const autosave = useAutosave({
     value: details,
@@ -600,6 +610,15 @@ export function BookingDetailPanel({
             <dd>
               <span className="tabular-nums">{capitalize(formatDateTimeWithZone(booking.startAt, timezone, timeFormat))}</span>
               <span className="block text-xs text-muted-foreground">Hora del invitado: {formatDateTimeWithZone(booking.startAt, booking.inviteeTimezone, timeFormat)}</span>
+              {canManage && canEditWhen(booking.status) && (
+                <button
+                  type="button"
+                  onClick={() => setEditWhenOpen(true)}
+                  className="mt-1 rounded-lg border border-border px-2 py-1 text-xs hover:bg-muted"
+                >
+                  Cambiar fecha y hora
+                </button>
+              )}
             </dd>
             <dt className="text-muted-foreground">Categoría</dt>
             <dd>
@@ -843,19 +862,93 @@ export function BookingDetailPanel({
           {canManage && (
             <section className="rounded-lg border border-border p-3">
               <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Ubicación y notas</h3>
-              {!isMeet && (
+              {canEditLocation(booking.status) ? (
                 <>
-                  <label htmlFor="bk-location" className="text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground" id="bk-location-kind">
                     Dónde
-                  </label>
-                  <input
-                    id="bk-location"
-                    value={details.location}
-                    onChange={(e) => setDetails((d) => ({ ...d, location: e.target.value }))}
-                    onBlur={() => void autosave.flush()}
-                    className="mb-2 mt-1 h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
-                  />
+                  </p>
+                  <div role="radiogroup" aria-labelledby="bk-location-kind" className="mb-2 mt-1 flex w-fit rounded-lg border border-border p-0.5 text-xs">
+                    {(
+                      [
+                        { kind: "google_meet", label: "Google Meet" },
+                        { kind: "manual", label: "Otro link o lugar" },
+                      ] as const
+                    ).map((opt) => {
+                      const disabled = pending || (opt.kind === "google_meet" && !booking.meetAvailable);
+                      const button = (
+                        <button
+                          key={opt.kind}
+                          type="button"
+                          role="radio"
+                          aria-checked={locKind === opt.kind}
+                          disabled={disabled}
+                          onClick={() => setLocKind(opt.kind)}
+                          className={`rounded-md px-2.5 py-1 disabled:opacity-50 ${locKind === opt.kind ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                      return opt.kind === "google_meet" && !booking.meetAvailable ? (
+                        <Tip key={opt.kind} content="Para usar Google Meet, quien atiende tiene que tener Google Calendar conectado con un calendario donde pueda crear eventos.">
+                          <span>{button}</span>
+                        </Tip>
+                      ) : (
+                        button
+                      );
+                    })}
+                  </div>
+                  {locKind === "manual" && (
+                    <>
+                      <label htmlFor="bk-location" className="sr-only">
+                        Link o lugar
+                      </label>
+                      <input
+                        id="bk-location"
+                        value={details.location}
+                        placeholder="Un link de Zoom, una dirección…"
+                        maxLength={500}
+                        onChange={(e) => setDetails((d) => ({ ...d, location: e.target.value }))}
+                        onBlur={() => {
+                          if (savedKind === "manual") void autosave.flush();
+                        }}
+                        className="mb-2 h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                      />
+                    </>
+                  )}
+                  {locKind !== savedKind && (
+                    <div className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs">
+                      <p>
+                        {locKind === "manual"
+                          ? booking.hasGoogleEvent
+                            ? "El Meet actual deja de funcionar: se le saca al evento de Google y queda este link o lugar. Si ya le mandaste el Meet a alguien, avisale. Google le manda el cambio al invitado."
+                            : "La reunión deja de tener Google Meet y queda este link o lugar."
+                          : booking.hasGoogleEvent
+                            ? "Google va a crear un Meet nuevo para esta reunión y le manda el cambio al invitado. El link aparece acá en unos segundos."
+                            : "Google va a crear el evento con un Meet nuevo. El link aparece acá en unos segundos."}
+                      </p>
+                      <div className="mt-2 flex gap-2">
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() =>
+                            run(
+                              () => updateBookingLocation({ bookingId: booking.id, kind: locKind, text: locKind === "manual" ? details.location : null }),
+                              locKind === "manual" ? "Ubicación cambiada" : "Pidiendo el Meet a Google",
+                            )
+                          }
+                          className="rounded-lg bg-primary px-3 py-1.5 font-semibold text-primary-foreground disabled:opacity-60"
+                        >
+                          {locKind === "manual" ? "Guardar ubicación" : "Usar Google Meet"}
+                        </button>
+                        <button type="button" disabled={pending} onClick={() => setLocKind(null)} className="rounded-lg border border-border px-3 py-1.5 hover:bg-muted">
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </>
+              ) : (
+                !isMeet && <p className="mb-2 text-xs text-muted-foreground">Dónde: {booking.locationText || "A confirmar"}</p>
               )}
               <label htmlFor="bk-notes" className="text-xs text-muted-foreground">
                 Notas internas (solo las ve el equipo)
@@ -964,6 +1057,18 @@ export function BookingDetailPanel({
           </section>
         </div>
       </aside>
+      {editWhenOpen && (
+        <EditWhenDialog
+          booking={{ id: booking.id, startAt: booking.startAt, inviteeTimezone: booking.inviteeTimezone, syncStatus: booking.syncStatus, contactName: booking.contactName, title: booking.title }}
+          timezone={timezone}
+          timeFormat={timeFormat}
+          onClose={() => setEditWhenOpen(false)}
+          onDone={(message) => {
+            setEditWhenOpen(false);
+            setToast(message);
+          }}
+        />
+      )}
       {/* @plantilla-desde(ventas) */}
       {saleOpen && booking.saleLoad && <SaleWizard config={booking.saleLoad.config} initial={booking.saleLoad.initial} onClose={() => setSaleOpen(false)} />}
       {/* @plantilla-hasta(ventas) */}

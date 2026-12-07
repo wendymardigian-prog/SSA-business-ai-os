@@ -223,6 +223,42 @@ describe("eventos", () => {
     expect(JSON.parse(calls[0].init.body as string)).toEqual({ start: { dateTime: "2026-10-07T18:00:00.000Z", timeZone: "UTC" }, end: { dateTime: "2026-10-07T18:30:00.000Z", timeZone: "UTC" } });
   });
 
+  it("updateEvent: crear un Meet en un evento existente pide conferenceDataVersion=1 y devuelve el link", async () => {
+    const database = db();
+    const { fetchImpl, calls } = fakeFetch(() => ({ status: 200, body: { id: "ev-1", hangoutLink: "https://meet.google.com/abc-defg-hij" } }));
+    const result = await updateEvent({ supabase: database.client, fetchImpl, now: () => NOW }, CONN, "cal-a", "ev-1", {
+      locationText: null,
+      conference: { kind: "create", requestId: "req-2" },
+    });
+    const url = new URL(calls[0].url);
+    expect(url.searchParams.get("conferenceDataVersion")).toBe("1");
+    expect(url.searchParams.get("sendUpdates")).toBe("all");
+    expect(JSON.parse(calls[0].init.body as string)).toEqual({
+      location: "",
+      conferenceData: { createRequest: { requestId: "req-2", conferenceSolutionKey: { type: "hangoutsMeet" } } },
+    });
+    expect(result.meetUrl).toBe("https://meet.google.com/abc-defg-hij");
+  });
+
+  it("updateEvent: sacar el Meet manda conferenceData null y la ubicación nueva", async () => {
+    const database = db();
+    const { fetchImpl, calls } = fakeFetch(() => ({ status: 200, body: { id: "ev-1" } }));
+    const result = await updateEvent({ supabase: database.client, fetchImpl, now: () => NOW }, CONN, "cal-a", "ev-1", {
+      locationText: "https://zoom.us/j/123",
+      conference: { kind: "remove" },
+    });
+    expect(new URL(calls[0].url).searchParams.get("conferenceDataVersion")).toBe("1");
+    expect(JSON.parse(calls[0].init.body as string)).toEqual({ location: "https://zoom.us/j/123", conferenceData: null });
+    expect(result.meetUrl).toBeNull();
+  });
+
+  it("updateEvent sin conferencia no manda conferenceDataVersion", async () => {
+    const database = db();
+    const { fetchImpl, calls } = fakeFetch(() => ({ status: 200, body: { id: "ev-1" } }));
+    await updateEvent({ supabase: database.client, fetchImpl, now: () => NOW }, CONN, "cal-a", "ev-1", { locationText: "Oficina" });
+    expect(new URL(calls[0].url).searchParams.get("conferenceDataVersion")).toBeNull();
+  });
+
   it("updateEvent: liberar espacio (Agenda v2) manda transparency sin avisarle al invitado", async () => {
     const database = db();
     const { fetchImpl, calls } = fakeFetch(() => ({ status: 200, body: { id: "ev-1" } }));
