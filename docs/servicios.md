@@ -288,6 +288,11 @@ Todos los disparadores de Servicios eligen productos y variantes, uno, varios o 
 
 **La venta del servicio (3/12/2026).** Todos suman «Estado de pago de la venta» (`sale_statuses`) y «Financiamiento» (`financing_types`). Se mira la venta en el momento del evento; con uno de esos filtros elegido, un servicio sin venta (o con la venta borrada, o que no se pudo leer) no arranca la automatización. Los flujos de servicio reciben además `{{sale.*}}` (estado, financiamiento, monto, saldo, vendedor, setter, origen), que se pueden usar en «Solo si…», en «Condiciones» y en los mensajes; `sale.id` sigue llegando para firmar `{{form_link.*}}`.
 
+- **Varios pasos o fases en un disparador** (6/12/2026): «Es cualquiera de» (claves de varias variantes, con «Sumar los
+  que se llaman igual») o «Contiene» (parte del nombre, se mira al disparar). Detalle en docs/flow-registry.md («Varios
+  pasos, fases y valores en un mismo disparador»). En el editor del camino, una automatización aparece en cada paso que
+  cubre (`slotsOf`).
+
 ## Fusión de contactos
 
 `public.merge_contacts` llama al final, en la misma transacción, a `app_servicio.merge_contacts_hook` si existe
