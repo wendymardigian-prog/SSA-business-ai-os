@@ -39,17 +39,17 @@ function Step({ id, drawer, value, label, change, tip, tipTitle, align }: { id: 
 
 function Connector({ id, value, label, tipTitle, tip, extra, tone, align }: { id: string; value: string; label: string; tipTitle: string; tip: React.ReactNode; extra?: string; tone?: "warn"; align?: "left" | "right" }) {
   return (
-    <div className="group/tip relative flex shrink-0 flex-row items-center justify-center gap-2 py-1 text-center lg:w-24 lg:flex-col lg:gap-0.5 lg:py-0">
-      <span tabIndex={0} aria-describedby={id} className="flex flex-row items-baseline gap-1.5 rounded outline-none focus-visible:ring-2 focus-visible:ring-primary lg:flex-col lg:items-center lg:gap-0">
+    <div className="group/tip relative flex shrink-0 flex-row items-center justify-center gap-2 py-1 text-center xl:w-24 xl:flex-col xl:gap-0.5 xl:py-0">
+      <span tabIndex={0} aria-describedby={id} className="flex flex-row items-baseline gap-1.5 rounded outline-none focus-visible:ring-2 focus-visible:ring-primary xl:flex-col xl:items-center xl:gap-0">
         <span className={`text-sm font-semibold tabular-nums ${tone === "warn" ? "text-[var(--warn)]" : ""}`}>{value}</span>
         <span className="text-[0.6875rem] text-muted-foreground">
           <span className="border-b border-dotted border-muted-foreground">{label}</span>
         </span>
         {extra && <span className="text-[0.65rem] text-muted-foreground">{extra}</span>}
       </span>
-      <span aria-hidden className="text-muted-foreground lg:rotate-0">
-        <span className="hidden lg:inline">→</span>
-        <span className="lg:hidden">↓</span>
+      <span aria-hidden className="text-muted-foreground xl:rotate-0">
+        <span className="hidden xl:inline">→</span>
+        <span className="xl:hidden">↓</span>
       </span>
       <Tip id={id} title={tipTitle} align={align ?? "center"}>
         {tip}
@@ -75,7 +75,7 @@ export function FunnelCard({ summary: s, period }: { summary: GeneralSummary; pe
         </span>
       </div>
 
-      <div className="flex flex-col items-stretch lg:flex-row">
+      <div className="flex flex-col items-stretch xl:flex-row">
         <Step
           id="tip-contactos"
           drawer="contactos"
@@ -128,7 +128,7 @@ export function FunnelCard({ summary: s, period }: { summary: GeneralSummary; pe
             </>
           }
         />
-        <div className="flex shrink-0 flex-row items-center justify-center gap-6 py-1 lg:w-28 lg:flex-col lg:gap-1.5 lg:py-0">
+        <div className="flex shrink-0 flex-row items-center justify-center gap-6 py-1 xl:w-28 xl:flex-col xl:gap-1.5 xl:py-0">
           <div className="group/tip relative text-center">
             <span tabIndex={0} aria-describedby="tip-confirmaron" className="block rounded outline-none focus-visible:ring-2 focus-visible:ring-primary">
               <span className="block text-sm font-semibold tabular-nums">{pct(r.agendaToConfirmed)}</span>
@@ -259,7 +259,7 @@ export function FunnelCard({ summary: s, period }: { summary: GeneralSummary; pe
             </>
           }
         />
-        <div className="group/tip relative min-w-0 lg:flex-[1.7_1_0]">
+        <div className="group/tip relative min-w-0 xl:flex-[1.7_1_0]">
           <DrawerButton drawer="cierres" describedBy="tip-cierres" className={`${STEP} flex items-center`}>
             <span className="flex-1 text-center">
               <span className="block text-2xl font-semibold leading-tight tabular-nums">{num(s.agendaBuyers)}</span>
