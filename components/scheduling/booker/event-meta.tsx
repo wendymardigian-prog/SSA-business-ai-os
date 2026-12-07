@@ -9,6 +9,7 @@
 import { Clock, MapPin, Video } from "lucide-react";
 import type { BookerEvent } from "./types";
 import { TimezoneSelect } from "./timezone-select";
+import { EventDescription } from "./event-description";
 
 export function EventMeta({
   event,
@@ -59,7 +60,7 @@ export function EventMeta({
       <TimezoneSelect value={timezone} onChange={onTimezoneChange} />
 
       {!compact && event.description && (
-        <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{event.description}</p>
+        <EventDescription text={event.description} />
       )}
       {!compact && event.hostWelcome && (
         <p className="mt-1 rounded-lg bg-muted p-3 text-sm leading-relaxed">{event.hostWelcome}</p>
