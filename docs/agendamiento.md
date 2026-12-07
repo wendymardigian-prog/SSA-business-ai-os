@@ -563,3 +563,29 @@ Al pegar el link de un evento en WhatsApp o una red se ve `<evento> · <anfitri�
 ## Atribución de una reunión (6/11/2026)
 
 La lista suma columnas de UTM y de campaña, conjunto y anuncio de Meta, con un menú «Columnas» que recuerda lo elegido. El panel muestra toda la atribución, la URL de entrada y el vínculo con Meta, que se puede corregir ahí mismo. Kanban y calendario no cambian. Reglas en [atribucion.md](atribucion.md), «Vínculo con Meta: siempre por id».
+
+## Eventos rotatorios (00557, 7/12/2026)
+
+Un evento **rotatorio** es del NEGOCIO, no de una persona: reparte cada reserva entre varias personas del equipo. Requerimientos completos: «Requerimientos · Eventos rotatorios (SSA)» (artifact de claude.ai, 6/12/2026).
+
+**Qué se guarda (sin tablas nuevas).**
+
+- `event_types.owner_user_id` vacío y `scheduling_type = 'round_robin'`. La base lo exige junto (CHECK `event_types_owner_by_type`): un individual siempre tiene dueño; un rotatorio no tiene dueño, ni horario, ni calendarios propios (cada participante usa los suyos).
+- `event_types.round_robin` (jsonb): reglas y participantes. La forma la valida `public.round_robin_settings_problems` (gemela de `lib/scheduling/round-robin/settings.ts`). Solo cambia por `set_round_robin_settings` y `set_round_robin_participant` (RR001); el tipo de un evento no cambia (RR007).
+- `workspaces.scheduling_username`: el usuario del link del negocio, `/calendario/<usuario del negocio>/<evento>`. Comparte espacio con los usuarios de las personas: ninguno puede repetir al otro (SU001, en los dos lados).
+- El motivo de cada asignación va en `bookings.metadata.round_robin` (`how`, `rule`, `count`, `priority`; nunca nombres). El conteo sale de las reuniones del evento.
+
+**Cómo se elige a la persona.**
+
+1. Quién puede: participante activo, miembro, con agenda activa y, si el evento usa Google Meet, con Google para crearlo (`loadCandidates`, `lib/scheduling/round-robin/engine.ts`).
+2. Los horarios de cada persona salen del MISMO motor que un evento individual (`buildSlotsInput` + `availableSlots`), con sus topes propios contados sobre SUS reuniones del evento (`countHostUserId`). `getPublicSlots` sigue siendo la única puerta.
+3. A quién le toca lo decide `roundRobinOrder` (`pick.ts`), gemela de `private.round_robin_order`, con los mismos casos (`pick.cases.json`). «Por igual»: en turno quien no queda con más de la ventaja máxima sobre quien menos tiene **entre quienes tienen horarios en los próximos 7 días**; gana quien menos lleva, después la prioridad, después quien lleva más tiempo sin recibir, después el orden de la lista. «Por prioridad»: la prioridad más alta libre, sin tope.
+4. Al reservar, el servidor vuelve a mirar Google sin caché y llama a `book_round_robin`, que bloquea el evento, vuelve a contar, elige y crea la reunión con `create_booking` **sin modificarla**. Si a la elegida se le ocupó el horario, pasa a la siguiente.
+
+**Reagendar (RR-07).** Lo hace el lead: con «misma persona», sigue con ella; si no tiene horarios en 7 días o ya no participa, se reparte de nuevo. Con «volver a repartir», se elige como si fuera nueva. Si cambia de persona es la MISMA fila (`rescheduleBooking` con `host_user_id` nuevo) y el job de Google es `rehost`. Cuando reagenda el equipo, la persona no cambia.
+
+**Quién edita.** `scheduling.team_events` (Owner y Admin la tienen; el Member no). Lo mismo en las políticas de `event_types`. Un participante sin la clave ve la sección «Reparto» en solo lectura. La regla vive en `lib/scheduling/event-access.ts` (`canEditEvent`).
+
+**Pantallas.** Agenda → Configuración → Eventos: grupo «Del negocio» y «Nuevo evento» → Rotatorio. Editor: sección «Reparto» (próxima reserva, participantes con guardado automático, reglas). Ajustes de la Agenda: «Usuario de agenda del negocio». Agenda: columna «Por qué le tocó» (oculta por defecto) y la línea bajo «Anfitrión» del panel. «Agendar a mano»: decide el reparto o se elige a mano quién atiende (con permiso).
+
+**Verificación.** `node scripts/verify-round-robin.mjs` (gemelas SQL = TS, restricciones, permisos por rol, 10 reservas a la vez, 5 y 5, la huella de `create_booking`). Pruebas de punta a punta en memoria: `lib/scheduling/round-robin/round-robin.flow.test.ts`.

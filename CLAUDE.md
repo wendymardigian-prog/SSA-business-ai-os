@@ -553,6 +553,21 @@ node scripts/verify-booking-concurrency.mjs   # diez pedidos a la vez, una reuni
 Valen las mismas reglas que los de la Etapa 2: crean y limpian sus datos
 (prefijo `zz-test-`), y no se corren dos en simultaneo.
 
+# Eventos rotatorios (00557, 7/12/2026)
+
+Eventos de agenda **del negocio** (sin dueño) que reparten cada reserva entre varias personas: «Por igual» (con ventaja máxima) o «Por prioridad» (siempre la prioridad más alta libre, sin tope). Detalle en [docs/agendamiento.md](docs/agendamiento.md) («Eventos rotatorios»).
+
+## Lo que no se puede romper
+
+- **Sin tablas nuevas**: reglas y participantes en `event_types.round_robin` (solo cambia por `set_round_robin_settings` / `set_round_robin_participant`, RR001; el tipo no cambia, RR007); el link del negocio en `workspaces.scheduling_username` (único junto con los usuarios de las personas, SU001); el motivo en `bookings.metadata.round_robin`; el conteo sale de las reuniones.
+- **`owner_user_id` vacío = rotatorio** (CHECK `event_types_owner_by_type`). Todo código que lee el dueño de un evento contempla el vacío; quién edita sale de `canEditEvent` (`lib/scheduling/event-access.ts`): un rotatorio pide `scheduling.team_events`.
+- **Gemelas**: `round_robin_settings_problems` / `roundRobinSettingsProblems`, `private.round_robin_state` / `roundRobinState`, `private.round_robin_order` / `roundRobinOrder`, con `lib/scheduling/round-robin/*.cases.json` (vitest y `verify-round-robin`). Si se cambia una regla, se cambian las dos y se suma el caso.
+- **Los horarios de cada persona salen del mismo motor** (`buildSlotsInput` con `countHostUserId`) y `getPublicSlots` sigue siendo la única puerta. **`create_booking` no se toca**: `book_round_robin` la llama bajo un bloqueo del evento.
+- **Un evento individual no cambió**: `lib/scheduling/individual-event.characterization.test.ts` lo fija (no se regenera el snapshot para «arreglarlo»).
+- `scheduling.team_events` dejó de estar reservada (`private.ungrantable_keys`); el Member no la tiene.
+
+`00557_round_robin_events` (aditiva, va ANTES del deploy): **aplicada y registrada** el 7/12/2026 UTC (versión `20261207055106`), con `verify-round-robin` en verde. **La próxima libre es la `00558`** (confirmar con `list_migrations` y las ramas locales).
+
 # Llamadas (Fathom + analizador de llamadas con IA)
 
 Cada persona con `calls.view` conecta su Fathom y lo que grabo entra solo (en el menu, **Grabaciones**; ya no hay marca de closer): se vinculan

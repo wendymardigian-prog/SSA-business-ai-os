@@ -165,7 +165,7 @@ export async function createManualBooking(
         startUtc: plan.startUtc,
         endUtc: plan.endUtc,
         contactId: plan.contactId,
-        chosenHost: plan.hostUserId ?? null,
+        chosenHost: plan.roundRobinHostUserId ?? null,
         now,
       });
       if (!picked.ok) return { ok: false, error: picked.error };

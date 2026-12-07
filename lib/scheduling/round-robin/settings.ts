@@ -87,7 +87,8 @@ function oneOf(v: unknown, list: readonly string[]): boolean {
 }
 
 /** Los códigos de lo que está mal, ordenados y sin repetir. Vacío = válida. */
-export function roundRobinSettingsProblems(value: unknown): string[] {
+export function roundRobinSettingsProblems(value: unknown, options: { strictIds?: boolean } = {}): string[] {
+  const strictIds = options.strictIds ?? true;
   if (!isObject(value)) return ["not_object"];
   const problems = new Set<string>();
   if (value.v !== 1) problems.add("version");
@@ -109,7 +110,7 @@ export function roundRobinSettingsProblems(value: unknown): string[] {
         continue;
       }
       const uid = item.user_id;
-      if (typeof uid !== "string" || !UUID_RE.test(uid)) problems.add("participant");
+      if (typeof uid !== "string" || uid.trim() === "" || (strictIds && !UUID_RE.test(uid))) problems.add("participant");
       else if (seen.has(uid.toLowerCase())) problems.add("duplicate");
       else seen.add(uid.toLowerCase());
 
@@ -128,7 +129,8 @@ export function roundRobinSettingsProblems(value: unknown): string[] {
 
 /** La columna leída de la base: null si no es un rotatorio válido (nunca debería pasar: la base lo exige). */
 export function parseRoundRobin(value: unknown): RoundRobinSettings | null {
-  if (roundRobinSettingsProblems(value).length > 0) return null;
+  // Lo que viene de la base ya pasó el CHECK (con ids de verdad): al leer no se vuelve a exigir el formato del id.
+  if (roundRobinSettingsProblems(value, { strictIds: false }).length > 0) return null;
   const v = value as RoundRobinSettings;
   return {
     ...v,

@@ -151,6 +151,7 @@ export const ACTION_MODULES: Record<string, () => Promise<Record<string, unknown
   "scheduling/manual-booking-options": () => import("@/lib/actions/scheduling/manual-booking-options") as Promise<Record<string, unknown>>,
   "scheduling/out-of-office": () => import("@/lib/actions/scheduling/out-of-office") as Promise<Record<string, unknown>>,
   "scheduling/profile": () => import("@/lib/actions/scheduling/profile") as Promise<Record<string, unknown>>,
+  "scheduling/round-robin": () => import("@/lib/actions/scheduling/round-robin") as Promise<Record<string, unknown>>,
   "scheduling/schedules": () => import("@/lib/actions/scheduling/schedules") as Promise<Record<string, unknown>>,
   "scheduling/trigger-options": () => import("@/lib/actions/scheduling/trigger-options") as Promise<Record<string, unknown>>,
   "send-queue": () => import("@/lib/actions/send-queue") as Promise<Record<string, unknown>>,

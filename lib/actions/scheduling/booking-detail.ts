@@ -1,5 +1,6 @@
 "use server";
 
+import { assignmentReasonOf } from "@/lib/scheduling/data/bookings";
 import { getAnyPermissionAction } from "@/lib/auth/guards";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getBookingDetail, bookingAttributionOf, hostNames } from "@/lib/scheduling/data/bookings";
@@ -139,6 +140,7 @@ export async function loadBookingDetail(bookingId: string): Promise<BookingDetai
     emailUnread: chats.email.unread,
     hasGoogleEvent: Boolean(booking.google_event_id),
     // 00510: pasada al sistema desde Google; `false` = el evento lo organiza otra persona (moverla acá no lo mueve allá).
+    assignmentReason: assignmentReasonOf(booking.metadata),
     googleImport: (() => {
       const gi = (booking.metadata as { google_import?: { organizer_self?: boolean } } | null)?.google_import;
       return gi ? { organizerSelf: gi.organizer_self !== false } : null;

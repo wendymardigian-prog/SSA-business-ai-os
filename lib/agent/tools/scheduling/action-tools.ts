@@ -137,7 +137,13 @@ export const schedulingBookTool: AgentToolDefinition<z.infer<typeof bookInput>, 
       detail: { start_at: result.startUtc, event_type_id: input.event_type_id },
     });
 
-    const forModel = `Listo: quedó agendada para el ${formatDateTimeWithZone(result.startUtc, inferred.timezone)}. Le llega la invitación a ${input.email}.`;
+    // Un evento rotatorio (00557): se dice con quién quedó, que recién ahora se sabe.
+    let withWhom = "";
+    if (result.hostUserId) {
+      const { data: host } = await ctx.supabase.from("scheduling_profiles").select("display_name").eq("workspace_id", ctx.workspaceId).eq("user_id", result.hostUserId).maybeSingle();
+      if (host?.display_name) withWhom = ` con ${host.display_name}`;
+    }
+    const forModel = `Listo: quedó agendada${withWhom} para el ${formatDateTimeWithZone(result.startUtc, inferred.timezone)}. Le llega la invitación a ${input.email}.`;
     ctx.turn?.memo.set(memoKey, forModel);
     return { ok: true, forModel, auditLogId, detail: { booking_id: result.bookingId } };
   },

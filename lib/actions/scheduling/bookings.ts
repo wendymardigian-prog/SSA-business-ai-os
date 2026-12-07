@@ -455,6 +455,10 @@ export async function bookManuallyQuick(input: ManualBookingInput): Promise<Book
 
   const checked = planManualBooking(input ?? {});
   if (!checked.ok) return { ok: false, error: checked.error };
+  // Elegir a mano quién atiende un rotatorio (RR-10) es de quien configura agendas ajenas o los rotatorios.
+  if (checked.plan.roundRobinHostUserId && !ctx.can("scheduling.manage_others") && !ctx.can("scheduling.team_events")) {
+    return { ok: false, error: "No tenés permiso para elegir quién atiende: dejá que decida el reparto." };
+  }
 
   const service = await createServiceClient();
   const members = await getWorkspaceMembers(ctx.workspace.id);
