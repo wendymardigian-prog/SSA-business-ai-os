@@ -2982,6 +2982,7 @@ Portal → programa → Calendario (Lista): pestañas **Próximas / Pasadas** y 
 - **Tareas de una clase: `tasks.live_session_id` + `live_session_on`** (fecha original, los dos o ninguno). Las escribe el servidor; `TASK_COLUMNS` las lee, así que **la 00537 va ANTES de desplegar el código** (sin ella, Tareas entera falla al leer).
 - La clase abierta vive en `?sesion=&fecha=` (`lib/program/class-drawer.ts`); `?clase=` ya era de Comunidad. El link de una tarea pasa por `/dashboard/portal/clase`.
 - **Paneles apilados** (`components/tasks/overlay.tsx`): Esc y Tab los maneja solo la capa de arriba.
+- **Pedidos de asistencia del portal en el drawer (00554, 6/12/2026)**: arriba de Asistencia de una clase pasada, con Confirmar / Rechazar (`resolveAttendanceRequest`). Se leen por `source_ref = portal_att:<clase>:<día>` (`listClassAttendanceRequests`), nunca por el vínculo, y no se repiten en Tareas del drawer. «Marcar asistió» cierra el pedido de ese alumno (`completeTasksFromAutomation` con `contactId`). La 00554 (trigger + backfill; se aplicó con el nombre `00553_attendance_request_class_link`, en paralelo con la `00553_dashboard_general`) completa `live_session_id/on` del pedido; aditiva, antes o después del deploy: **aplicada y registrada** el 7/12/2026 UTC (versión `20261207015840`), los 8 pedidos que había quedaron vinculados. **La próxima libre es la `00555`** (confirmar con `list_migrations` y las ramas locales).
 
 `00537_tasks_live_session` (aditiva). **La próxima libre es la `00538`** (confirmar con `list_migrations` y las ramas locales).
 

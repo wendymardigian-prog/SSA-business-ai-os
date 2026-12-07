@@ -108,6 +108,15 @@ sin contestar).
   (`tasks.live_session_id` + `live_session_on`, las escribe el servidor). En una pasada, además, grabación (link a
   Grabaciones si es de Fathom) y asistencia. El formulario de toda la serie quedó solo en «Editar sesión» y «+ Sesión».
   Guardar notas: gana el último que guarda.
+- **Pedidos de asistencia en el drawer de la clase (6/12/2026, 00554)**: en una clase pasada, arriba de la lista de
+  asistencia, «Pedidos desde el portal» con cada alumno que la pidió (nombre, su mensaje si dejó uno) y **Confirmar
+  asistencia / Rechazar** (`resolveAttendanceRequest`, la misma acción que Notificaciones; pide `attendance.manage`).
+  Los pedidos se leen por su `source_ref` exacto (`listClassAttendanceRequests`), así que no dependen del vínculo, y no
+  se repiten en «Tareas» del drawer. «Marcar asistió» en la lista cierra el pedido abierto de ese alumno
+  (`completeTasksFromAutomation` con `contactId`, con los avisos y el `task_completed` de siempre); una asistencia que
+  entra por el portal (clic o propia) no lo cierra. La 00554 (aplicada como `00553_attendance_request_class_link`) vincula cada pedido a su clase (`live_session_id/on`,
+  trigger BEFORE INSERT que nunca tumba el alta, solo si la sesión es del mismo negocio) y completó los que ya existían. Aplicada y
+  registrada el 7/12/2026 UTC (versión `20261207015840`).
 - **Próxima o pasada se decide por la HORA, no por la fecha (27/11/2026)**: una clase está en Próximas hasta que
   termina (`ends_at > ahora`, con la marca «En curso» mientras dura) y recién ahí pasa a Pasadas
   (`lib/program/occurrence-time.ts`). Antes se cortaba por la fecha en UTC y, de noche en América, la clase de hoy

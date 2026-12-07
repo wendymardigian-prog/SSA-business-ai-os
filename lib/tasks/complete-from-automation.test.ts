@@ -38,6 +38,17 @@ describe("completar tareas desde una automatizacion (R4)", () => {
     expect(["t1", "t2", "t3", "t4", "t5"].map((id) => status(db, id))).toEqual(["completed", "completed", "pending", "pending", "pending"]);
   });
 
+  it("con un contacto, solo cierra las de ese contacto (la misma clave puede ser de varios)", async () => {
+    const db = world([
+      { source_ref: "portal_att:s1:2026-11-27", contact_id: "c1", source: "cx" },
+      { source_ref: "portal_att:s1:2026-11-27", contact_id: "c2", source: "cx" },
+    ]);
+    const res = await completeTasksFromAutomation(db.client, { workspaceId: WS, sourceRef: "portal_att:s1:2026-11-27", contactId: "c1", origin: "attendance", actor: { label: "Asistencia marcada" } });
+    expect(res).toEqual({ ok: true, completed: ["t1"] });
+    expect([status(db, "t1"), status(db, "t2")]).toEqual(["completed", "pending"]);
+    expect(db.rows("audit_log")[0].metadata).toMatchObject({ origin: "attendance" });
+  });
+
   it("sin tarea que coincida no hace nada y no falla", async () => {
     const db = world([{ source_ref: "payment:p2" }]);
     expect(await run(db, "payment:p1")).toEqual({ ok: true, completed: [] });

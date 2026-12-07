@@ -6,7 +6,7 @@ import { getPermissionAction } from "@/lib/auth/guards";
 import { svcRpc } from "@/lib/services/db";
 import { completeTask } from "@/lib/actions/tasks";
 import { bellRecipientFilter } from "@/lib/notifications/bell-filter";
-import { parseAttendanceRef } from "@/lib/notifications/row-actions";
+import { attendanceRef, attendanceRequestNote, parseAttendanceRef } from "@/lib/notifications/row-actions";
 
 /**
  * Confirmar o rechazar un pedido de asistencia del portal desde Notificaciones. El pedido ES la tarea que crea el
@@ -24,6 +24,70 @@ export type AttendanceDecision = "confirm" | "reject";
 export type AttendanceResult = { ok: true; message: string } | { ok: false; error: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Un pedido abierto de una clase, para el panel de la clase. */
+export interface ClassAttendanceRequest {
+  taskId: string;
+  contactId: string;
+  name: string;
+  note: string | null;
+  createdAt: string;
+}
+export type ClassAttendanceRequestsResult = { ok: true; requests: ClassAttendanceRequest[] } | { ok: false; error: string; forbidden?: boolean };
+
+/**
+ * Los pedidos de asistencia ABIERTOS de una clase y un día, para el panel de esa clase. Se buscan por su `source_ref`
+ * (`portal_att:<clase>:<día>`), así no dependen de que la tarea esté vinculada a la clase. Pide `attendance.manage`;
+ * tareas y contactos se leen con la sesión (lo que no ve, no aparece; un contacto que no ve se llama «Alumno»).
+ * Nunca lanza.
+ */
+export async function listClassAttendanceRequests(sessionId: string, occursOn: string): Promise<ClassAttendanceRequestsResult> {
+  if (!UUID.test(sessionId) || !DATE.test(occursOn)) return { ok: false, error: "Los datos no son válidos." };
+  const ctx = await getPermissionAction("attendance.manage");
+  if (!ctx) return { ok: false, error: "No tenés permiso para marcar asistencias.", forbidden: true };
+  try {
+    const { data, error } = await ctx.supabase
+      .from("tasks")
+      .select("id, contact_id, description, created_at")
+      .eq("workspace_id", ctx.workspace.id)
+      .eq("source", "cx")
+      .eq("source_ref", attendanceRef(sessionId, occursOn))
+      .neq("status", "completed")
+      .is("deleted_at", null)
+      .order("created_at", { ascending: true })
+      .limit(200);
+    if (error) {
+      console.error("[asistencia] no pude leer los pedidos de la clase:", error.message);
+      return { ok: false, error: "No pude cargar los pedidos." };
+    }
+    const rows = ((data ?? []) as Array<{ id: string; contact_id: string | null; description: string | null; created_at: string }>).filter(
+      (r): r is { id: string; contact_id: string; description: string | null; created_at: string } => !!r.contact_id,
+    );
+    const names = new Map<string, string>();
+    const ids = [...new Set(rows.map((r) => r.contact_id))];
+    if (ids.length > 0) {
+      const { data: contacts, error: cErr } = await ctx.supabase.from("contacts").select("id, display_name, email").in("id", ids);
+      if (cErr) console.error("[asistencia] no pude leer los nombres:", cErr.message);
+      for (const c of (contacts ?? []) as Array<{ id: string; display_name: string | null; email: string | null }>) {
+        names.set(c.id, c.display_name?.trim() || c.email || "Alumno");
+      }
+    }
+    return {
+      ok: true,
+      requests: rows.map((r) => ({
+        taskId: r.id,
+        contactId: r.contact_id,
+        name: names.get(r.contact_id) ?? "Alumno",
+        note: attendanceRequestNote(r.description),
+        createdAt: r.created_at,
+      })),
+    };
+  } catch (err) {
+    console.error("[asistencia] error inesperado al listar:", err instanceof Error ? err.message : "error");
+    return { ok: false, error: "No pude cargar los pedidos." };
+  }
+}
 
 export async function resolveAttendanceRequest(taskId: string, decision: AttendanceDecision): Promise<AttendanceResult> {
   if (!UUID.test(taskId) || (decision !== "confirm" && decision !== "reject")) return { ok: false, error: "Los datos no son válidos." };

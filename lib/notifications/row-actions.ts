@@ -93,3 +93,30 @@ export function parseAttendanceRef(ref: string | null | undefined): { sessionId:
   if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== occursOn) return null;
   return { sessionId, occursOn };
 }
+
+/** La referencia del pedido de asistencia de una clase y un día (la inversa de `parseAttendanceRef`). */
+export function attendanceRef(sessionId: string, occursOn: string): string {
+  return `${ATTENDANCE_REF_PREFIX}${sessionId}:${occursOn}`;
+}
+
+/** Si una tarea es un pedido de asistencia del portal (aunque su referencia esté rota: igual es del portal). */
+export function isAttendanceRequestRef(ref: string | null | undefined): boolean {
+  return typeof ref === "string" && ref.startsWith(ATTENDANCE_REF_PREFIX);
+}
+
+const NOTE_START = "Su mensaje: ";
+const NOTE_END = "\n\nSi corresponde, marcá la asistencia";
+
+/**
+ * El mensaje que dejó el alumno al pedir la asistencia. La función del portal lo guarda dentro de la descripción de la
+ * tarea («… Su mensaje: <texto> … Si corresponde, marcá la asistencia …»); sin mensaje (o con otro formato), null.
+ */
+export function attendanceRequestNote(description: string | null | undefined): string | null {
+  if (!description) return null;
+  const start = description.indexOf(NOTE_START);
+  if (start < 0) return null;
+  const rest = description.slice(start + NOTE_START.length);
+  const end = rest.lastIndexOf(NOTE_END);
+  const note = (end >= 0 ? rest.slice(0, end) : rest).trim();
+  return note || null;
+}

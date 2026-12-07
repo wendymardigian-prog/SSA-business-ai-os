@@ -30,6 +30,9 @@ import { classSections } from "@/lib/program/class-drawer";
 import { isLiveNow } from "@/lib/program/occurrence-time";
 import { sameClock, zoneName } from "@/lib/business-time";
 import { splitOpenDone } from "@/lib/tasks/contact-tasks";
+import { isAttendanceRequestRef } from "@/lib/notifications/row-actions";
+import { listClassAttendanceRequests, type ClassAttendanceRequest } from "@/lib/actions/attendance-requests";
+import { AttendanceButtons } from "@/components/notifications/attendance-buttons";
 import type { ContactTasksPayload } from "@/lib/tasks/contact-section";
 import type { TaskRow } from "@/lib/tasks/types";
 import type { CalendarData, CalendarSession } from "@/lib/program/load-calendar";
@@ -393,7 +396,8 @@ function ClassTasks({ sessionId, occursOn, status, onRetry }: { sessionId: strin
       </div>
     );
   }
-  const mine = wb.tasks.filter((t) => t.live_session_id === sessionId && t.live_session_on === occursOn && !t.deleted_at);
+  // Los pedidos de asistencia del portal se resuelven arriba de Asistencia: acá no se repiten.
+  const mine = wb.tasks.filter((t) => t.live_session_id === sessionId && t.live_session_on === occursOn && !t.deleted_at && !isAttendanceRequestRef(t.source_ref));
   const { open, done } = splitOpenDone(mine, wb.zones);
   const names = new Map(wb.members.map((m) => [m.id, m.name]));
   const line = (t: TaskRow) => <TaskLine key={t.id} task={t} wb={wb} ownerName={t.owner_id ? (names.get(t.owner_id) ?? null) : null} />;
@@ -509,6 +513,63 @@ function RecordingSection({ productId, session, occurrence, recording, canManage
   );
 }
 
+// ── Pedidos de asistencia del portal ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Los alumnos que pidieron desde el portal que les marquen la asistencia de esta clase, con Confirmar / Rechazar (la
+ * misma acción que en Notificaciones). Sin pedidos abiertos, no se dibuja nada. «Marcar asistió» en la lista también
+ * cierra el pedido de ese alumno, así que se vuelve a pedir la lista cuando cambia la planilla.
+ */
+function AttendanceRequests({ sessionId, occursOn, refreshKey, onResolved }: { sessionId: string; occursOn: string; refreshKey: number; onResolved: () => void }) {
+  const [state, setState] = useState<{ status: "loading" | "ready" | "error"; items: ClassAttendanceRequest[] }>({ status: "loading", items: [] });
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const load = useCallback(() => {
+    void listClassAttendanceRequests(sessionId, occursOn).then((r) => {
+      if (r.ok) setState({ status: "ready", items: r.requests });
+      else if (r.forbidden) setState({ status: "ready", items: [] });
+      else setState((s) => ({ status: "error", items: s.items }));
+    });
+  }, [sessionId, occursOn]);
+  useEffect(() => load(), [load, refreshKey]);
+
+  if (state.status === "error") {
+    return (
+      <div role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+        <span className="flex-1">No pude cargar los pedidos de asistencia.</span>
+        <button type="button" onClick={load} className="h-7 rounded-md border border-destructive/40 px-2 text-xs hover:bg-destructive/10">Reintentar</button>
+      </div>
+    );
+  }
+  if (state.items.length === 0) {
+    return message ? <p role="status" className={cn("text-xs", message.ok ? "text-muted-foreground" : "text-destructive")}>{message.text}</p> : null;
+  }
+  return (
+    <div className="space-y-2 rounded-lg border border-primary-edge/50 bg-primary/5 p-3" aria-label="Pedidos de asistencia desde el portal">
+      <p className="text-sm font-medium">Pedidos desde el portal ({state.items.length})</p>
+      {message && <p role="status" className={cn("text-xs", message.ok ? "text-muted-foreground" : "text-destructive")}>{message.text}</p>}
+      <ul className="space-y-2">
+        {state.items.map((r) => (
+          <li key={r.taskId} className="space-y-1.5 rounded-md border border-border bg-background p-2.5 text-sm">
+            <p className="font-medium">{r.name}</p>
+            {r.note && <p className="whitespace-pre-line text-xs text-muted-foreground">«{r.note}»</p>}
+            <div className="flex flex-wrap gap-2">
+              <AttendanceButtons
+                taskId={r.taskId}
+                onDone={(result) => {
+                  setMessage(result);
+                  load();
+                  if (result.ok) onResolved();
+                }}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 // ── Asistencia ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 function AttendanceSection({ productId, session, occurrence, past, canAttendance }: { productId: string; session: CalendarSession; occurrence: ClassOccurrence; past: OverviewDate | null; canAttendance: boolean }) {
@@ -516,6 +577,8 @@ function AttendanceSection({ productId, session, occurrence, past, canAttendance
   const tz = useViewerTimezone();
   const [pending, start] = useTransition();
   const [sheet, setSheet] = useState<SessionSheet | null>(null);
+  // Sube cada vez que cambia la asistencia desde la lista: «Marcar asistió» también cierra el pedido de ese alumno.
+  const [sheetVersion, setSheetVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [found, setFound] = useState<Array<{ contactId: string; name: string; email: string | null; inBase: boolean }>>([]);
@@ -546,6 +609,7 @@ function AttendanceSection({ productId, session, occurrence, past, canAttendance
       const r = await fn();
       if (!r.ok) return setError(r.error?.message ?? "No se pudo hacer");
       await reload();
+      setSheetVersion((v) => v + 1);
       router.refresh();
     });
 
@@ -558,6 +622,17 @@ function AttendanceSection({ productId, session, occurrence, past, canAttendance
   return (
     <Section title="Asistencia" right={sheet && counts.base > 0 ? <span className="text-xs text-muted-foreground">{counts.attended} de {counts.base}</span> : undefined}>
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      {canAttendance && (
+        <AttendanceRequests
+          sessionId={session.id}
+          occursOn={occurrence.occurs_on}
+          refreshKey={sheetVersion}
+          onResolved={() => {
+            void reload();
+            router.refresh();
+          }}
+        />
+      )}
       {!sheet ? (
         <p className="text-sm text-muted-foreground">Cargando…</p>
       ) : rows.length === 0 ? (

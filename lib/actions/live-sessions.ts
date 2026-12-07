@@ -16,6 +16,8 @@ import { sanitizeSearch } from "@/lib/url-params";
 import { sanitizeEmailHtml } from "@/lib/email/html";
 import { CLASS_NOTE_MAX, noteToStore } from "@/lib/program/class-drawer";
 import { TASK_COLUMNS } from "@/lib/tasks/core";
+import { completeTasksFromAutomation } from "@/lib/tasks/complete-from-automation";
+import { attendanceRef } from "@/lib/notifications/row-actions";
 import type { ContactTasksPayload } from "@/lib/tasks/contact-section";
 import { fail as taskFail, success as taskSuccess, type TaskActionResult } from "@/lib/tasks/result";
 import type { TaskRow } from "@/lib/tasks/types";
@@ -111,7 +113,17 @@ export async function markAttendance(productId: string, sessionId: string, occur
   const ctx = await getPermissionAction("attendance.manage");
   if (!ctx || !UUID.test(sessionId) || !DATE.test(occursOn) || !UUID.test(contactId)) return NOT_ALLOWED;
   const res = await svcRpc<string>(ctx.supabase, "attendance_mark", { p_live_session_id: sessionId, p_occurs_on: occursOn, p_contact_id: contactId, p_source: "team" });
-  if (res.ok) refresh(productId);
+  if (res.ok) {
+    // Si el alumno había pedido la asistencia desde el portal, ese pedido (una tarea) queda resuelto. Nunca lanza.
+    await completeTasksFromAutomation(await createServiceClient(), {
+      workspaceId: ctx.workspace.id,
+      sourceRef: attendanceRef(sessionId, occursOn),
+      contactId,
+      origin: "attendance",
+      actor: { label: "Asistencia marcada" },
+    });
+    refresh(productId);
+  }
   return res;
 }
 
