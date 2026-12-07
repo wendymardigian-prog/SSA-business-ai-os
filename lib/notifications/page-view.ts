@@ -87,6 +87,7 @@ export function notificationVisual(entityType: string | null, type: string): { i
     case "conversation":
     case "sequence_enrollment":
     case "draft_queue":
+    case "community_post":
       return { icon: "message", hue: "green" };
     case "task":
       return { icon: "task", hue: "blue" };

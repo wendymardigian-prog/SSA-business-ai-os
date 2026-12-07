@@ -30,6 +30,23 @@ describe("acciones de cada aviso", () => {
     expect(links[1].label).toBe("Abrir contacto");
   });
 
+  it("un post de la comunidad abre el programa en su espacio y baja hasta el post", () => {
+    const meta = { product_id: SESSION, community_key: "principal", space_key: "general", program_item_id: null };
+    const [open] = notificationLinks({ entityType: "community_post", entityId: ID, metadata: meta }, undefined);
+    expect(open.label).toBe("Abrir post");
+    expect(open.href).toBe(`/dashboard/portal/${SESSION}?tab=comunidad&comunidad=principal&espacio=general&post=${ID}`);
+
+    const lesson = notificationLinks(
+      { entityType: "community_post", entityId: ID, metadata: { ...meta, space_key: "clases", program_item_id: CONTACT } },
+      { contactId: CONTACT },
+    );
+    expect(lesson[0].href).toBe(`/dashboard/portal/${SESSION}?tab=comunidad&comunidad=principal&clase=${CONTACT}&post=${ID}`);
+    expect(lesson[1].label).toBe("Abrir contacto");
+
+    const broken = notificationLinks({ entityType: "community_post", entityId: ID, metadata: { product_id: "x" } }, undefined);
+    expect(broken[0].href).toBe("/dashboard/portal");
+  });
+
   it("un tipo de entidad que no conoce dice «Abrir»", () => {
     expect(openLabel("otra_cosa")).toBe("Abrir");
     expect(openLabel(null)).toBe("Abrir");

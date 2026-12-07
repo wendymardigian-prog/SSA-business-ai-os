@@ -54,6 +54,7 @@ const OPEN_LABELS: Record<string, string> = {
   design_template: "Abrir plantilla",
   content_post: "Abrir pieza",
   draft_queue: "Abrir borradores",
+  community_post: "Abrir post",
 };
 
 export function openLabel(entityType: string | null): string {

@@ -3007,3 +3007,12 @@ Filtro por categoría, «Marcar esta página como leída» (todas en el ⋯), pa
 - **Los botones se cargan solo para la página visible y con la sesión** (`lib/notifications/related.ts`): lo que la RLS no deja ver no genera botón, y un fallo deja la fila sin botones. Las etiquetas y los links son puros (`lib/notifications/row-actions.ts`).
 - **Un pedido de asistencia es una tarea** `portal_att:<clase>:<día>` (la crea el portal): Confirmar = `attendance_mark` + completar la tarea; Rechazar = solo completarla (`resolveAttendanceRequest`, `attendance.manage`).
 - **`00552_attendance_request_notification`** (aditiva: un trigger sobre `tasks` que deja `attendance_requested` para quien tiene la tarea; nunca tumba el alta). Puede ir antes o después del deploy: **aplicada y registrada** el 7/12/2026 UTC (versión `20261207013458`), después de ensayarla en una transacción que se deshizo sola. La próxima libre es la `00553` (confirmar con `list_migrations` y las ramas locales).
+
+# Avisos al equipo por la comunidad del portal (00555, 7/12/2026)
+
+Un alumno publica, comenta, comenta una clase o reporta → aviso al equipo, en la categoría «Comunidad del portal». Detalle en [docs/portal-admin.md](docs/portal-admin.md) («Avisos al equipo por la comunidad»).
+
+- **Lo hacen dos triggers en la base**, no el portal: `portal_post_create` no se toca. Lo del equipo no avisa, y un fallo nunca frena el post (EXCEPTION WHEN OTHERS).
+- **A quién:** `community.reply` + el responsable del servicio del alumno (con `community.view`); reportes, `community.moderate`. Una fila por persona.
+- **`private.user_has_permission`** es la gemela por persona de `public.has_permission`: si cambia una, cambia la otra.
+- `00555_portal_community_notifications` (aditiva) puede ir antes o después del deploy. La próxima libre es la `00556` (confirmar con `list_migrations` y las ramas locales).

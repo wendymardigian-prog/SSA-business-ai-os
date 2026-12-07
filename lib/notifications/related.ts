@@ -36,6 +36,12 @@ async function safe<T>(label: string, run: () => PromiseLike<{ data: T | null; e
   }
 }
 
+/** El contacto que un aviso trae en su metadata (solo si es un uuid). */
+function metadataContact(it: Item): string | null {
+  const c = it.metadata.contact_id;
+  return typeof c === "string" && UUID.test(c) ? c : null;
+}
+
 export async function loadNotificationRelated(
   supabase: SupabaseClient<any>,
   workspaceId: string,
@@ -76,6 +82,10 @@ export async function loadNotificationRelated(
   // Solo los contactos que la persona ve: un link a una ficha que no puede abrir sería un 404.
   const contactIds = new Set<string>();
   for (const byId of found.values()) for (const v of byId.values()) if (v.contactId) contactIds.add(v.contactId);
+  // @plantilla-desde(servicios)
+  // La comunidad del portal: el alumno viaja en la metadata del aviso (00555).
+  for (const it of items) if (it.entityType === "community_post") { const c = metadataContact(it); if (c) contactIds.add(c); }
+  // @plantilla-hasta(servicios)
   const visible = new Set<string>();
   if (contactIds.size > 0) {
     const rows = await safe<Array<{ id: string }>>("contactos", () =>
@@ -89,6 +99,12 @@ export async function loadNotificationRelated(
     const rel: NotificationRelated = {};
     const hit = it.entityType && it.entityId ? found.get(it.entityType)?.get(it.entityId) : undefined;
     if (hit?.contactId && visible.has(hit.contactId)) rel.contactId = hit.contactId;
+    // @plantilla-desde(servicios)
+    if (it.entityType === "community_post") {
+      const c = metadataContact(it);
+      if (c && visible.has(c)) rel.contactId = c;
+    }
+    // @plantilla-hasta(servicios)
     // @plantilla-desde(servicios)
     if (it.entityType === "task" && hit?.open && hit.contactId && viewer.canMarkAttendance) {
       const ref = parseAttendanceRef(hit.attendanceRef);
