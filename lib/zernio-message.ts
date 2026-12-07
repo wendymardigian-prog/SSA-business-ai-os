@@ -40,6 +40,9 @@ export interface InboxMessage {
   sent_by_user_id: null;
   status: string;
   created_at: string;
+  /** Lo que Zernio sabe de la entrega y la lectura (00558). Instagram solo avisa la lectura. */
+  delivered_at: string | null;
+  read_at: string | null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -163,6 +166,8 @@ export function toInboxMessage(raw: unknown, conversationId: string): InboxMessa
     // razonable cuando no lo manda.
     status: asString(record.deliveryStatus) || "sent",
     created_at: created,
+    delivered_at: asString(record.deliveredAt) || null,
+    read_at: asString(record.readAt) || null,
   };
 }
 

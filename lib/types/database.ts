@@ -2823,6 +2823,8 @@ export interface Database {
           last_message_preview: string | null;
           /** Si el ultimo mensaje fue del contacto o nuestro (00262, lo mantiene un trigger). */
           last_message_direction: "inbound" | "outbound" | null;
+          /** Las tildes del ultimo mensaje si es nuestro (00558). Las mantiene la base. */
+          last_message_receipt: "delivered" | "read" | null;
           unread_count: number;
           is_automation_paused: boolean;
           /**
@@ -2886,6 +2888,7 @@ export interface Database {
           last_message_at?: string | null;
           last_message_preview?: string | null;
           last_message_direction?: "inbound" | "outbound" | null;
+          last_message_receipt?: "delivered" | "read" | null;
           unread_count?: number;
           is_automation_paused?: boolean;
           agent_enabled?: boolean | null;
@@ -2933,6 +2936,7 @@ export interface Database {
           last_message_at?: string | null;
           last_message_preview?: string | null;
           last_message_direction?: "inbound" | "outbound" | null;
+          last_message_receipt?: "delivered" | "read" | null;
           unread_count?: number;
           is_automation_paused?: boolean;
           agent_enabled?: boolean | null;
@@ -3029,6 +3033,10 @@ export interface Database {
           deleted_for_everyone_source: string | null;
           /** La persona que lo borro desde la bandeja (source = app). */
           deleted_for_everyone_by: string | null;
+          /** Cuando le llego a la persona (WhatsApp). Solo lo escribe record_message_receipts (00558). */
+          delivered_at: string | null;
+          /** Cuando lo leyo (o escucho la nota de voz). WhatsApp e Instagram (00558). */
+          read_at: string | null;
         };
         Insert: {
           id?: string;
@@ -8087,6 +8095,16 @@ export interface Database {
       };
       /** Registra un evento CALL de Evolution (00258, solo service_role). */
       /** Marca un mensaje de WhatsApp como borrado "para todos" (00356, solo service_role). Devuelve cuantas filas marco. */
+      record_message_receipts: {
+        Args: {
+          p_workspace_id: string;
+          p_channel_id: string;
+          p_platform_ids: string[];
+          p_kind: string;
+          p_at?: string;
+        };
+        Returns: number;
+      };
       mark_message_deleted_for_everyone: {
         Args: {
           p_workspace_id: string;

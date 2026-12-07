@@ -78,6 +78,10 @@ vi.mock("@/lib/agent/drafts/lifecycle", () => ({ discardPendingDrafts, supersede
 const markMessageDeletedForEveryone = vi.fn();
 vi.mock("@/lib/messages/revoke-inbound", () => ({ markMessageDeletedForEveryone }));
 
+// Las tildes (00558): guardar el aviso es una RPC; aca se prueba que la ruta la llame con lo correcto.
+const recordMessageReceipts = vi.fn();
+vi.mock("@/lib/messages/receipts-record", () => ({ recordMessageReceipts }));
+
 // Reconectar sin repetir (00544): lo de la base tiene sus propios tests; aca se prueba
 // que la ruta elija el camino correcto.
 const whatsappMessageAlreadyStored = vi.fn();
@@ -1088,5 +1092,54 @@ describe("webhook de Evolution: reconectar sin repetir ni perder (00544)", () =>
     db([channelRow({ connection_status: "connected" })]);
     await callRoute(post({ event: "connection.update", instance: INSTANCE, data: { state: "open" } }));
     expect(scheduleWhatsappGapSync).not.toHaveBeenCalled();
+  });
+});
+
+describe("webhook de Evolution: entregado y leido (00558)", () => {
+  it("un aviso de lectura marca el mensaje y no es un mensaje", async () => {
+    db();
+    const res = await callRoute(
+      post({
+        event: "MESSAGES_UPDATE",
+        instance: INSTANCE,
+        date_time: "2026-12-07T11:35:00.000Z",
+        data: { keyId: "wamid-1", remoteJid: "5491122223333@s.whatsapp.net", fromMe: true, status: "READ", messageId: "evo-db-id" },
+      }),
+    );
+    await runAfter();
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, queued: "receipts" });
+    expect(recordMessageReceipts).toHaveBeenCalledTimes(1);
+    expect(recordMessageReceipts).toHaveBeenCalledWith(expect.anything(), {
+      workspaceId: WS,
+      channelId: CHANNEL_ID,
+      platformIds: ["wamid-1"],
+      kind: "read",
+      at: "2026-12-07T11:35:00.000Z",
+    });
+    expect(claimWebhookEvent).not.toHaveBeenCalled();
+    expect(insertMessage).not.toHaveBeenCalled();
+    expect(upsertConversation).not.toHaveBeenCalled();
+    expect(runInboundAutomation).not.toHaveBeenCalled();
+    expect(maybeScheduleAgentTurn).not.toHaveBeenCalled();
+  });
+
+  it("un SERVER_ACK o un aviso de un mensaje del contacto se ignora", async () => {
+    db();
+    const res = await callRoute(
+      post({
+        event: "messages.update",
+        instance: INSTANCE,
+        data: [
+          { keyId: "a", remoteJid: "5491122223333@s.whatsapp.net", fromMe: true, status: "SERVER_ACK" },
+          { keyId: "b", remoteJid: "5491122223333@s.whatsapp.net", fromMe: false, status: "READ" },
+        ],
+      }),
+    );
+    await runAfter();
+    expect(await res.json()).toEqual({ ok: true, skipped: "aviso sin entrega ni lectura" });
+    expect(recordMessageReceipts).not.toHaveBeenCalled();
+    expect(insertMessage).not.toHaveBeenCalled();
   });
 });

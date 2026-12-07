@@ -65,6 +65,8 @@ import {
 } from "@/lib/channels/zernio-account-events";
 import { fallbackContactName } from "@/lib/contacts/anonymous";
 import { readTextCapped } from "@/lib/http/read-capped";
+import { receiptTime, zernioReceiptKind, type ReceiptKind } from "@/lib/messages/receipts";
+import { recordMessageReceipts } from "@/lib/messages/receipts-record";
 
 // ── Zernio API webhook payload ───────────────────────────────────────────────
 
@@ -226,6 +228,12 @@ async function handleWebhook(request: NextRequest) {
   // eco `message.sent`, que tambien la crea.
   if (parsed.event === "conversation.started") {
     return handleConversationStartedWebhook(parsed as ConversationStartedPayload, body, signature, eventId);
+  }
+
+  // Que un mensaje nuestro le llego o lo leyo (00558, las tildes de la bandeja). No es un mensaje.
+  const receiptKind = zernioReceiptKind(parsed.event);
+  if (receiptKind) {
+    return handleReceiptWebhook(parsed as ReceiptWebhookPayload, receiptKind, body, signature);
   }
 
   // Una reaccion del contacto (A3): se guarda aparte, no es un mensaje.
@@ -764,6 +772,59 @@ async function handleMessageSentWebhook(
   });
 
   return NextResponse.json({ ok: true, queued: true });
+}
+
+interface ReceiptWebhookPayload {
+  event: "message.delivered" | "message.read";
+  message?: { id?: string; platformMessageId?: string; direction?: string } | null;
+  /** Cuando la plataforma dio el aviso. */
+  statusAt?: string;
+  account?: { id?: string } | null;
+}
+
+/**
+ * Un aviso de entrega o lectura de un mensaje nuestro (00558). Valida la firma como
+ * los demas y marca la fila; no pasa por `claimWebhookEvent` porque es idempotente
+ * (la base solo avanza y no escribe si no cambia nada). Nunca dispara nada.
+ */
+async function handleReceiptWebhook(
+  payload: ReceiptWebhookPayload,
+  kind: ReceiptKind,
+  rawBody: string,
+  signature: string | null
+) {
+  const accountId = payload.account?.id;
+  const message = payload.message;
+  if (!accountId || !message) return NextResponse.json({ ok: true, skipped: "aviso ilegible" });
+  if (message.direction && message.direction !== "outgoing" && message.direction !== "outbound") {
+    return NextResponse.json({ ok: true, skipped: "aviso de un mensaje entrante" });
+  }
+
+  const supabase = await createServiceClient();
+  const { data: channel } = await supabase
+    .from("channels")
+    .select("id, workspace_id, platform, late_account_id")
+    .eq("late_account_id", accountId)
+    .eq("is_active", true)
+    .single();
+  if (!channel) {
+    return NextResponse.json({ error: "Invalid signature" }, { status: 401 }); // igual que una firma mala: no revela qué cuentas existen
+  }
+  const secret = await resolveWebhookSecret(supabase, channel);
+  if (!secret) {
+    console.error(`[webhook] el workspace ${channel.workspace_id} no tiene el secreto en Vault; no puedo validar la firma`);
+    return NextResponse.json({ error: "Webhook sin secreto configurado" }, { status: 401 });
+  }
+  if (!verifyWebhookSignature(secret, rawBody, signature)) {
+    return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+  }
+
+  const ids = [message.id, message.platformMessageId].filter((id): id is string => typeof id === "string" && id.length > 0);
+  const at = receiptTime(payload.statusAt);
+  after(async () => {
+    await recordMessageReceipts(supabase, { workspaceId: channel.workspace_id, channelId: channel.id, platformIds: ids, kind, at });
+  });
+  return NextResponse.json({ ok: true, queued: "receipt" });
 }
 
 interface ReactionWebhookPayload {

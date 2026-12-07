@@ -155,7 +155,7 @@ export async function GET(request: NextRequest) {
     const idList = platformIds.map((id) => `"${id.replace(/["\\]/g, "")}"`).join(",");
     const { data: local, error: localError } = await supabase
       .from("messages")
-      .select("id, platform_message_id, platform_native_message_id, attachments, transcript, transcript_status, transcript_error, media_description, origin_context")
+      .select("id, platform_message_id, platform_native_message_id, attachments, transcript, transcript_status, transcript_error, media_description, origin_context, delivered_at, read_at")
       .eq("conversation_id", conversationId)
       .or(`platform_message_id.in.(${idList}),platform_native_message_id.in.(${idList})`);
 

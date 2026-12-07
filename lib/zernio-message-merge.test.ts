@@ -22,6 +22,8 @@ const fromZernio = (over: Partial<InboxMessage> = {}): InboxMessage => ({
   sent_by_user_id: null,
   status: "delivered",
   created_at: "2026-09-28T12:00:00.000Z",
+  delivered_at: null,
+  read_at: null,
   ...over,
 });
 
@@ -198,5 +200,22 @@ describe("withLocalFailedSends (00262)", () => {
     const thread = [msg("z1", "2026-10-23T21:54:00Z")];
     expect(withLocalFailedSends(thread, [])).toBe(thread);
     expect(withLocalFailedSends(thread, [msg("z1", "2026-10-23T21:54:00Z")])).toBe(thread);
+  });
+});
+
+describe("mergeThreadWithLocal: entregado y leido (00558)", () => {
+  it("gana lo que avisaron los webhooks y, si no hay, queda lo de Zernio", () => {
+    const thread = [
+      fromZernio({ id: "a", platform_message_id: "a", direction: "outbound", read_at: "2026-12-07T10:00:00Z" }),
+      fromZernio({ id: "b", platform_message_id: "b", direction: "outbound", read_at: null }),
+    ];
+    const local = [
+      localRow({ id: "m-a", platform_message_id: "a", read_at: null }),
+      localRow({ id: "m-b", platform_message_id: "b", read_at: "2026-12-07T11:00:00Z", delivered_at: "2026-12-07T10:59:00Z" }),
+    ];
+    const [a, b] = mergeThreadWithLocal(thread, local);
+    expect(a.read_at).toBe("2026-12-07T10:00:00Z");
+    expect(b.read_at).toBe("2026-12-07T11:00:00Z");
+    expect(b.delivered_at).toBe("2026-12-07T10:59:00Z");
   });
 });

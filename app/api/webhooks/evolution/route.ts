@@ -7,6 +7,7 @@
  * - call: una llamada (00258)
  * - group-participants.update: alguien entro o salio de un grupo (Grupos de WhatsApp, 00280)
  * - messages.delete / messages.edited: un mensaje se borro "para todos" (00356; ver lib/messages/revoke.ts)
+ * - messages.update: un mensaje nuestro le llego o lo leyo (00558; ver lib/messages/receipts.ts)
  *
  * Autenticacion: esta URL es publica, asi que se exige el header
  * x-webhook-token, el mismo que se configura al crear la instancia
@@ -44,6 +45,8 @@ import { handleWhatsappReaction, parseBaileysReaction } from "@/lib/messages/rea
 import { parseBaileysPollVote } from "@/lib/messages/poll-votes";
 import { parseWhatsappRevoke, protocolMessageOf, revokeSource } from "@/lib/messages/revoke";
 import { markMessageDeletedForEveryone } from "@/lib/messages/revoke-inbound";
+import { groupReceipts, parseEvolutionReceipts, receiptTime } from "@/lib/messages/receipts";
+import { recordMessageReceipts } from "@/lib/messages/receipts-record";
 import { withKnownLid } from "@/lib/whatsapp-known-lid";
 import { groupJidOfMessage, parseGroupParticipantsEvent, parseGroupsUpdateEvent } from "@/lib/whatsapp-groups/parse";
 import { ensureInboxGroup, handleGroupMessage, handleGroupParticipants, handleGroupsUpdate } from "@/lib/whatsapp-groups/inbound";
@@ -75,6 +78,8 @@ import { scheduleWhatsappGapSync } from "@/lib/whatsapp-history/gap-sync";
 interface EvolutionPayload {
   event?: string;
   instance?: string;
+  /** La hora del aviso (Evolution la pone en todos los eventos). */
+  date_time?: string;
   data?: {
     key?: WhatsappMessageKey & { fromMe?: boolean; id?: string };
     pushName?: string;
@@ -211,6 +216,23 @@ async function handleWebhook(request: NextRequest) {
       }
     });
     return NextResponse.json({ ok: true, queued: "groups-update" });
+  }
+
+  // Que un mensaje nuestro le llego o lo leyo (00558, las tildes de la bandeja). No es un mensaje: solo marca la fila,
+  // sin automatizaciones ni agente. Es idempotente (la base solo avanza), asi que no pasa por `claimWebhookEvent`.
+  if (event === "messages.update") {
+    const receipts = parseEvolutionReceipts(payload.data);
+    if (receipts.length === 0) return NextResponse.json({ ok: true, skipped: "aviso sin entrega ni lectura" });
+    const at = receiptTime(payload.date_time);
+    after(async () => {
+      const groups = groupReceipts(receipts);
+      for (const kind of ["delivered", "read"] as const) {
+        const ids = groups[kind];
+        if (!ids?.length) continue;
+        await recordMessageReceipts(supabase, { workspaceId: channel.workspace_id, channelId: channel.id, platformIds: ids, kind, at });
+      }
+    });
+    return NextResponse.json({ ok: true, queued: "receipts" });
   }
 
   // Un mensaje borrado "para todos" (00356). No es un mensaje: marca la fila borrada y el camino termina aca. En la

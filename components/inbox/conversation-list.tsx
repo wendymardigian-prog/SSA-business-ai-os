@@ -36,6 +36,8 @@ import { DeleteDialog } from "@/components/trash/delete-dialog";
 import { PersonAvatar } from "@/components/ui/person-avatar";
 import { Tip } from "@/components/ui/tooltip";
 import { conversationListPreview, EMPTY_PREVIEW } from "@/lib/inbox/last-message";
+import { listReceiptState } from "@/lib/inbox/receipt-state";
+import { MessageReceipt } from "@/components/inbox/message-receipt";
 import { listTimeLabel } from "@/lib/inbox/day-label";
 import { useViewerTimezone } from "@/components/dashboard-chrome";
 import type { PendingDraftCounts } from "@/lib/agent/drafts/pending-count";
@@ -408,8 +410,10 @@ export function ConversationList({
                 <div className="flex items-center justify-between">
                   {/* 00262: el ultimo mensaje de la conversacion, sea del
                       contacto o nuestro ("Vos: ..."). */}
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                    {conversationListPreview(conversation)}
+                  <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                    {/* 00558: si el ultimo es nuestro, si le llego o lo leyo. */}
+                    {listReceiptState(conversation) && <MessageReceipt state={listReceiptState(conversation)!} />}
+                    <span className="truncate">{conversationListPreview(conversation)}</span>
                   </p>
                   {/* F11: el agente no pudo entender lo que llego y no
                       respondio. Hay un lead esperando a una persona, asi que va
