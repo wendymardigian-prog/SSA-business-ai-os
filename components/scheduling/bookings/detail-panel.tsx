@@ -867,7 +867,7 @@ export function BookingDetailPanel({
                   <p className="text-xs text-muted-foreground" id="bk-location-kind">
                     Dónde
                   </p>
-                  <div role="radiogroup" aria-labelledby="bk-location-kind" className="mb-2 mt-1 inline-flex rounded-lg border border-border p-0.5 text-xs">
+                  <div role="radiogroup" aria-labelledby="bk-location-kind" className="mb-2 mt-1 flex w-fit rounded-lg border border-border p-0.5 text-xs">
                     {(
                       [
                         { kind: "google_meet", label: "Google Meet" },
