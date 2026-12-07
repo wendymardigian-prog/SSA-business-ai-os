@@ -142,6 +142,11 @@ export function parseRoundRobin(value: unknown): RoundRobinSettings | null {
   };
 }
 
+/** Todos los participantes de la columna (activos o no); vacío si no es un rotatorio válido. */
+export function roundRobinParticipantIds(value: unknown): string[] {
+  return parseRoundRobin(value)?.participants.map((p) => p.user_id) ?? [];
+}
+
 export function activeParticipants(settings: RoundRobinSettings): RoundRobinParticipant[] {
   return settings.participants.filter((p) => p.active);
 }

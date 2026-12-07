@@ -15,11 +15,12 @@ export interface EventCalendarSettings {
   conflict_calendar_ids: string[] | null;
 }
 
-export function settingsForHost<T extends EventCalendarSettings & { owner_user_id: string }>(
+export function settingsForHost<T extends EventCalendarSettings & { owner_user_id: string | null }>(
   event: T,
   hostUserId: string,
 ): EventCalendarSettings {
-  if (hostUserId === event.owner_user_id) {
+  // Un rotatorio (sin dueño, 00557) usa siempre los valores de cada participante.
+  if (event.owner_user_id && hostUserId === event.owner_user_id) {
     return {
       schedule_id: event.schedule_id,
       destination_calendar_id: event.destination_calendar_id,

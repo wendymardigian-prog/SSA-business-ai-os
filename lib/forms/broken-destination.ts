@@ -149,16 +149,22 @@ export async function loadEndEvents(service: Db, workspaceId: string, ids: strin
     loadPublicBaseUrl(service, workspaceId),
   ]);
   if (error) throw new Error(`no pude leer los eventos: ${error.code ?? "?"}`);
-  const owners = [...new Set((events ?? []).map((e) => e.owner_user_id).filter(Boolean))];
-  const { data: profiles, error: pErr } = owners.length
-    ? await service.from("scheduling_profiles").select("user_id, username, is_active").eq("workspace_id", workspaceId).in("user_id", owners)
-    : { data: [], error: null };
+  const owners = [...new Set((events ?? []).map((e) => e.owner_user_id).filter((id): id is string => Boolean(id)))];
+  const [{ data: profiles, error: pErr }, { data: ws }] = await Promise.all([
+    owners.length
+      ? service.from("scheduling_profiles").select("user_id, username, is_active").eq("workspace_id", workspaceId).in("user_id", owners)
+      : Promise.resolve({ data: [] as Array<{ user_id: string; username: string; is_active: boolean }>, error: null }),
+    service.from("workspaces").select("scheduling_username").eq("id", workspaceId).maybeSingle(),
+  ]);
   if (pErr) throw new Error(`no pude leer los perfiles de agenda: ${pErr.code ?? "?"}`);
   const byUser = new Map((profiles ?? []).map((p) => [p.user_id, p]));
+  // Un rotatorio (sin dueño, 00557) se abre con el usuario del negocio.
+  const businessUsername = (ws as { scheduling_username?: string | null } | null)?.scheduling_username?.trim() || null;
   for (const e of events ?? []) {
-    const profile = byUser.get(e.owner_user_id);
-    const open = !e.deleted_at && !e.is_internal && (e.status === "active" || e.status === "hidden") && profile?.is_active && profile.username?.trim();
-    out.set(e.id, { id: e.id, name: e.title, url: open ? eventPublicUrl(base, profile!.username!.trim(), e.slug) : null });
+    const profile = e.owner_user_id ? byUser.get(e.owner_user_id) : null;
+    const username = e.owner_user_id ? (profile?.is_active ? profile.username?.trim() || null : null) : businessUsername;
+    const open = !e.deleted_at && !e.is_internal && (e.status === "active" || e.status === "hidden") && !!username;
+    out.set(e.id, { id: e.id, name: e.title, url: open ? eventPublicUrl(base, username!, e.slug) : null });
   }
   return out;
 }

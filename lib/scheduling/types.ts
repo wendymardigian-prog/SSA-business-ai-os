@@ -132,7 +132,9 @@ export interface UnavailableMessages {
  */
 export interface EventType {
   id: string;
-  owner_user_id: string;
+  /** Vacío en los eventos rotatorios del negocio (00557). */
+  owner_user_id: string | null;
+  scheduling_type?: "individual" | "round_robin" | "collective";
   category_id?: string;
   title: string;
   slug: string;

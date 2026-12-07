@@ -15,12 +15,14 @@ export async function loadLinkDestinations(ctx: PermissionContext): Promise<Piec
 
   const loadEvents = async (): Promise<PieceLinkDestination[]> => {
     if (!ctx.can("scheduling.use") && !ctx.can("bookings.view")) return [];
-    const [events, profiles] = await Promise.all([
+    const [events, profiles, business] = await Promise.all([
       listEventTypes(ctx.supabase, workspaceId),
       ctx.supabase.from("scheduling_profiles").select("user_id, username, display_name, is_active").eq("workspace_id", workspaceId),
+      ctx.supabase.from("workspaces").select("name, scheduling_username").eq("id", workspaceId).maybeSingle(),
     ]);
     if (profiles.error) throw new Error(`no pude leer los perfiles de agenda: ${profiles.error.message}`);
-    return buildEventDestinations({ events, profiles: profiles.data ?? [], base });
+    const ws = business.data as { name?: string | null; scheduling_username?: string | null } | null;
+    return buildEventDestinations({ events, profiles: profiles.data ?? [], base, businessUsername: ws?.scheduling_username ?? null, businessName: ws?.name ?? null });
   };
 
   const formsPromise = ctx.can("forms.view") ? loadFormLinkDestinations(ctx.supabase, workspaceId, base) : Promise.resolve([]); // @plantilla-quitar(formularios)

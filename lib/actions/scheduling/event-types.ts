@@ -35,6 +35,9 @@ import { isUserBookable } from "@/lib/scheduling/bookable";
 import { hostChangeBlocker, hostChangeError } from "@/lib/scheduling/host-change";
 import { getWorkspaceMembers } from "@/lib/workspace-members";
 import { alertFormsUsingEvent } from "@/lib/forms/broken-destination"; // @plantilla-quitar(formularios)
+import { canEditEvent, editEventDeniedMessage, isRoundRobinRow } from "@/lib/scheduling/event-access";
+import { roundRobinActivationChecklist } from "@/lib/scheduling/event-validation";
+import { loadRoundRobinTarget, loadCandidates } from "@/lib/scheduling/round-robin/engine";
 
 /**
  * Eventos (F16 a F22). Crear pide lo minimo y completa el resto con lo que la
@@ -52,9 +55,7 @@ async function ownerOf(eventId: string): Promise<{ ctx: PermissionContext; row: 
   if (!ctx) return { error: "No tenes permiso para tener una agenda" };
   const row = await getEventType(ctx.supabase, eventId);
   if (!row || row.workspace_id !== ctx.workspace.id) return { error: "No encontré ese evento" };
-  if (row.owner_user_id !== ctx.user.id && !ctx.can("scheduling.manage_others")) {
-    return { error: "No tenes permiso para editar eventos de otra persona" };
-  }
+  if (!canEditEvent((k) => ctx.can(k as never), ctx.user.id, row)) return { error: editEventDeniedMessage(row) };
   return { ctx, row };
 }
 
@@ -245,6 +246,8 @@ export async function saveEventAvailability(input: {
   const owned = await ownerOf(input.eventId);
   if ("error" in owned) return { ok: false, error: owned.error };
   const { ctx, row } = owned;
+  // Un rotatorio no elige horario ni calendarios: cada participante usa los suyos (00557).
+  if (!row.owner_user_id) return { ok: false, error: "En un evento rotatorio cada persona usa su propio horario y sus calendarios." };
 
   if (input.scheduleId) {
     const schedules = await listSchedules(ctx.supabase, ctx.workspace.id, row.owner_user_id);
@@ -387,7 +390,11 @@ export async function duplicateEventType(eventId: string): Promise<EventActionRe
   if ("error" in owned) return { ok: false, error: owned.error };
   const { ctx, row } = owned;
 
-  const siblings = await listEventTypes(ctx.supabase, ctx.workspace.id, { ownerUserId: row.owner_user_id });
+  // Un rotatorio se copia con su reparto, entre los rotatorios del negocio.
+  const roundRobin = isRoundRobinRow(row);
+  const siblings = roundRobin
+    ? (await listEventTypes(ctx.supabase, ctx.workspace.id)).filter((e) => !e.owner_user_id)
+    : await listEventTypes(ctx.supabase, ctx.workspace.id, { ownerUserId: row.owner_user_id });
   const slug = nextCopySlug(row.slug, siblings.map((e) => e.slug));
 
   const { data, error } = await ctx.supabase
@@ -395,6 +402,7 @@ export async function duplicateEventType(eventId: string): Promise<EventActionRe
     .insert({
       workspace_id: row.workspace_id,
       owner_user_id: row.owner_user_id,
+      ...(roundRobin ? { scheduling_type: "round_robin" as const, round_robin: row.round_robin } : {}),
       category_id: row.category_id,
       title: `${row.title} (copia)`.slice(0, 120),
       slug,
@@ -475,6 +483,7 @@ export async function changeEventHost(input: { eventId: string; newHostUserId: s
   const owned = await ownerOf(input.eventId);
   if ("error" in owned) return { ok: false, error: owned.error };
   const { ctx, row } = owned;
+  if (!row.owner_user_id) return { ok: false, error: "Un evento rotatorio no tiene anfitrión: las reuniones se reparten." };
   if (!ctx.can("scheduling.manage_others")) return { ok: false, error: "No tenés permiso para cambiar el anfitrión de un evento" };
 
   const newHost = (await getWorkspaceMembers(ctx.workspace.id)).find((m) => m.userId === input.newHostUserId);
@@ -502,7 +511,7 @@ export async function changeEventHost(input: { eventId: string; newHostUserId: s
   const { data, error } = await service.rpc("change_event_type_host", {
     p_workspace_id: ctx.workspace.id,
     p_event_type_id: row.id,
-    p_expected_host_id: row.owner_user_id,
+    p_expected_host_id: row.owner_user_id!,
     p_new_host_id: input.newHostUserId,
   });
   if (error) {
@@ -531,15 +540,17 @@ export async function changeEventHost(input: { eventId: string; newHostUserId: s
 
 /** El contexto del chequeo "Listo para activar" (F18), leido de la base. */
 async function activationContext(ctx: PermissionContext, row: NonNullable<Awaited<ReturnType<typeof getEventType>>>) {
+  if (!row.owner_user_id) return roundRobinActivation(ctx, row);
+  const ownerId = row.owner_user_id;
   // Las cuentas de Google de otra persona: solo su estado, leido por el
   // servidor (la RLS se las muestra solo a Owner y Admin; quien llega aca ya
   // paso \`ownerOf\`, o sea es el dueno o gestiona agendas de otros).
-  const connectionsDb = row.owner_user_id === ctx.user.id ? ctx.supabase : await createServiceClient();
+  const connectionsDb = ownerId === ctx.user.id ? ctx.supabase : await createServiceClient();
   const [profile, schedules, calendars, connections, flowsResult] = await Promise.all([
-    getProfileForUser(ctx.supabase, ctx.workspace.id, row.owner_user_id),
-    listSchedules(ctx.supabase, ctx.workspace.id, row.owner_user_id),
-    listUserCalendars(ctx.supabase, ctx.workspace.id, row.owner_user_id),
-    listCalendarConnections(connectionsDb, ctx.workspace.id, row.owner_user_id),
+    getProfileForUser(ctx.supabase, ctx.workspace.id, ownerId),
+    listSchedules(ctx.supabase, ctx.workspace.id, ownerId),
+    listUserCalendars(ctx.supabase, ctx.workspace.id, ownerId),
+    listCalendarConnections(connectionsDb, ctx.workspace.id, ownerId),
     ctx.supabase.from("flows").select("id, status").eq("event_type_id", row.id).eq("status", "published"),
   ]);
 
@@ -565,6 +576,22 @@ async function activationContext(ctx: PermissionContext, row: NonNullable<Awaite
       ? { name: resolved.destination.name, provider: "google", writable: resolved.destination.access_role === "owner" || resolved.destination.access_role === "writer" }
       : null,
     formValid: fields.ok,
+    enabledFlows: (flowsResult.data ?? []).length,
+  });
+}
+
+/** La lista «Listo para activar» de un rotatorio (00557). */
+async function roundRobinActivation(ctx: PermissionContext, row: NonNullable<Awaited<ReturnType<typeof getEventType>>>) {
+  const service = await createServiceClient();
+  const target = await loadRoundRobinTarget(service, row);
+  const [candidates, flowsResult] = await Promise.all([
+    target ? loadCandidates(service, target) : Promise.resolve({ candidates: [] }),
+    ctx.supabase.from("flows").select("id, status").eq("event_type_id", row.id).eq("status", "published"),
+  ]);
+  return roundRobinActivationChecklist(toEventType(row), {
+    businessUsername: (ctx.workspace as { scheduling_username?: string | null }).scheduling_username ?? null,
+    receiving: candidates.candidates.length,
+    formValid: validateBookingFields(row.booking_fields).ok,
     enabledFlows: (flowsResult.data ?? []).length,
   });
 }

@@ -56,7 +56,7 @@ export async function loadManualBookingOptions(
     hostNames(workspaceId),
     loadConfirmationConfigs(service, workspaceId),
   ]);
-  const meet = await loadMeetContext(service, workspaceId, [...names.keys(), ...events.map((e) => e.owner_user_id)]);
+  const meet = await loadMeetContext(service, workspaceId, [...names.keys(), ...events.map((e) => e.owner_user_id).filter((id): id is string => !!id)]);
   const rows = categories.map(toCategoryRow);
   return {
     events: manualEventOptions(events, rows, names, meet),

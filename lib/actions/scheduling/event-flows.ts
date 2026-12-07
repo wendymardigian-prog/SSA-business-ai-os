@@ -5,6 +5,7 @@ import { canvasDraftBlock, recordStepEditorVersion } from "@/lib/flows/step-edit
 import { parseTriggerOnlyIfInput } from "@/lib/flow-engine/trigger-only-if-types";
 import { revalidatePath } from "next/cache";
 import { getAnyPermissionAction, type PermissionContext } from "@/lib/auth/guards";
+import { canEditEvent } from "@/lib/scheduling/event-access";
 import { createServiceClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
 import type { Json } from "@/lib/types/database";
@@ -71,15 +72,16 @@ async function ownedFlow(flowId: string): Promise<OwnedFlow> {
   // El flujo es del evento: lo toca quien puede editar ese evento (su dueño, o
   // quien gestiona agendas de otros), igual que \`ownerOf\` en event-types.ts.
   // Sin esto, cualquiera con la agenda prendía o editaba los flujos de otro.
+  // Un rotatorio (00557) pide scheduling.team_events (event-access.ts).
   const { data: event } = await ctx.supabase
     .from("event_types")
-    .select("owner_user_id")
+    .select("owner_user_id, scheduling_type")
     .eq("id", found.flow.event_type_id)
     .is("deleted_at", null)
     .maybeSingle();
   if (!event) return { error: "No encontré ese flujo." };
-  if (event.owner_user_id !== ctx.user.id && !ctx.can("scheduling.manage_others")) {
-    return { error: "No tenés permiso para tocar los flujos de un evento de otra persona." };
+  if (!canEditEvent((k) => ctx.can(k as never), ctx.user.id, event)) {
+    return { error: event.owner_user_id ? "No tenés permiso para tocar los flujos de un evento de otra persona." : "No tenés permiso para tocar los flujos de los eventos rotatorios." };
   }
   return { ctx, found, db: ctx.supabase, path: `${PATH}/${found.flow.event_type_id}` };
 }

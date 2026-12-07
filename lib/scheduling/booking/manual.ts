@@ -32,6 +32,9 @@ import { syncRelativeJobs } from "@/lib/scheduling/automation/relative";
 import { canHostCreateMeet } from "@/lib/scheduling/data/meet-availability";
 import type { ManualBookingPlan } from "./manual-input";
 import { suggestNextSlots } from "@/lib/scheduling/next-slots";
+import { isRoundRobinEvent } from "@/lib/scheduling/round-robin/engine";
+import { pickManualRoundRobinHost } from "@/lib/scheduling/round-robin/manual";
+import type { RoundRobinMeta } from "@/lib/scheduling/round-robin/reason";
 
 type Db = SupabaseClient<Database>;
 type EventRow = Database["public"]["Tables"]["event_types"]["Row"];
@@ -144,6 +147,7 @@ export async function createManualBooking(
   let event: EventRow | null = null;
   let hostUserId: string;
   let categoryId: string | null;
+  let roundRobinMeta: RoundRobinMeta | null = null;
   if (plan.eventTypeId) {
     const { data } = await service
       .from("event_types")
@@ -155,7 +159,22 @@ export async function createManualBooking(
       .maybeSingle();
     if (!data) return { ok: false, error: "No encontré ese evento." };
     event = data as EventRow;
-    hostUserId = event.owner_user_id;
+    if (isRoundRobinEvent(event)) {
+      // Rotatorio (00557): le toca a quien diga el reparto, o a quien se eligió a mano (RR-10).
+      const picked = await pickManualRoundRobinHost(service, event, {
+        startUtc: plan.startUtc,
+        endUtc: plan.endUtc,
+        contactId: plan.contactId,
+        chosenHost: plan.hostUserId ?? null,
+        now,
+      });
+      if (!picked.ok) return { ok: false, error: picked.error };
+      hostUserId = picked.hostUserId;
+      roundRobinMeta = picked.meta;
+    } else {
+      if (!event.owner_user_id) return { ok: false, error: "No encontré ese evento." };
+      hostUserId = event.owner_user_id;
+    }
     categoryId = event.category_id;
   } else {
     hostUserId = plan.hostUserId ?? input.actorUserId;
@@ -243,7 +262,11 @@ export async function createManualBooking(
     p_created_by: input.actorUserId,
     p_contact_id: plan.contactId,
     // `without_event`: lo que mira el filtro de los flujos de "Reuniones sin evento".
-    p_metadata: { ...(event.is_internal ? { quick: true, without_event: true } : { quick: true }), ...(input.extraMetadata ?? {}) } as unknown as Json,
+    p_metadata: {
+      ...(event.is_internal ? { quick: true, without_event: true } : { quick: true }),
+      ...(roundRobinMeta ? { round_robin: roundRobinMeta } : {}),
+      ...(input.extraMetadata ?? {}),
+    } as unknown as Json,
   });
 
   if (error) {

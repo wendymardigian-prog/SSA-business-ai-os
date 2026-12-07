@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { ConfigShell } from "./config-shell";
@@ -35,6 +35,7 @@ export function ProfileSettingsView({
   initial,
   exists,
   publicBase,
+  businessSection = null,
 }: {
   targetUserId: string;
   isSelf: boolean;
@@ -46,6 +47,8 @@ export function ProfileSettingsView({
   initial: ProfileForm;
   exists: boolean;
   publicBase: string;
+  /** El usuario de agenda del negocio (00557), para quien puede crear eventos rotatorios. */
+  businessSection?: ReactNode;
 }) {
   const router = useRouter();
   const [form, setForm] = useState<ProfileForm>(initial);
@@ -276,6 +279,8 @@ export function ProfileSettingsView({
           </label>
         </section>
       )}
+
+      {businessSection}
 
       <ConfirmDialog
         open={confirmLinks !== null}

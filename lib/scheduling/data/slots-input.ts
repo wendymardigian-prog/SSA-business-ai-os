@@ -45,12 +45,45 @@ export type SlotsInputResult =
   | { ok: true; input: SlotsInput; context: SlotsContext }
   | { ok: false; reason: "not_found" | "temporarily_unavailable"; detail?: NotBookableReason | string };
 
+type EventRow = Database["public"]["Tables"]["event_types"]["Row"];
+type ProfileRow = Database["public"]["Tables"]["scheduling_profiles"]["Row"];
+
+/** Lo que hace falta del negocio para mostrar un evento rotatorio (00557). */
+export interface BusinessHost {
+  id: string;
+  name: string;
+  timezone: string;
+  scheduling_username: string | null;
+  brand_name: string | null;
+  brand_logo_path: string | null;
+  brand_color: string | null;
+}
+
+/**
+ * El evento de un link público. Un evento personal trae el perfil de su dueño; uno rotatorio
+ * (del negocio, sin dueño) trae el negocio: quién atiende se decide recién al reservar.
+ */
+export type PublicEventTarget =
+  | { kind: "individual"; event: EventRow; profile: ProfileRow }
+  | { kind: "round_robin"; event: EventRow; business: BusinessHost };
+
+const BUSINESS_COLUMNS = "id, name, timezone, scheduling_username, brand_name, brand_logo_path, brand_color";
+
+export async function loadBusinessHost(service: Db, workspaceId: string): Promise<BusinessHost | null> {
+  const { data } = await service.from("workspaces").select(BUSINESS_COLUMNS).eq("id", workspaceId).maybeSingle();
+  if (!data) return null;
+  const w = data as unknown as BusinessHost;
+  return { ...w, timezone: w.timezone || "UTC" };
+}
+
+/** El usuario y el nombre que van en el link y en la tarjeta. */
+export function targetLinkOwner(target: PublicEventTarget): { username: string; displayName: string } {
+  if (target.kind === "individual") return { username: target.profile.username, displayName: target.profile.display_name };
+  return { username: target.business.scheduling_username ?? "", displayName: target.business.brand_name?.trim() || target.business.name };
+}
+
 /** El evento publico por usuario y slug, con service role (no hay policy anon). */
-export async function findPublicEvent(
-  service: Db,
-  username: string,
-  slug: string,
-): Promise<{ event: Database["public"]["Tables"]["event_types"]["Row"]; profile: Database["public"]["Tables"]["scheduling_profiles"]["Row"] } | null> {
+export async function findPublicEvent(service: Db, username: string, slug: string): Promise<PublicEventTarget | null> {
   const { data: profile } = await service
     .from("scheduling_profiles")
     .select("*")
@@ -69,18 +102,38 @@ export async function findPublicEvent(
     // Un evento real en este link le gana a un link anterior (aunque este inactivo).
     if (event) {
       // Activo u oculto: el oculto se llega con el link directo. Inactivo = 404.
-      return profile.is_active && event.status !== "inactive" ? { event, profile } : null;
+      return profile.is_active && event.status !== "inactive" ? { kind: "individual", event, profile } : null;
+    }
+  } else {
+    // El usuario del negocio (00557): sus eventos rotatorios.
+    const { data: ws } = await service.from("workspaces").select("id").eq("scheduling_username", username.toLowerCase()).maybeSingle();
+    if (ws) {
+      const { data: event } = await service
+        .from("event_types")
+        .select("*")
+        .eq("workspace_id", ws.id)
+        .is("owner_user_id", null)
+        .eq("slug", slug.toLowerCase())
+        .is("deleted_at", null)
+        .maybeSingle();
+      if (event) return event.status !== "inactive" ? roundRobinTarget(service, event) : null;
     }
   }
   return findMovedEvent(service, username, slug);
 }
 
+async function roundRobinTarget(service: Db, event: EventRow): Promise<PublicEventTarget | null> {
+  const business = await loadBusinessHost(service, event.workspace_id);
+  if (!business || !business.scheduling_username) return null;
+  return { kind: "round_robin", event, business };
+}
+
 /**
- * El link que tenia un evento antes de cambiar de anfitrion (00290). Abre el evento
- * con su anfitrion y su slug de HOY: quien tenia el link guardado no se entera, y
- * las rutas publicas funcionan sin saber del cambio.
+ * El link que tenia un evento antes de cambiar de anfitrion (00290) o de usuario del negocio
+ * (00557). Abre el evento con su link de HOY: quien tenia el link guardado no se entera, y las
+ * rutas publicas funcionan sin saber del cambio.
  */
-async function findMovedEvent(service: Db, username: string, slug: string) {
+async function findMovedEvent(service: Db, username: string, slug: string): Promise<PublicEventTarget | null> {
   const { data: moved } = await service
     .from("event_type_moved_links")
     .select("event_type_id")
@@ -91,6 +144,7 @@ async function findMovedEvent(service: Db, username: string, slug: string) {
 
   const { data: event } = await service.from("event_types").select("*").eq("id", moved.event_type_id).is("deleted_at", null).maybeSingle();
   if (!event || event.status === "inactive") return null;
+  if (!event.owner_user_id) return roundRobinTarget(service, event);
 
   const { data: profile } = await service
     .from("scheduling_profiles")
@@ -99,7 +153,7 @@ async function findMovedEvent(service: Db, username: string, slug: string) {
     .eq("user_id", event.owner_user_id)
     .maybeSingle();
   if (!profile || !profile.is_active) return null;
-  return { event, profile };
+  return { kind: "individual", event, profile };
 }
 
 export interface BuildSlotsOptions {
@@ -113,6 +167,11 @@ export interface BuildSlotsOptions {
   excludeBookingId?: string;
   /** Sin cache: la verificacion final antes de crear la agenda (F26). */
   freshGoogle?: boolean;
+  /**
+   * Eventos rotatorios (00557): los topes por dia y semana son POR PERSONA, asi que se cuentan solo
+   * las reuniones del evento de esta persona. Sin esto (eventos individuales) cuentan todas las del evento.
+   */
+  countHostUserId?: string;
 }
 
 /**
@@ -122,8 +181,8 @@ export interface BuildSlotsOptions {
  */
 export async function buildSlotsInput(
   service: Db,
-  event: Database["public"]["Tables"]["event_types"]["Row"],
-  profile: Database["public"]["Tables"]["scheduling_profiles"]["Row"],
+  event: EventRow,
+  profile: ProfileRow,
   options: BuildSlotsOptions,
 ): Promise<SlotsInputResult> {
   const now = options.now ?? new Date();
@@ -177,13 +236,15 @@ export async function buildSlotsInput(
   const rows = (bookingRows ?? []) as unknown as HostBookingRow[];
   const { bookings, freed } = splitHostBookings(rows, options.excludeBookingId);
 
-  // Los topes por dia y semana cuentan solo las agendas DE ESTE evento.
-  const { data: countRows } = await service
+  // Los topes por dia y semana cuentan solo las agendas DE ESTE evento (en un rotatorio, de esta persona).
+  let countQuery = service
     .from("bookings")
     .select("start_at")
     .eq("event_type_id", event.id)
     .eq("status_group", "active")
     .is("slot_released_at", null);
+  if (options.countHostUserId) countQuery = countQuery.eq("host_user_id", options.countHostUserId);
+  const { data: countRows } = await countQuery;
   const counts = countBookings((countRows ?? []) as Array<{ start_at: string }>, schedule.timezone);
 
   // El ocupado de Google. Un error temporal corta: no se ofrecen horarios.

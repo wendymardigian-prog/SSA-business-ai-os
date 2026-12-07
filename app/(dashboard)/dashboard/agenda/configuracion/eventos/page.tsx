@@ -7,6 +7,7 @@ import { publicBaseUrl } from "@/lib/scheduling/public-url";
 import { isSystemOnly } from "@/lib/scheduling/system-only";
 import { EventsView, type EventCard } from "@/components/scheduling/events/events-view";
 import { loadMemberCode } from "@/lib/affiliates/load"; // @plantilla-quitar(ventas)
+import { MODE_LABEL, parseRoundRobin } from "@/lib/scheduling/round-robin/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,8 @@ export default async function AgendaEventosPage({ searchParams }: { searchParams
     // SU horario, SU calendario y SU usuario por defecto, no los de quien
     // está mirando. Con "Todo el equipo" (targetUserId null) cae en uno mismo.
     eventDefaults(ctx.supabase, ctx.workspace as { id: string; scheduling_auto_create_flows?: boolean }, targetUserId ?? ctx.user.id),
-    canManageOthers ? getWorkspaceMembers(ctx.workspace.id) : Promise.resolve([]),
+    // Todos: los nombres hacen falta también para los participantes de los rotatorios.
+    getWorkspaceMembers(ctx.workspace.id),
     ctx.supabase.from("scheduling_profiles").select("user_id, username, display_name, default_destination_calendar_id").eq("workspace_id", ctx.workspace.id),
     // Quien tiene Google conectado (solo el user_id): lo lee el servidor,
     // porque la RLS se lo muestra solo a Owner y Admin y un rol con
@@ -43,7 +45,32 @@ export default async function AgendaEventosPage({ searchParams }: { searchParams
   const hasGoogleByUser = new Set((googleRows.data ?? []).map((c) => c.user_id));
   const activeCalendarIds = new Set((activeCalendars.data ?? []).map((c) => c.id));
 
-  const cards: EventCard[] = events.map((e) => ({
+  // Los rotatorios (00557) son del negocio: se ven siempre, aunque el filtro sea una persona.
+  const roundRobinRows = targetUserId ? (await listEventTypes(ctx.supabase, ctx.workspace.id)).filter((e) => !e.owner_user_id) : events.filter((e) => !e.owner_user_id);
+  const businessUsername = (ctx.workspace as { scheduling_username?: string | null }).scheduling_username ?? null;
+  const roundRobinCards: EventCard[] = roundRobinRows.map((e) => {
+    const settings = parseRoundRobin(e.round_robin);
+    return {
+      id: e.id,
+      title: e.title,
+      slug: e.slug,
+      categoryId: e.category_id,
+      durationMinutes: e.duration_minutes,
+      color: e.color,
+      locationType: e.location_type,
+      status: e.status,
+      ownerUserId: null,
+      ownerLabel: "Del negocio",
+      ownerUsername: businessUsername,
+      systemOnly: false,
+      roundRobin: {
+        modeLabel: settings ? MODE_LABEL[settings.mode] : "Rotatorio",
+        participants: (settings?.participants ?? []).filter((p) => p.active).map((p) => ({ userId: p.user_id, name: memberLabel.get(p.user_id) ?? "" })),
+      },
+    };
+  });
+
+  const cards: EventCard[] = events.filter((e) => !!e.owner_user_id).map((e) => ({
     id: e.id,
     title: e.title,
     slug: e.slug,
@@ -53,9 +80,10 @@ export default async function AgendaEventosPage({ searchParams }: { searchParams
     locationType: e.location_type,
     status: e.status,
     ownerUserId: e.owner_user_id,
-    ownerLabel: byUser.get(e.owner_user_id)?.display_name ?? memberLabel.get(e.owner_user_id) ?? "Anfitrión",
-    ownerUsername: byUser.get(e.owner_user_id)?.username ?? null,
-    systemOnly: isSystemOnly(e, byUser.get(e.owner_user_id)?.default_destination_calendar_id, activeCalendarIds),
+    ownerLabel: byUser.get(e.owner_user_id!)?.display_name ?? memberLabel.get(e.owner_user_id!) ?? "Anfitrión",
+    ownerUsername: byUser.get(e.owner_user_id!)?.username ?? null,
+    systemOnly: isSystemOnly(e, byUser.get(e.owner_user_id!)?.default_destination_calendar_id, activeCalendarIds),
+    roundRobin: null,
   }));
 
   // F124: «Copiar con mi código» (el código de afiliado de quien mira, si tiene).
@@ -63,6 +91,9 @@ export default async function AgendaEventosPage({ searchParams }: { searchParams
   return (
     <EventsView
       events={cards}
+      roundRobinEvents={roundRobinCards}
+      canCreateRoundRobin={ctx.can("scheduling.team_events")}
+      businessUsername={businessUsername}
       categories={categories.map(toCategoryRow)}
       publicBase={`${publicBaseUrl(ctx.workspace as { scheduling_public_base_url?: string | null })}/calendario/`}
       canCreate={ctx.can("scheduling.use")}
@@ -70,7 +101,8 @@ export default async function AgendaEventosPage({ searchParams }: { searchParams
       hasCalendar={defaults.hasCalendar}
       username={defaults.username ?? ""}
       defaults={defaults}
-      members={members.map((m) => ({ userId: m.userId, label: m.name || m.email, hasGoogle: hasGoogleByUser.has(m.userId) }))}
+      members={canManageOthers ? members.map((m) => ({ userId: m.userId, label: m.name || m.email, hasGoogle: hasGoogleByUser.has(m.userId) })) : []}
+      teamMembers={members.map((m) => ({ userId: m.userId, label: m.name || m.email }))}
       targetUserId={targetUserId}
       canManageOthers={canManageOthers}
       myRefCode={myRefCode} // @plantilla-quitar(ventas)

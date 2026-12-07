@@ -7,12 +7,16 @@
 import { categoryLabel, type CategoryRow } from "@/lib/scheduling/categories";
 import { defaultManualCategory } from "@/lib/scheduling/booking/manual";
 import { meetAvailableFor, type MeetContext } from "@/lib/scheduling/meet-availability";
+import { parseRoundRobin } from "@/lib/scheduling/round-robin/settings";
 
 export interface ManualEventSource {
   id: string;
   title: string;
   duration_minutes: number;
-  owner_user_id: string;
+  /** Vacío en un evento rotatorio (00557). */
+  owner_user_id: string | null;
+  scheduling_type?: string | null;
+  round_robin?: unknown;
   category_id: string | null;
   status: string;
   color: string | null;
@@ -34,6 +38,10 @@ export interface ManualEventOptionData {
   locationType: "google_meet" | "manual";
   locationText: string | null;
   meetAvailable: boolean;
+  /** Evento rotatorio (00557): la persona sale del reparto; con permiso se puede elegir a mano. */
+  roundRobin: boolean;
+  /** Los participantes activos de un rotatorio, para «Cambiar persona». */
+  participants: Array<{ userId: string; label: string }>;
 }
 
 export interface ManualHostOption {
@@ -56,20 +64,42 @@ export type PreferredManualArea = "servicio";
  * evento esté activo.
  */
 export function manualEventOptions(events: ManualEventSource[], categories: CategoryRow[], names: Map<string, string>, meet: MeetContext): ManualEventOptionData[] {
-  return events.map((e) => ({
-    id: e.id,
-    title: e.title,
-    durationMinutes: e.duration_minutes,
-    categoryLabel: categoryLabel(e.category_id, categories),
-    hostName: names.get(e.owner_user_id) ?? "Sin nombre",
-    hostUserId: e.owner_user_id,
-    categoryId: e.category_id,
-    status: e.status as "active" | "hidden" | "inactive",
-    color: e.color,
-    locationType: e.location_type === "google_meet" ? "google_meet" : "manual",
-    locationText: e.location_text,
-    meetAvailable: meetAvailableFor(meet, e.owner_user_id, e.destination_calendar_id),
-  }));
+  return events.map((e) => {
+    const base = {
+      id: e.id,
+      title: e.title,
+      durationMinutes: e.duration_minutes,
+      categoryLabel: categoryLabel(e.category_id, categories),
+      categoryId: e.category_id,
+      status: e.status as "active" | "hidden" | "inactive",
+      color: e.color,
+      locationType: (e.location_type === "google_meet" ? "google_meet" : "manual") as "google_meet" | "manual",
+      locationText: e.location_text,
+    };
+    if (e.scheduling_type === "round_robin" || !e.owner_user_id) {
+      const settings = parseRoundRobin(e.round_robin);
+      const participants = (settings?.participants ?? [])
+        .filter((p) => p.active)
+        .map((p) => ({ userId: p.user_id, label: names.get(p.user_id) ?? "Sin nombre" }));
+      return {
+        ...base,
+        hostName: "Se reparte entre el equipo",
+        hostUserId: "",
+        // Lo decide el reparto: solo entra quien puede crear el Meet (RR-01).
+        meetAvailable: true,
+        roundRobin: true,
+        participants,
+      };
+    }
+    return {
+      ...base,
+      hostName: names.get(e.owner_user_id) ?? "Sin nombre",
+      hostUserId: e.owner_user_id,
+      meetAvailable: meetAvailableFor(meet, e.owner_user_id, e.destination_calendar_id),
+      roundRobin: false,
+      participants: [],
+    };
+  });
 }
 
 /** Quienes pueden atender una reunión sin evento, por nombre. */

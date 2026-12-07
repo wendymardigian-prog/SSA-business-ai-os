@@ -32,13 +32,30 @@ export async function getProfileForUser(supabase: Db, workspaceId: string, userI
  * que de todos modos son publicos (van en los links).
  */
 export async function takenUsernames(service: Db, workspaceId: string, exceptUserId: string): Promise<string[]> {
-  const { data, error } = await service
-    .from("scheduling_profiles")
-    .select("username, user_id, workspace_id");
+  const [{ data, error }, business] = await Promise.all([
+    service.from("scheduling_profiles").select("username, user_id, workspace_id"),
+    businessUsernames(service),
+  ]);
   if (error) throw new Error(`No pude leer los usuarios de agenda: ${error.message}`);
-  return (data ?? [])
-    .filter((p) => !(p.workspace_id === workspaceId && p.user_id === exceptUserId))
-    .map((p) => p.username);
+  return [
+    ...(data ?? []).filter((p) => !(p.workspace_id === workspaceId && p.user_id === exceptUserId)).map((p) => p.username),
+    // Los usuarios de los negocios (00557) comparten el mismo espacio de links.
+    ...business.map((b) => b.username),
+  ];
+}
+
+/** Los usuarios de agenda de los negocios de la instalación (00557). */
+async function businessUsernames(service: Db): Promise<Array<{ workspaceId: string; username: string }>> {
+  const { data, error } = await service.from("workspaces").select("id, scheduling_username").not("scheduling_username", "is", null);
+  if (error) throw new Error(`No pude leer los usuarios de agenda: ${error.message}`);
+  return (data ?? []).map((w) => ({ workspaceId: w.id, username: String(w.scheduling_username) }));
+}
+
+/** Los usuarios ya tomados para el usuario de agenda de un negocio: todos los de las personas y los de los OTROS negocios. */
+export async function takenUsernamesForBusiness(service: Db, workspaceId: string): Promise<string[]> {
+  const [{ data, error }, business] = await Promise.all([service.from("scheduling_profiles").select("username"), businessUsernames(service)]);
+  if (error) throw new Error(`No pude leer los usuarios de agenda: ${error.message}`);
+  return [...(data ?? []).map((p) => p.username), ...business.filter((b) => b.workspaceId !== workspaceId).map((b) => b.username)];
 }
 
 /** Miembros del workspace con su nombre, para el selector de persona. */

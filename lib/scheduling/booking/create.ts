@@ -28,6 +28,8 @@ import { countryFromTimezone } from "@/lib/scheduling/phone-countries";
 import { isSafeRedirectUrl } from "@/lib/scheduling/event-validation";
 import { checkLimit } from "@/lib/antispam/rate-limit";
 import { GUEST_EMAIL_LIMITS, GUEST_EMAIL_WINDOW_MS, GUEST_EMAILS_SUPPRESSED, guestEmailLimitKey } from "./guest-email-limit";
+import { isRoundRobinEvent, loadRoundRobinTarget } from "@/lib/scheduling/round-robin/engine";
+import { bookRoundRobin } from "@/lib/scheduling/round-robin/book";
 
 export { countryFromTimezone };
 
@@ -57,6 +59,8 @@ export interface CreateBookingInput {
   metadata?: Record<string, unknown>;
   /** Solo el equipo (F37). */
   ignoreMinimumNotice?: boolean;
+  /** Eventos rotatorios, solo «Agendar a mano» con permiso (RR-10): la persona elegida a mano. */
+  hostOverride?: string | null;
   now?: Date;
 }
 
@@ -64,7 +68,7 @@ export interface CreateBookingInput {
 const IDENTITY_REQUIRED_MESSAGE = "Necesitamos un email o un teléfono para agendar.";
 
 export type CreateBookingResult =
-  | { ok: true; uid: string; bookingId: string; contactId: string; startUtc: string; endUtc: string; redirectUrl: string | null }
+  | { ok: true; uid: string; bookingId: string; contactId: string; startUtc: string; endUtc: string; redirectUrl: string | null; hostUserId?: string }
   /** El honeypot: se responde como si hubiera salido bien, sin crear nada. */
   | { ok: true; uid: null; bookingId: null; contactId: null; startUtc: string; endUtc: string; redirectUrl: null; ignored: true }
   | {
@@ -87,14 +91,18 @@ export async function createBooking(service: Db, input: CreateBookingInput): Pro
     const { data: row } = await service.from("event_types").select("*").eq("id", input.eventTypeId).is("deleted_at", null).maybeSingle();
     if (!row) return { ok: false, status: 404, reason: "not_found" };
     event = row;
-    const { data: p } = await service.from("scheduling_profiles").select("*").eq("workspace_id", row.workspace_id).eq("user_id", row.owner_user_id).maybeSingle();
-    if (!p) return { ok: false, status: 404, reason: "not_found" };
-    profile = p;
+    // Un rotatorio (00557) no tiene dueño: la persona sale del reparto, más abajo.
+    if (!isRoundRobinEvent(row)) {
+      if (!row.owner_user_id) return { ok: false, status: 404, reason: "not_found" };
+      const { data: p } = await service.from("scheduling_profiles").select("*").eq("workspace_id", row.workspace_id).eq("user_id", row.owner_user_id).maybeSingle();
+      if (!p) return { ok: false, status: 404, reason: "not_found" };
+      profile = p;
+    }
   } else if (input.username && input.slug) {
     const found = await findPublicEvent(service, input.username, input.slug);
     if (!found) return { ok: false, status: 404, reason: "not_found" };
     event = found.event;
-    profile = found.profile;
+    profile = found.kind === "individual" ? found.profile : null;
   } else {
     return { ok: false, status: 404, reason: "not_found" };
   }
@@ -144,6 +152,12 @@ export async function createBooking(service: Db, input: CreateBookingInput): Pro
     if (!known) return { ok: false, status: 404, reason: "not_found", message: "No encontré ese contacto." };
   }
 
+  // 5'. Un evento rotatorio: el reparto elige a la persona y la base crea la reunión (book_round_robin).
+  if (isRoundRobinEvent(event)) {
+    return createRoundRobin(service, event, input, { now, endUtc, responses, contactData });
+  }
+  if (!profile) return { ok: false, status: 404, reason: "not_found" };
+
   // 5. El horario, recalculado con datos frescos: Google sin cache.
   const from = new Date(new Date(input.startUtc).getTime() - 24 * 60 * 60 * 1000).toISOString();
   const to = new Date(new Date(endUtc).getTime() + 24 * 60 * 60 * 1000).toISOString();
@@ -183,7 +197,7 @@ export async function createBooking(service: Db, input: CreateBookingInput): Pro
   const { data, error } = await service.rpc("create_booking", {
     p_workspace_id: event.workspace_id,
     p_event_type_id: event.id,
-    p_host_user_id: event.owner_user_id,
+    p_host_user_id: profile.user_id,
     p_start_at: input.startUtc,
     p_end_at: endUtc,
     p_title: event.title,
@@ -238,7 +252,7 @@ export async function createBooking(service: Db, input: CreateBookingInput): Pro
       id: result.booking_id,
       workspace_id: event.workspace_id,
       event_type_id: event.id,
-      host_user_id: event.owner_user_id,
+      host_user_id: profile.user_id,
       origin: input.origin,
       status: "scheduled",
       category_snapshot: categorySnapshot(event.category_id, categories),
@@ -260,6 +274,105 @@ export async function createBooking(service: Db, input: CreateBookingInput): Pro
     endUtc,
     // Se vuelve a validar al leer: la columna se puede escribir por la API (00310 lo exige en la base).
     redirectUrl: isSafeRedirectUrl(event.success_redirect_url) ? event.success_redirect_url : null,
+  };
+}
+
+/** La rama de los eventos rotatorios (00557), después de las validaciones comunes. */
+async function createRoundRobin(
+  service: Db,
+  event: Database["public"]["Tables"]["event_types"]["Row"],
+  input: CreateBookingInput,
+  ctx: { now: Date; endUtc: string; responses: Record<string, unknown>; contactData: ReturnType<typeof contactDataFromResponses> },
+): Promise<CreateBookingResult> {
+  const target = await loadRoundRobinTarget(service, event);
+  if (!target) return { ok: false, status: 404, reason: "not_found" };
+
+  // El mismo tope de emails al invitado por dirección que un evento individual.
+  let metadata = input.metadata ?? {};
+  if (ctx.contactData.email && (input.origin === "public_page" || input.origin === "embed")) {
+    const perAddress = await checkLimit(
+      service,
+      { key: guestEmailLimitKey(event.id, ctx.contactData.email), max: GUEST_EMAIL_LIMITS.perAddressPerDay, windowMs: GUEST_EMAIL_WINDOW_MS },
+      ctx.now,
+    );
+    if (!perAddress.allowed) metadata = { ...metadata, [GUEST_EMAILS_SUPPRESSED]: true };
+  }
+
+  const categories = (await listCategories(service, event.workspace_id)).map(toCategoryRow);
+  const uid = newBookingUid();
+  let booked: Awaited<ReturnType<typeof bookRoundRobin>>;
+  try {
+    booked = await bookRoundRobin(service, {
+      target,
+      startUtc: input.startUtc,
+      endUtc: ctx.endUtc,
+      inviteeTz: input.inviteeTz,
+      now: ctx.now,
+      ignoreMinimumNotice: input.ignoreMinimumNotice,
+      hostOverride: input.hostOverride ?? null,
+      contactId: input.contactId ?? null,
+      contactEmail: ctx.contactData.email,
+      contactPhone: ctx.contactData.phone,
+      booking: {
+        workspace_id: event.workspace_id,
+        start_at: input.startUtc,
+        end_at: ctx.endUtc,
+        title: event.title,
+        name: ctx.contactData.name || null,
+        email: ctx.contactData.email,
+        phone: ctx.contactData.phone,
+        timezone: input.inviteeTz,
+        location_type: event.location_type,
+        location_text: event.location_text,
+        responses: ctx.responses,
+        origin: input.origin,
+        utm: input.utm ?? {},
+        referrer_url: input.referrerUrl ?? null,
+        landing_page: input.landingPage ?? null,
+        uid,
+        category_id: event.category_id,
+        category_snapshot: categorySnapshot(event.category_id, categories),
+        contact_assignment: event.contact_assignment,
+        created_by: input.createdBy ?? null,
+        contact_id: input.contactId ?? null,
+        metadata,
+      },
+    });
+  } catch (err) {
+    if ((err as { code?: string }).code === "CB001") return { ok: false, status: 422, reason: "invalid", message: IDENTITY_REQUIRED_MESSAGE };
+    console.error("[agenda] reserva de rotatorio falló:", err instanceof Error ? err.message : err);
+    return { ok: false, status: 500, reason: "temporarily_unavailable" };
+  }
+  if (!booked.ok) return booked;
+
+  // Los avisos relativos (F44), igual que un evento individual: un fallo no pierde la reunión.
+  try {
+    await syncRelativeJobs(service, {
+      id: booked.bookingId,
+      workspace_id: event.workspace_id,
+      event_type_id: event.id,
+      host_user_id: booked.hostUserId,
+      origin: input.origin,
+      status: "scheduled",
+      category_snapshot: categorySnapshot(event.category_id, categories),
+      start_at: input.startUtc,
+      end_at: ctx.endUtc,
+      created_at: ctx.now.toISOString(),
+      reschedule_count: 0,
+    }, ctx.now);
+  } catch (err) {
+    console.error("[agenda] no pude agendar los avisos:", err instanceof Error ? err.message : err);
+  }
+
+  return {
+    ok: true,
+    uid,
+    bookingId: booked.bookingId,
+    contactId: booked.contactId,
+    startUtc: input.startUtc,
+    endUtc: ctx.endUtc,
+    redirectUrl: isSafeRedirectUrl(event.success_redirect_url) ? event.success_redirect_url : null,
+    hostUserId: booked.hostUserId,
   };
 }
 

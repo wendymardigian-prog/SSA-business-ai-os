@@ -21,6 +21,7 @@ import { rescheduleBooking } from "@/lib/scheduling/booking/reschedule";
 import { logBookingEffect } from "../effects";
 import { formatDateTimeWithZone } from "@/lib/scheduling/booker/format";
 import { eventPublicUrl, publicBaseUrl } from "@/lib/scheduling/public-url";
+import { eventOwnerUsername } from "@/lib/scheduling/data/public-booking";
 import { inferTimezone } from "./timezone";
 
 const noConfig = z.object({}).default({});
@@ -250,13 +251,14 @@ export const schedulingSendLinkTool: AgentToolDefinition<z.infer<typeof linkInpu
       .maybeSingle();
     if (!event) return { ok: false, forModel: "No encontré ese tipo de reunión." };
 
-    const [{ data: profile }, { data: workspace }] = await Promise.all([
-      ctx.supabase.from("scheduling_profiles").select("username").eq("workspace_id", ctx.workspaceId).eq("user_id", event.owner_user_id).maybeSingle(),
+    // Un evento rotatorio (sin dueño, 00557) usa el usuario de agenda del negocio.
+    const [username, { data: workspace }] = await Promise.all([
+      eventOwnerUsername(ctx.supabase, ctx.workspaceId, event.owner_user_id),
       ctx.supabase.from("workspaces").select("scheduling_public_base_url").eq("id", ctx.workspaceId).maybeSingle(),
     ]);
-    if (!profile?.username) return { ok: false, forModel: "Esa reunión todavía no tiene link público." };
+    if (!username) return { ok: false, forModel: "Esa reunión todavía no tiene link público." };
 
-    const url = eventPublicUrl(publicBaseUrl(workspace as { scheduling_public_base_url?: string | null } | null), profile.username, event.slug);
+    const url = eventPublicUrl(publicBaseUrl(workspace as { scheduling_public_base_url?: string | null } | null), username, event.slug);
     return { ok: true, forModel: `El link de "${event.title}" es ${url}. Pasáselo y decile que elija el horario que le sirva.` };
   },
 };

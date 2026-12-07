@@ -56,8 +56,13 @@ export interface PublicBookingContext {
 /**
  * El usuario del link publico de un evento: el de su dueño ACTUAL. Una reunion
  * reasignada tiene otro anfitrion, y con el usuario de ese anfitrion el link da 404.
+ * Un evento rotatorio (sin dueño, 00557) usa el usuario de agenda del negocio.
  */
-export async function eventOwnerUsername(supabase: Db, workspaceId: string, ownerUserId: string): Promise<string | null> {
+export async function eventOwnerUsername(supabase: Db, workspaceId: string, ownerUserId: string | null): Promise<string | null> {
+  if (!ownerUserId) {
+    const { data } = await supabase.from("workspaces").select("scheduling_username").eq("id", workspaceId).maybeSingle();
+    return (data as { scheduling_username?: string | null } | null)?.scheduling_username ?? null;
+  }
   const { data } = await supabase.from("scheduling_profiles").select("username").eq("workspace_id", workspaceId).eq("user_id", ownerUserId).maybeSingle();
   return data?.username ?? null;
 }

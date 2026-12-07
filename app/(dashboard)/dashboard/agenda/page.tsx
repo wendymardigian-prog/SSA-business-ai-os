@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { manualAreaOptions, manualEventOptions, manualHostOptions } from "@/lib/scheduling/booking/manual-options";
+import { roundRobinParticipantIds } from "@/lib/scheduling/round-robin/settings";
 import { getPermissionContext } from "@/lib/auth/guards";
 import { createServiceClient } from "@/lib/supabase/server";
 import { canOpenConfig } from "@/lib/scheduling/config-sections";
@@ -125,7 +126,8 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
 
   // Los filtros del widget: listas validadas contra lo que de verdad existe en
   // el workspace, para que la URL no meta un id ajeno en un `.in()`.
-  const hostIds = new Set(events.map((e) => e.owner_user_id));
+  // Anfitriones posibles: los dueños de los eventos y los participantes de los rotatorios (00557).
+  const hostIds = new Set(events.flatMap((e) => (e.owner_user_id ? [e.owner_user_id] : roundRobinParticipantIds(e.round_robin))));
   const eventIds = new Set(events.map((e) => e.id));
   const filters: AgendaFilters = {
     statuses: listParam(query.estado).filter(isBookingStatus),
@@ -307,7 +309,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
     listPromise.then(async (list) => ({ ...list, ...(await loadListLinks(list.items)) })),
     listBookingStatuses(ctx.supabase, ctx.workspace.id, { from: resolvedPeriod.from, to: resolvedPeriod.to, ...base, statuses: fineStatuses }),
     // Quien puede crear un Google Meet al agendar a mano (lo vuelve a comprobar el servidor al agendar).
-    loadMeetContext(service, ctx.workspace.id, [...names.keys(), ...events.map((e) => e.owner_user_id)]),
+    loadMeetContext(service, ctx.workspace.id, [...names.keys(), ...events.map((e) => e.owner_user_id).filter((id): id is string => !!id)]),
     googlePromise,
     teamPromise,
   ]);
@@ -362,11 +364,13 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   // @plantilla-hasta(tareas)
 
   const usernameByUser = new Map((profileRows ?? []).map((p) => [p.user_id, p.username]));
+  // Los rotatorios (00557) se comparten con el usuario de agenda del negocio.
+  const businessUsername = (ctx.workspace as { scheduling_username?: string | null }).scheduling_username ?? null;
   const hasGoogleByUser = new Set((googleRows ?? []).map((c) => c.user_id));
   const shareableEvents: ShareableEvent[] = events
     .filter((e) => e.status === "active")
     .map((e) => {
-      const username = usernameByUser.get(e.owner_user_id);
+      const username = e.owner_user_id ? usernameByUser.get(e.owner_user_id) : businessUsername;
       if (!username) return null;
       return {
         id: e.id,
