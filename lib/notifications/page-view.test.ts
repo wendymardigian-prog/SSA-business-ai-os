@@ -6,6 +6,9 @@ import {
   notificationsHref,
   parseNotificationPage,
   parseNotificationView,
+  parseNotificationCategory,
+  paginationInfo,
+  typesForSection,
   shortAgo,
   unreadPillText,
 } from "./page-view";
@@ -30,6 +33,34 @@ describe("pantalla de notificaciones", () => {
     expect(notificationsHref("todas")).toBe("/dashboard/notificaciones?vista=todas");
     expect(notificationsHref("leidas", 2)).toBe("/dashboard/notificaciones?vista=leidas&pagina=2");
     expect(notificationsHref("no-leidas", 3)).toBe("/dashboard/notificaciones?pagina=3");
+  });
+
+  it("el link conserva la categoría y la página va al final", () => {
+    expect(notificationsHref("todas", 2, "tareas")).toBe("/dashboard/notificaciones?vista=todas&categoria=tareas&pagina=2");
+    expect(notificationsHref("no-leidas", 1, "chat")).toBe("/dashboard/notificaciones?categoria=chat");
+    expect(notificationsHref("no-leidas", 1, null)).toBe("/dashboard/notificaciones");
+  });
+
+  it("la categoría es una de las que la persona ve, si no todas", () => {
+    expect(parseNotificationCategory("tareas", ["chat", "tareas"])).toBe("tareas");
+    expect(parseNotificationCategory("sistema", ["chat", "tareas"])).toBeNull();
+    expect(parseNotificationCategory("inventada", ["inventada"])).toBeNull();
+    expect(parseNotificationCategory(undefined, ["chat"])).toBeNull();
+    expect(parseNotificationCategory(["chat"], ["chat"])).toBe("chat");
+  });
+
+  it("los tipos de una categoría son los de sus eventos", () => {
+    expect(typesForSection("tareas")).toEqual(expect.arrayContaining(["task_overdue", "task_due_today", "task_assigned"]));
+    expect(typesForSection("formularios")).toContain("form_submitted");
+    expect(typesForSection("chat")).not.toContain("task_overdue");
+  });
+
+  it("la paginación lleva una página pasada a la última y dice qué muestra", () => {
+    expect(paginationInfo(2108, 1, 50)).toEqual({ page: 1, pages: 43, from: 1, to: 50 });
+    expect(paginationInfo(2108, 43, 50)).toEqual({ page: 43, pages: 43, from: 2101, to: 2108 });
+    expect(paginationInfo(2108, 99, 50)).toEqual({ page: 43, pages: 43, from: 2101, to: 2108 });
+    expect(paginationInfo(0, 3, 50)).toEqual({ page: 1, pages: 1, from: 0, to: 0 });
+    expect(paginationInfo(50, 2, 50)).toEqual({ page: 1, pages: 1, from: 1, to: 50 });
   });
 
   it("dibuja cada aviso por lo que apunta", () => {

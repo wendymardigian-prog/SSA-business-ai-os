@@ -61,6 +61,83 @@ export const TOOLTIP_TEXT = {
   itemStyle: { color: "var(--card-foreground)" },
 } as const;
 
+/** Una fila del recuadro: el color del tramo, su nombre y el valor ya formateado. */
+export interface TooltipRow {
+  key: string;
+  color: string;
+  name: string;
+  value: string;
+}
+
+interface TooltipEntry {
+  name?: unknown;
+  value?: unknown;
+  color?: string;
+  fill?: string;
+  dataKey?: unknown;
+  payload?: unknown;
+}
+
+/**
+ * Las filas del recuadro al pasar el mouse. Un valor vacío o en cero no se lista (en la comparativa, cada campaña trae
+ * todos los anuncios en su fila de datos). El color sale de la serie, o de la celda (barras con `Cell` y la dona).
+ */
+export function tooltipRows(
+  payload: ReadonlyArray<TooltipEntry> | undefined,
+  format: (value: number, name: string) => [string, string],
+): TooltipRow[] {
+  return (payload ?? []).flatMap((entry, i) => {
+    const value = entry.value;
+    if (typeof value !== "number" || !Number.isFinite(value) || value === 0) return [];
+    const inner = (entry.payload ?? {}) as { color?: unknown; fill?: unknown };
+    const color =
+      (typeof inner.color === "string" && inner.color) ||
+      entry.color ||
+      entry.fill ||
+      (typeof inner.fill === "string" && inner.fill) ||
+      "var(--muted-foreground)";
+    const [text, name] = format(value, String(entry.name ?? entry.dataKey ?? ""));
+    return [{ key: `${String(entry.dataKey ?? entry.name ?? "")}-${i}`, color, name, value: text }];
+  });
+}
+
+/**
+ * El recuadro al pasar el mouse, con un cuadradito del color de cada serie: así se distingue cada tramo sin leyenda.
+ * El texto usa los tokens del tema (se lee en claro y oscuro); el color va solo en el cuadradito.
+ */
+function SwatchTooltip({
+  active,
+  payload,
+  label,
+  format,
+  showLabel = true,
+}: {
+  active?: boolean;
+  payload?: ReadonlyArray<TooltipEntry>;
+  label?: unknown;
+  format: (value: number, name: string) => [string, string];
+  showLabel?: boolean;
+}) {
+  if (!active) return null;
+  const rows = tooltipRows(payload, format);
+  if (rows.length === 0) return null;
+  const title = showLabel && label !== undefined && label !== null && label !== "" ? String(label) : null;
+  return (
+    <div style={{ ...TOOLTIP_STYLE, borderRadius: 8, padding: "8px 10px", maxWidth: rem(320) }}>
+      {title && <p className="mb-1.5 break-words font-semibold" style={{ color: "var(--card-foreground)" }}>{title}</p>}
+      <ul className="space-y-1">
+        {rows.map((row) => (
+          <li key={row.key} className="flex items-start gap-2" style={{ color: "var(--card-foreground)" }}>
+            <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: row.color }} aria-hidden />
+            <span className="min-w-0 flex-1 break-words">{row.name}</span>
+            <span className="shrink-0 font-medium tabular-nums">{row.value}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** El color de la linea del eje derecho, el de la referencia. */
 export const LINE_COLOR = "#ec4899";
 
@@ -145,7 +222,8 @@ type Row = Record<string, string | number | null>;
 /**
  * Una barra horizontal por campaña, un tramo por anuncio. El tramo se
  * identifica por el id del anuncio (la clave del dato) y se NOMBRA con el
- * nombre del anuncio (`name`): la leyenda y el tooltip leen ese nombre.
+ * nombre del anuncio (`name`): el recuadro al pasar el mouse lo muestra con el color del tramo.
+ * Sin leyenda: con muchos anuncios la lista ocupaba más que el gráfico.
  */
 export function StackedCampaignChart({
   data,
@@ -159,7 +237,7 @@ export function StackedCampaignChart({
   currency: string | null;
 }) {
   return (
-    <div style={{ height: rem(Math.max(200, data.length * 44 + 60)) }}><ResponsiveContainer width="100%" height="100%">
+    <div style={{ height: rem(Math.max(200, data.length * 44 + 30)) }}><ResponsiveContainer width="100%" height="100%">
       <BarChart data={data} layout="vertical" margin={{ top: 4, right: 60, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
         <XAxis
@@ -172,11 +250,16 @@ export function StackedCampaignChart({
         <YAxis type="category" dataKey="campaign" tick={TICK} axisLine={false} tickLine={false} width={120} />
         <Tooltip
           {...TOOLTIP_TEXT}
-          contentStyle={{ ...TOOLTIP_STYLE, borderRadius: 8 }}
           cursor={CURSOR}
-          formatter={(value, name) => [typeof value === "number" ? tooltipValue(metric, value, currency) : "—", String(name)]}
+          content={(p) => (
+            <SwatchTooltip
+              active={p.active}
+              payload={p.payload}
+              label={p.label}
+              format={(value, name) => [tooltipValue(metric, value, currency), name]}
+            />
+          )}
         />
-        <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8 }} />
         {series.map((s, i) => (
           <Bar
             key={s.key}
@@ -220,9 +303,15 @@ export function AdComparisonChart({
         <YAxis type="category" dataKey="name" tick={TICK} axisLine={false} tickLine={false} width={140} />
         <Tooltip
           {...TOOLTIP_TEXT}
-          contentStyle={{ ...TOOLTIP_STYLE, borderRadius: 8 }}
           cursor={CURSOR}
-          formatter={(value) => [typeof value === "number" ? tooltipValue(metric, value, currency) : "—", METRIC_LABELS[metric]]}
+          content={(p) => (
+            <SwatchTooltip
+              active={p.active}
+              payload={p.payload}
+              label={p.label}
+              format={(value) => [tooltipValue(metric, value, currency), METRIC_LABELS[metric]]}
+            />
+          )}
         />
         <Bar dataKey="value" radius={[0, 6, 6, 0]} maxBarSize={28}>
           {data.map((entry) => (
@@ -264,8 +353,14 @@ export function CostLinesChart({
         />
         <Tooltip
           {...TOOLTIP_TEXT}
-          contentStyle={{ ...TOOLTIP_STYLE, borderRadius: 8, fontSize: 11 }}
-          formatter={(value, name) => [typeof value === "number" ? tooltipValue(metric, value, currency) : "—", String(name)]}
+          content={(p) => (
+            <SwatchTooltip
+              active={p.active}
+              payload={p.payload}
+              label={p.label}
+              format={(value, name) => [tooltipValue(metric, value, currency), name]}
+            />
+          )}
         />
         <Legend wrapperStyle={{ fontSize: 10, paddingTop: 4 }} />
         {series.map((s) => (
@@ -297,9 +392,15 @@ export function AudienceStackChart({ rows, genders, metric }: { rows: Row[]; gen
         <YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={(v: number) => compact(Math.round(v))} width={36} />
         <Tooltip
           {...TOOLTIP_TEXT}
-          contentStyle={{ ...TOOLTIP_STYLE, borderRadius: 8 }}
           cursor={CURSOR}
-          formatter={(value, name) => [typeof value === "number" ? compact(Math.round(value)) : "—", `${GENDER_LABEL[name as Gender] ?? name} · ${label}`]}
+          content={(p) => (
+            <SwatchTooltip
+              active={p.active}
+              payload={p.payload}
+              label={p.label}
+              format={(value, name) => [compact(Math.round(value)), `${GENDER_LABEL[name as Gender] ?? name} · ${label}`]}
+            />
+          )}
         />
         <Legend formatter={(value) => GENDER_LABEL[value as Gender] ?? value} wrapperStyle={{ fontSize: 12 }} />
         {genders.map((g, i) => (
@@ -328,8 +429,14 @@ export function CtrByAgeChart({ rows, genders }: { rows: Row[]; genders: Gender[
         <YAxis tick={{ ...TICK, fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={(v: number) => `${v}%`} width={32} />
         <Tooltip
           {...TOOLTIP_TEXT}
-          contentStyle={{ ...TOOLTIP_STYLE, borderRadius: 8 }}
-          formatter={(value, name) => [typeof value === "number" ? `${value.toFixed(2)}%` : "—", GENDER_LABEL[name as Gender] ?? String(name)]}
+          content={(p) => (
+            <SwatchTooltip
+              active={p.active}
+              payload={p.payload}
+              label={p.label}
+              format={(value, name) => [`${value.toFixed(2)}%`, GENDER_LABEL[name as Gender] ?? name]}
+            />
+          )}
         />
         {genders.map((g) => (
           <Line
@@ -351,17 +458,23 @@ export function CtrByAgeChart({ rows, genders }: { rows: Row[]; genders: Gender[
 /** La dona del alcance por genero. */
 export function GenderDonut({ totals }: { totals: Array<{ gender: Gender; name: string; value: number; color: string }> }) {
   return (
-    <div style={{ height: rem(180) }}><ResponsiveContainer width="100%" height="100%">
+    <div className="w-full" style={{ height: rem(180) }}><ResponsiveContainer width="100%" height="100%">
       <PieChart>
-        <Pie data={totals} cx="50%" cy="50%" innerRadius={50} outerRadius={80} dataKey="value" nameKey="name" strokeWidth={2} stroke="var(--background)">
+        <Pie data={totals} cx="50%" cy="50%" innerRadius="58%" outerRadius="90%" dataKey="value" nameKey="name" strokeWidth={2} stroke="var(--background)">
           {totals.map((entry) => (
             <Cell key={entry.gender} fill={entry.color} />
           ))}
         </Pie>
         <Tooltip
           {...TOOLTIP_TEXT}
-          contentStyle={{ ...TOOLTIP_STYLE, borderRadius: 8 }}
-          formatter={(value, name) => [typeof value === "number" ? compact(Math.round(value)) : "—", String(name)]}
+          content={(p) => (
+            <SwatchTooltip
+              active={p.active}
+              payload={p.payload}
+              showLabel={false}
+              format={(value, name) => [compact(Math.round(value)), name]}
+            />
+          )}
         />
       </PieChart>
     </ResponsiveContainer></div>

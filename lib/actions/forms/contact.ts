@@ -11,6 +11,7 @@ import { validateContactConfig, type ContactConfig, type CustomFieldDef } from "
 import { TRIGGER_FOR_FORM_TYPE } from "@/lib/forms/automation/triggers";
 import { isPublicFormType, type FormDefinition, type FormField, type FormType } from "@/lib/forms/fields";
 import type { Json } from "@/lib/types/database";
+import { muteMeFromFormNotify } from "@/lib/forms/notify";
 
 /**
  * La pestaña Contacto de un formulario (F15, F18) y vincular una respuesta a mano
@@ -103,6 +104,57 @@ export async function saveContactSettings(input: SaveContactSettingsInput): Prom
   revalidatePath(`/dashboard/formularios/${input.formId}`);
   // El editor necesita el `updated_at` nuevo: si no, el próximo guardado automático chocaría con este.
   return { ok: true, updatedAt: updated?.updated_at };
+}
+
+/**
+ * «No avisarme más de este formulario» (desde Notificaciones): saca a quien lo pide de los avisos de ESE formulario
+ * (`muteMeFromFormNotify`), sin tocar a quién más le llegan. Con `forms.manage`, sobre el workspace de la sesión.
+ */
+export async function muteFormNotificationsForMe(formId: string): Promise<ContactActionResult<{ formName: string; changed: boolean }>> {
+  const ctx = await getPermissionAction("forms.manage");
+  if (!ctx) return { ok: false, error: NO_PERMISSION };
+  if (!UUID.test(formId)) return { ok: false, error: "Los datos no son válidos" };
+
+  const service = await createServiceClient();
+  const { data: form } = await service
+    .from("forms")
+    .select("id, name, notify_enabled, notify_user_ids")
+    .eq("id", formId)
+    .eq("workspace_id", ctx.workspace.id)
+    .maybeSingle();
+  if (!form) return { ok: false, error: "No encontré ese formulario" };
+
+  const members = await getWorkspaceMembers(ctx.workspace.id);
+  const memberIds = new Set(members.map((m) => m.userId));
+  const adminIds = members.filter((m) => m.role === "owner" || m.role === "admin").map((m) => m.userId);
+  const before = { notifyEnabled: form.notify_enabled === true, notifyUserIds: ((form.notify_user_ids ?? []) as string[]).filter((id) => memberIds.has(id)) };
+  const next = muteMeFromFormNotify({ ...before, me: ctx.user.id, adminIds });
+  if (!next.changed) return { ok: true, formName: form.name ?? "", changed: false };
+
+  const { error } = await service
+    .from("forms")
+    .update({ notify_enabled: next.notifyEnabled, notify_user_ids: next.notifyUserIds, updated_by: ctx.user.id })
+    .eq("id", formId)
+    .eq("workspace_id", ctx.workspace.id);
+  if (error) {
+    console.error("[forms] muteFormNotificationsForMe fallo, code=", error.code);
+    return { ok: false, error: "No pudimos guardar. Probá de nuevo." };
+  }
+
+  await logAudit({
+    supabase: service,
+    workspaceId: ctx.workspace.id,
+    entityType: "form",
+    entityId: formId,
+    action: "form.updated",
+    changes: {
+      notify_enabled: { old: before.notifyEnabled, new: next.notifyEnabled },
+      notify_user_ids: { old: before.notifyUserIds as Json, new: next.notifyUserIds as Json },
+    },
+    performedBy: ctx.user.id,
+  });
+  revalidatePath(`/dashboard/formularios/${formId}`);
+  return { ok: true, formName: form.name ?? "", changed: true };
 }
 
 export interface ContactOption {

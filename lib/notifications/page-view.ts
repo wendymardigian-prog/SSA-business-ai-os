@@ -6,6 +6,7 @@
  * del cliente cuando el aviso lo trae en su metadata. Sin ese dato no se inventa: queda vacío.
  */
 import { NOTIFICATION_DEFINITIONS, isNotificationType, toneFor } from "@/lib/notifications/types";
+import { NOTIFICATION_EVENTS, NOTIFICATION_SECTIONS, type NotificationSectionKey } from "@/lib/notifications/preferences";
 
 export const NOTIFICATION_VIEWS = ["no-leidas", "todas", "leidas"] as const;
 export type NotificationView = (typeof NOTIFICATION_VIEWS)[number];
@@ -29,13 +30,42 @@ export function parseNotificationPage(raw: string | string[] | undefined): numbe
   return Number.isInteger(v) && v > 1 ? v : 1;
 }
 
-/** El link de una vista y una página (la primera página y «No leídas» no van en la URL). */
-export function notificationsHref(view: NotificationView, page = 1): string {
+/**
+ * La categoría elegida (`?categoria=`): una de las secciones de Mi cuenta → Notificaciones que esta persona ve.
+ * Cualquier otra cosa (vacío, inventada, una que no le corresponde) es «todas»: null.
+ */
+export function parseNotificationCategory(raw: string | string[] | undefined, allowed: readonly string[]): NotificationSectionKey | null {
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  if (!v || !allowed.includes(v)) return null;
+  return (NOTIFICATION_SECTIONS as readonly { key: string }[]).some((s) => s.key === v) ? (v as NotificationSectionKey) : null;
+}
+
+/** Los tipos de aviso de una categoría (todos los de sus eventos). */
+export function typesForSection(section: NotificationSectionKey): string[] {
+  return NOTIFICATION_EVENTS.filter((e) => e.section === section).flatMap((e) => [...e.types]);
+}
+
+/** El link de una vista, una página y una categoría (lo que es por defecto no va en la URL). */
+export function notificationsHref(view: NotificationView, page = 1, category: string | null = null): string {
   const params = new URLSearchParams();
   if (view !== "no-leidas") params.set("vista", view);
+  if (category) params.set("categoria", category);
   if (page > 1) params.set("pagina", String(page));
   const qs = params.toString();
   return `/dashboard/notificaciones${qs ? `?${qs}` : ""}`;
+}
+
+/**
+ * Dónde está parada la lista: la página (llevada a la última si se pasó), cuántas hay y qué avisos muestra
+ * («51–100 de 2108»). Sin avisos: una sola página, del 0 al 0.
+ */
+export function paginationInfo(total: number, page: number, size: number): { page: number; pages: number; from: number; to: number } {
+  const safeTotal = Math.max(0, Math.floor(total));
+  const pages = Math.max(1, Math.ceil(safeTotal / size));
+  const current = Math.min(Math.max(1, Math.floor(page) || 1), pages);
+  if (safeTotal === 0) return { page: 1, pages: 1, from: 0, to: 0 };
+  const from = (current - 1) * size + 1;
+  return { page: current, pages, from, to: Math.min(current * size, safeTotal) };
 }
 
 export type NotificationIcon = "meeting" | "message" | "task" | "alert" | "done" | "bell";

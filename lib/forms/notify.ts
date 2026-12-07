@@ -20,6 +20,27 @@ export function notifyRecipients(settings: NotifySettings): Array<string | null>
   return ids.length > 0 ? ids : [null];
 }
 
+/**
+ * «No avisarme más de este formulario» desde Notificaciones: saca a `me` de los avisos de ESE formulario sin cambiar
+ * a quién más le llegan.
+ * - Si `me` está en la lista, sale de ella. Si la lista queda vacía, el aviso se apaga (vacía significaría «todos los
+ *   Owner y Admin», que es justo lo contrario de lo pedido).
+ * - Si la lista estaba vacía (le llegaba a todos los Owner y Admin), pasa a ser esos Owner y Admin menos `me`; sin
+ *   nadie más, se apaga.
+ * - Si `me` no recibía este aviso, nada cambia.
+ */
+export function muteMeFromFormNotify(input: { notifyEnabled: boolean; notifyUserIds: string[]; me: string; adminIds: string[] }): NotifySettings & { changed: boolean } {
+  const current = [...new Set(input.notifyUserIds.filter((id) => typeof id === "string" && id !== ""))];
+  if (!input.notifyEnabled) return { notifyEnabled: false, notifyUserIds: current, changed: false };
+  if (current.length > 0) {
+    if (!current.includes(input.me)) return { notifyEnabled: true, notifyUserIds: current, changed: false };
+    const rest = current.filter((id) => id !== input.me);
+    return rest.length > 0 ? { notifyEnabled: true, notifyUserIds: rest, changed: true } : { notifyEnabled: false, notifyUserIds: [], changed: true };
+  }
+  const others = [...new Set(input.adminIds)].filter((id) => id && id !== input.me);
+  return others.length > 0 ? { notifyEnabled: true, notifyUserIds: others, changed: true } : { notifyEnabled: false, notifyUserIds: [], changed: true };
+}
+
 export type ContactOutcome = "created" | "linked" | "none";
 
 export function contactOutcome(input: { contactId: string | null; contactCreated: boolean }): ContactOutcome {
