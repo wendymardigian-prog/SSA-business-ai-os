@@ -2828,7 +2828,7 @@ La grilla de Social pide las publicaciones DE CADA CUENTA (120 + «Cargar más»
 - **Nunca un `limit` sobre `social_posts` del negocio entero para una grilla por cuenta**: `loadAccountPosts` (`lib/social/posts-page.ts`), cursor (fecha, id). Las fotos de métricas se leen de a páginas.
 - **La importación es una vez por cuenta** (`social_accounts.history_import`, `lib/metrics/history-import.ts`, reglas puras en `history-state.ts`): reclamo condicional, `run_id` + `page`, nunca lanza por Zernio (1, 5 y 15 min, después `partial`). Lo importado tiene una sola foto de números y sin d7.
 - **`social_posts.provider_details`** guarda lo descriptivo del proveedor sin columna (nunca métricas) y solo se escribe cuando vino.
-- `00551_social_posts_history` (aditiva) va **ANTES** del deploy: guardar una publicación escribe `provider_details`.
+- `00551_social_posts_history` (aditiva) va **ANTES** del deploy: guardar una publicación escribe `provider_details`. **Aplicada y registrada** el 7/12/2026 UTC (versión `20261207004422`), después de ensayarla dos veces en una transacción que se deshizo sola. **La próxima libre es la `00552`** (confirmar con `list_migrations` y las ramas locales).
 
 # Buenas practicas de desarrollo
 
