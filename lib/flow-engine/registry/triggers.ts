@@ -12,6 +12,7 @@
 import { QUALIFICATION_CHANGED_EVENT, qualificationEventMatches } from "../qualify-lead";
 import { registerTrigger } from "./registry";
 import type { TriggerMatchArgs } from "./types";
+import { readCrmValues } from "../crm-event-values";
 
 /** Un payload de boton o de respuesta rapida, comparado tal cual. */
 function payloadMatches(args: TriggerMatchArgs, incoming: string | undefined): boolean {
@@ -216,12 +217,17 @@ export function crmEventMatches(
 ): boolean {
   if (config.event !== event.event_type) return false;
 
-  const expected = config.value;
-  if (expected === undefined || expected === null || expected === "") return true;
+  // Uno, varios o ninguno (`values`, o el `value` viejo): sin nada, cualquier valor; con varios, alcanza con uno.
+  const expectedList = readCrmValues(config);
+  if (expectedList.length === 0) return true;
 
-  // Calificación (00329): "up", "down", "eq:4", "gte:4" o "lt:3" (ver qualify-lead.ts).
-  if (event.event_type === QUALIFICATION_CHANGED_EVENT) return qualificationEventMatches(expected, event.payload);
+  // Calificación (00329): "up", "down", "eq:4", "gte:4" o "lt:3" (ver qualify-lead.ts). Un solo valor: ya expresa rangos.
+  if (event.event_type === QUALIFICATION_CHANGED_EVENT) return qualificationEventMatches(expectedList[0], event.payload);
 
+  return expectedList.some((expected) => crmValueMatches(expected, event));
+}
+
+function crmValueMatches(expected: string, event: { event_type: string; payload: Record<string, unknown> }): boolean {
   // Pipeline (00245): el valor es el rol ("setter": cualquier cambio de ese
   // estado) o rol y estado ("setter:calificado": cuando pasa a ese estado).
   if (event.event_type === "status_changed") {
