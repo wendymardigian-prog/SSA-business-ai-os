@@ -18,6 +18,7 @@ import { buildBookingSchema, visibleFields } from "@/lib/scheduling/booking-fiel
 import { HONEYPOT_FIELD } from "@/lib/scheduling/antispam";
 import { PHONE_COUNTRIES } from "@/lib/scheduling/phone-countries";
 import { capitalize, formatSlotSummary } from "@/lib/scheduling/booker/format";
+import { prefilledPhone } from "@/lib/scheduling/booker/phone-prefill";
 
 export interface BookFormValues {
   responses: Record<string, unknown>;
@@ -53,7 +54,7 @@ export function BookForm({
   const [values, setValues] = useState<Record<string, unknown>>(() => {
     const initial: Record<string, unknown> = {};
     for (const f of shown) {
-      if (f.type === "phone") initial[f.identifier] = { country: defaultCountry, number: prefill.phone ?? "" };
+      if (f.type === "phone") initial[f.identifier] = prefilledPhone(prefill.phone, defaultCountry);
       else if (f.type === "multiselect") initial[f.identifier] = [];
       else if (f.identifier === "name") initial[f.identifier] = prefill.name ?? "";
       else if (f.identifier === "email") initial[f.identifier] = prefill.email ?? "";
