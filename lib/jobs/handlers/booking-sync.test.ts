@@ -572,3 +572,52 @@ describe("handleBookingGoogleSync · reunión pasada desde Google (00510)", () =
     expect(deleteEvent).not.toHaveBeenCalled();
   });
 });
+
+describe("handleBookingGoogleSync · cambiar la ubicación desde el panel", () => {
+  const linked = { google_event_id: "gev-1", google_connection_id: "conn-1", google_calendar_id: "cal-1" };
+
+  it("pasar a Meet pide un Meet nuevo con el requestId del job y guarda el link", async () => {
+    const db = world({ ...linked, location_type: "google_meet", location_text: null, meet_url: null });
+    updateEvent.mockResolvedValue({ meetUrl: "https://meet.google.com/nue-vooo-mee" });
+
+    await handleBookingGoogleSync(ctx(db, { booking_id: "bk-1", action: "update", conference: "create", conference_request_id: "req-9", location_changed: true }));
+
+    const [, , , , body] = updateEvent.mock.calls[0];
+    expect(body).toMatchObject({ locationText: null, conference: { kind: "create", requestId: "req-9" } });
+    expect(db.rows("bookings")[0].meet_url).toBe("https://meet.google.com/nue-vooo-mee");
+  });
+
+  it("sacar el Meet manda el lugar nuevo y deja el link vacío", async () => {
+    const db = world({ ...linked, location_type: "manual", location_text: "https://zoom.us/j/1", meet_url: null });
+    updateEvent.mockResolvedValue({ meetUrl: null });
+
+    await handleBookingGoogleSync(ctx(db, { booking_id: "bk-1", action: "update", conference: "remove", location_changed: true }));
+
+    const [, , , , body] = updateEvent.mock.calls[0];
+    expect(body).toMatchObject({ locationText: "https://zoom.us/j/1", conference: { kind: "remove" } });
+    expect(db.rows("bookings")[0].meet_url).toBeNull();
+  });
+
+  it("un update sin cambio de conferencia no toca el Meet (mover la reunión sigue igual)", async () => {
+    const db = world({ ...linked, meet_url: "https://meet.google.com/vie-jooo-mee" });
+    updateEvent.mockResolvedValue({ meetUrl: null });
+
+    await handleBookingGoogleSync(ctx(db, { booking_id: "bk-1", action: "update" }));
+
+    const [, , , , body] = updateEvent.mock.calls[0];
+    expect(body.conference).toBeUndefined();
+    expect(db.rows("bookings")[0].meet_url).toBe("https://meet.google.com/vie-jooo-mee");
+  });
+
+  it("una reunión pasada desde Google suma la ubicación solo si cambió", async () => {
+    const imported = { google_import: { calendar_id: "cal-1", connection_id: "conn-1", event_id: "gev-1", organizer_self: true } };
+    const db = world({ ...linked, metadata: imported, location_type: "manual", location_text: "Oficina" });
+    updateEvent.mockResolvedValue({ meetUrl: null });
+
+    await handleBookingGoogleSync(ctx(db, { booking_id: "bk-1", action: "update" }));
+    expect(updateEvent.mock.calls[0][4].locationText).toBeUndefined();
+
+    await handleBookingGoogleSync(ctx(db, { booking_id: "bk-1", action: "update", location_changed: true }));
+    expect(updateEvent.mock.calls[1][4].locationText).toBe("Oficina");
+  });
+});

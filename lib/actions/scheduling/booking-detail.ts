@@ -17,6 +17,7 @@ import { ORIGIN_LABELS } from "@/lib/scheduling/agenda-filters";
 import { publicBaseUrl, bookingPublicUrl } from "@/lib/scheduling/public-url";
 import { answersOf, contactChatsSummary, historyText, snapshotLabel } from "@/lib/scheduling/booking-detail-view";
 import { resolveViewerTimezone } from "@/lib/user-timezone";
+import { canHostCreateMeet } from "@/lib/scheduling/data/meet-availability";
 import type { BookingField } from "@/lib/scheduling/types";
 import type { BookingDetailData } from "@/components/scheduling/bookings/detail-panel";
 
@@ -97,6 +98,18 @@ export async function loadBookingDetail(bookingId: string): Promise<BookingDetai
 
   const lastTouches = (await loadBookingLastTouches(service, ctx.supabase, ctx.workspace.id, [booking.id]))[booking.id] ?? [];
 
+  // Si se le puede poner un Google Meet (editar la ubicación): solo para quien puede editar y si hoy no es Meet. Un
+  // fallo deja la opción apagada; el servidor lo vuelve a comprobar al guardar.
+  let meetAvailable = booking.location_type === "google_meet";
+  if (!meetAvailable && ctx.can("bookings.manage")) {
+    try {
+      const { data: event } = await service.from("event_types").select("destination_calendar_id").eq("id", booking.event_type_id).maybeSingle();
+      meetAvailable = await canHostCreateMeet(service, booking.workspace_id, booking.host_user_id, event?.destination_calendar_id ?? null);
+    } catch {
+      meetAvailable = false;
+    }
+  }
+
   const match = matches.get(booking.id);
   let metaLink: BookingDetailData["metaLink"] = null;
   if (match?.touch) {
@@ -150,6 +163,7 @@ export async function loadBookingDetail(bookingId: string): Promise<BookingDetai
     locationType: booking.location_type,
     locationText: booking.location_text,
     meetUrl: booking.meet_url,
+    meetAvailable,
     origin: ORIGIN_LABELS[booking.origin as keyof typeof ORIGIN_LABELS] ?? booking.origin,
     categoryId: booking.category_id,
     categoryLabel: snapshotLabel(booking.category_snapshot),
