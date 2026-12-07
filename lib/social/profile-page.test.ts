@@ -76,7 +76,7 @@ describe("el perfil completo (F54)", () => {
   });
 
   it("si nunca se leyo, lo dice en vez de mostrar una fecha vacia", () => {
-    expect(buildProfile(source({ syncedAt: null }), "UTC").sourceLabel).toContain("Todavia no se leyeron");
+    expect(buildProfile(source({ syncedAt: null }), "UTC").sourceLabel).toContain("Todavía no se leyeron");
   });
 });
 

@@ -166,14 +166,14 @@ Solo si vas a importar archivos de Drive en Recursos. La ventana de Google para 
 ### 8. Pegala en el sistema
 
 1. Entrá a `https://app.tunegocio.com/dashboard/settings/integrations` y abrí la tarjeta **Google**. Es la misma llave para Calendar, YouTube y Drive.
-2. Pegá el Client ID y el Client Secret. Si vas a usar Drive, también la clave de API y el número del proyecto. Tocá **Guardar**.
+2. Pegá el Client ID y el Client Secret. Si vas a usar Drive, también la clave de API y el número del proyecto. Tocá **Probar y guardar**.
 3. Si los datos te los pasó otra persona: el Client ID puede llegar por cualquier medio; el Client Secret, solo por un link que se borra después de leerlo (Bitwarden Send, 1Password u onetimesecret.com). Nunca en un mail o chat común.
 
 ### 9. Probalo
 
 1. En el sistema: **Mi cuenta → Conexiones → Conectar cuenta de Google** (o **Agenda → Configuración → Calendarios**). Entrá con una cuenta del equipo y aceptá los permisos.
 2. Tiene que volver al sistema con tu cuenta y tus calendarios listados. Cada persona del equipo conecta el suyo de la misma forma.
-3. YouTube y Drive se conectan desde la tarjeta **Google → Cuentas**: **Conectar un canal** (repetilo por cada canal; si la cuenta maneja varios, Google te deja elegir cuál) y **Conectar Google Drive** (una cuenta por negocio). Después, en **Recursos → Importar de Drive**.
+3. YouTube y Drive se conectan desde la tarjeta **Google → Cuentas**: **Conectar un canal** (o **Conectar otro canal**, si ya hay uno; repetilo por cada canal; si la cuenta maneja varios, Google te deja elegir cuál) y **Conectar Google Drive** (una cuenta por negocio). Después, en **Recursos → Importar de Drive**.
 
 ### Si algo sale mal
 
@@ -190,7 +190,7 @@ Solo si vas a importar archivos de Drive en Recursos. La ventana de Google para 
 El camino más rápido: que el Propietario te dé el rol a vos.
 
 1. El Propietario entra a IAM del proyecto (`https://console.cloud.google.com/iam-admin/iam?project=mi-proyecto-123`) → **Otorgar acceso**.
-2. En «Principales nuevas» escribe tu email; en «Rol» elige **Propietario** (*Owner*); y toca **Guardar**.
+2. En «Principales nuevas» escribí tu email; en «Rol» elegí **Propietario** (*Owner*); y tocá **Guardar**.
 
 Si prefieren hacerlo ellos, pasales esta guía, o este pedido para ChatGPT o Claude con tus datos en lugar de los de ejemplo:
 
@@ -314,7 +314,7 @@ El sistema usa tus propias claves («traé tu propia clave»): pagás directo a 
 | Voyage AI | Opcional. Indexa los documentos de Conocimiento para que el agente los consulte. No conversa | — | [dashboard.voyageai.com](https://dashboard.voyageai.com/api-keys) |
 | Groq | Opcional. Transcribe las notas de voz de WhatsApp e Instagram. Sin esto, un audio pasa a una persona | `gsk_` | [console.groq.com](https://console.groq.com/keys) |
 
-**Para no llevarte sorpresas:** antes de prender el agente, poné un tope de gasto en **Agentes IA → Topes y avisos**. Y no cambies el modelo de Voyage una vez que tengas documentos: obliga a indexar todo de nuevo.
+**Para no llevarte sorpresas:** antes de prender el agente, poné un tope de gasto en **Agentes IA → Gasto de IA → Topes y avisos**. Y no cambies el modelo de Voyage una vez que tengas documentos: obliga a indexar todo de nuevo.
 
 ---
 
@@ -357,7 +357,7 @@ Un servicio aparte que convierte los diseños en PDF e imágenes para exportarlo
 - **Que lo haga por vos (con el permiso «Usar el MCP»; Owner y Admin lo tienen):** consultar datos, agendar, mandar mensajes, subir documentos a Conocimiento… con tus mismos permisos. Lo delicado te pide confirmación antes.
 - **Que te lo muestre en pantalla:** te da el link y los pasos. Si usás la extensión **Claude in Chrome**, Claude puede abrir la pantalla y hacerlo a la vista (vos iniciás sesión; nunca escribe tu contraseña).
 
-**Una sola vez, en Supabase** (lo hace el Owner):
+**Una sola vez, en Supabase** (lo hace quien administra el proyecto de Supabase de esta instalación; no es un rol del sistema):
 
 1. **Authentication → OAuth Server** → prendelo.
 2. **Authorization path:** `/oauth/consent`.

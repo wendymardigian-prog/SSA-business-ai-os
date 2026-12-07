@@ -103,7 +103,7 @@ describe("describeInboxFilters (la linea de resumen, I3)", () => {
   });
 
   it("la fecha: el preset, o el rango con las dos puntas", () => {
-    expect(describeInboxFilters(f({ datePreset: "7d" }), catalog)).toContain("Ultimos 7 dias");
+    expect(describeInboxFilters(f({ datePreset: "7d" }), catalog)).toContain("Últimos 7 días");
     expect(
       describeInboxFilters(
         f({ datePreset: "custom", dateFrom: "2026-09-01", dateTo: "2026-09-15" }),
