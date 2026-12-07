@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { notificationLinks, openLabel, parseAttendanceRef } from "./row-actions";
+import { attendanceRef, attendanceRequestNote, isAttendanceRequestRef, notificationLinks, openLabel, parseAttendanceRef } from "./row-actions";
 
 const SESSION = "94d4ffca-1111-4222-8333-444455556666";
 const ID = "0b6f0a52-aaaa-4bbb-8ccc-ddddeeeeffff";
@@ -42,5 +42,29 @@ describe("acciones de cada aviso", () => {
     expect(parseAttendanceRef(`portal_att:${SESSION}:2026-11-27:extra`)).toBeNull();
     expect(parseAttendanceRef(`svc_item:${SESSION}`)).toBeNull();
     expect(parseAttendanceRef(null)).toBeNull();
+  });
+});
+
+describe("pedidos de asistencia en el panel de la clase", () => {
+  it("la referencia va y vuelve", () => {
+    const ref = attendanceRef(SESSION, "2026-11-27");
+    expect(ref).toBe(`portal_att:${SESSION}:2026-11-27`);
+    expect(parseAttendanceRef(ref)).toEqual({ sessionId: SESSION, occursOn: "2026-11-27" });
+  });
+
+  it("reconoce un pedido aunque su referencia esté rota, y nada más", () => {
+    expect(isAttendanceRequestRef(attendanceRef(SESSION, "2026-11-27"))).toBe(true);
+    expect(isAttendanceRequestRef("portal_att:roto")).toBe(true);
+    expect(isAttendanceRequestRef("svc_item:" + SESSION)).toBe(false);
+    expect(isAttendanceRequestRef(null)).toBe(false);
+  });
+
+  it("saca el mensaje del alumno de la descripción que arma el portal", () => {
+    const con = "Pidió desde el portal que le marquen la asistencia a «Clase» del 27/11/2026.\n\nSu mensaje: Estuve, se me cortó la luz.\nGracias\n\nSi corresponde, marcá la asistencia en la clase y completá esta tarea.";
+    expect(attendanceRequestNote(con)).toBe("Estuve, se me cortó la luz.\nGracias");
+    const sin = "Pidió desde el portal que le marquen la asistencia a «Clase» del 27/11/2026.\n\nSi corresponde, marcá la asistencia en la clase y completá esta tarea.";
+    expect(attendanceRequestNote(sin)).toBeNull();
+    expect(attendanceRequestNote("Su mensaje:   ")).toBeNull();
+    expect(attendanceRequestNote(null)).toBeNull();
   });
 });

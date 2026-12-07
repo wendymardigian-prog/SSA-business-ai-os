@@ -28,6 +28,10 @@ export interface CompleteFromAutomationInput {
   workspaceId: string;
   /** La clave que identifica a la(s) tarea(s) a cerrar. Vacia = no hace nada. */
   sourceRef: string;
+  /** Solo las de este contacto (varias tareas pueden compartir la clave, como los pedidos de asistencia de una clase). */
+  contactId?: string | null;
+  /** De dónde viene el cierre, para el historial. Sin decir: un flujo. */
+  origin?: string;
   actor: { label: string; flowId?: string | null; runId?: string | null; nodeId?: string | null };
 }
 
@@ -39,13 +43,15 @@ export async function completeTasksFromAutomation(db: Db, input: CompleteFromAut
     const ref = (input.sourceRef ?? "").trim();
     if (!ref) return { ok: true, completed: [] };
 
-    const { data: open, error } = await db
+    let query = db
       .from("tasks")
       .select(TASK_COLUMNS)
       .eq("workspace_id", input.workspaceId)
       .eq("source_ref", ref)
       .is("deleted_at", null)
       .neq("status", "completed");
+    if (input.contactId) query = query.eq("contact_id", input.contactId);
+    const { data: open, error } = await query;
     if (error) {
       console.error("[tareas] no pude buscar las tareas a completar:", error.message);
       return { ok: false, message: error.message };
@@ -102,7 +108,7 @@ export async function completeTasksFromAutomation(db: Db, input: CompleteFromAut
         entityId: row.id,
         action: "task.completed",
         changes: { status: { old: task.status, new: "completed" } },
-        metadata: { origin: "flow", source_ref: ref, shifted: 0, ...(input.actor.flowId ? { flow_id: input.actor.flowId } : {}), ...(input.actor.runId ? { run_id: input.actor.runId } : {}), ...(input.actor.nodeId ? { node_id: input.actor.nodeId } : {}) },
+        metadata: { origin: input.origin ?? "flow", source_ref: ref, shifted: 0, ...(input.actor.flowId ? { flow_id: input.actor.flowId } : {}), ...(input.actor.runId ? { run_id: input.actor.runId } : {}), ...(input.actor.nodeId ? { node_id: input.actor.nodeId } : {}) },
         label: input.actor.label,
       });
 
