@@ -186,6 +186,11 @@ export const NOTIFICATION_TYPES = [
   "svc_upgrade_interest",
   /** Un alumno pidió asistencia a una clase desde el portal (00552, trigger sobre la tarea). Va a quien tiene la tarea. */
   "attendance_requested",
+  /** Comunidad del portal (00555): un alumno publicó, comentó, comentó una clase o reportó algo. */
+  "portal_post",
+  "portal_comment",
+  "portal_lesson_comment",
+  "portal_report",
   // @plantilla-hasta(servicios)
   // Comentarios (Servicios A4, F132): te mencionaron en una tarea o una reunión. Va a la persona mencionada.
   "mentioned",
@@ -232,7 +237,9 @@ export type NotificationEntity =
   /** Una venta (el id es el de la venta).  @plantilla-quitar(ventas) */
   | "sale" // @plantilla-quitar(ventas)
   /** Un servicio (el id es el del servicio): abre su ficha en Clientes.  @plantilla-quitar(servicios) */
-  | "service"; // @plantilla-quitar(servicios)
+  | "service" // @plantilla-quitar(servicios)
+  /** Un post de la comunidad del portal (el id es el post raíz; el programa y el espacio, en la metadata).  @plantilla-quitar(servicios) */
+  | "community_post"; // @plantilla-quitar(servicios)
 
 export interface NotificationDefinition {
   type: NotificationType;
@@ -571,6 +578,10 @@ export const NOTIFICATION_DEFINITIONS: Record<NotificationType, NotificationDefi
   svc_capacity_full: { type: "svc_capacity_full", label: "Nadie del reparto tenía lugar", tone: "warning", entity: "service" },
   svc_upgrade_interest: { type: "svc_upgrade_interest", label: "Quiere pasarse al programa completo", tone: "success", entity: "service" },
   attendance_requested: { type: "attendance_requested", label: "Un alumno pidió asistencia a una clase", tone: "info", entity: "task" },
+  portal_post: { type: "portal_post", label: "Un alumno publicó en la comunidad", tone: "info", entity: "community_post" },
+  portal_comment: { type: "portal_comment", label: "Un alumno comentó en la comunidad", tone: "info", entity: "community_post" },
+  portal_lesson_comment: { type: "portal_lesson_comment", label: "Un alumno comentó una clase", tone: "info", entity: "community_post" },
+  portal_report: { type: "portal_report", label: "Reportaron algo en la comunidad", tone: "warning", entity: "community_post" },
   // @plantilla-hasta(servicios)
   mentioned: { type: "mentioned", label: "Te mencionaron", tone: "info" },
   // @plantilla-desde(webhooks)
@@ -607,6 +618,26 @@ export const SYSTEM_AREA_LINKS = {
   forms: "/dashboard/formularios",
 } as const;
 export type SystemArea = keyof typeof SYSTEM_AREA_LINKS;
+
+// @plantilla-desde(servicios)
+const LINK_KEY = /^[a-z0-9_]{1,40}$/;
+const LINK_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** El link de un post de la comunidad del portal: sin programa, la lista de programas. */
+function communityPostLink(entityId: string | null, metadata?: Record<string, unknown> | null): string {
+  const productId = metadata?.product_id;
+  if (typeof productId !== "string" || !LINK_UUID.test(productId)) return "/dashboard/portal";
+  const params = new URLSearchParams({ tab: "comunidad" });
+  const community = metadata?.community_key;
+  if (typeof community === "string" && LINK_KEY.test(community)) params.set("comunidad", community);
+  const item = metadata?.program_item_id;
+  const space = metadata?.space_key;
+  if (typeof item === "string" && LINK_UUID.test(item)) params.set("clase", item);
+  else if (typeof space === "string" && LINK_KEY.test(space)) params.set("espacio", space);
+  if (entityId && LINK_UUID.test(entityId)) params.set("post", entityId);
+  return `/dashboard/portal/${productId}?${params.toString()}`;
+}
+// @plantilla-hasta(servicios)
 
 function systemAreaLink(area: unknown): string {
   return typeof area === "string" && Object.hasOwn(SYSTEM_AREA_LINKS, area)
@@ -711,6 +742,10 @@ export function linkFor(
     // Servicios: la ficha del servicio, en modal encima de Clientes (Servicios A2).
     case "service":
       return entityId ? `/dashboard/clientes?servicio=${encodeURIComponent(entityId)}` : "/dashboard/clientes";
+
+    // La comunidad del portal: el programa, en su comunidad y su espacio (o la clase), bajando hasta el post (00555).
+    case "community_post":
+      return communityPostLink(entityId, metadata);
     // @plantilla-hasta(servicios)
 
     // @plantilla-desde(tareas)

@@ -34,6 +34,7 @@ export const NOTIFICATION_SECTIONS = [
   { key: "contenido", title: "Contenido" },
   { key: "ventas", title: "Ventas y finanzas" }, // @plantilla-quitar(ventas)
   { key: "servicios", title: "Servicios y portal" }, // @plantilla-quitar(servicios)
+  { key: "portal", title: "Comunidad del portal" }, // @plantilla-quitar(servicios)
   { key: "formularios", title: "Formularios y reportes" }, // @plantilla-quitar(formularios)
   { key: "ia", title: "Agente IA y gasto" },
   { key: "integraciones", title: "Canales e integraciones" },
@@ -341,6 +342,44 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
     description: "Pidió que le marquen la asistencia a una clase que ya pasó. Se confirma o se rechaza desde el aviso.",
     types: ["attendance_requested"],
     audience: ALL,
+    defaults: BELL,
+  },
+  // 00555: la comunidad del portal. Van a quien puede responder y a quien tiene a cargo el servicio del alumno; los
+  // reportes, a quien puede moderar. Cada uno se silencia aparte.
+  {
+    key: "portal_post",
+    section: "portal",
+    label: "Un alumno publicó",
+    description: "Un post nuevo de un alumno en la comunidad del portal.",
+    types: ["portal_post"],
+    audience: { kind: "admins", permissions: ["community.view"] },
+    defaults: BELL,
+  },
+  {
+    key: "portal_comment",
+    section: "portal",
+    label: "Un alumno comentó",
+    description: "Un alumno comentó o respondió un post de la comunidad.",
+    types: ["portal_comment"],
+    audience: { kind: "admins", permissions: ["community.view"] },
+    defaults: BELL,
+  },
+  {
+    key: "portal_lesson_comment",
+    section: "portal",
+    label: "Un alumno comentó una clase",
+    description: "Un comentario debajo de una clase del programa (pestaña Clases).",
+    types: ["portal_lesson_comment"],
+    audience: { kind: "admins", permissions: ["community.view"] },
+    defaults: BELL,
+  },
+  {
+    key: "portal_report",
+    section: "portal",
+    label: "Reportaron algo",
+    description: "Un alumno reportó un post o un comentario. Llega a quien puede moderar la comunidad.",
+    types: ["portal_report"],
+    audience: { kind: "admins", permissions: ["community.moderate"] },
     defaults: BELL,
   },
   // @plantilla-hasta(servicios)

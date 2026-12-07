@@ -1,8 +1,8 @@
 "use client";
 // @plantilla-quitar(servicios)
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useViewerTimezone } from "@/components/dashboard-chrome";
 import { SidePanel } from "@/components/tasks/overlay";
 import { fieldInput } from "@/components/content/dialog";
@@ -52,6 +52,9 @@ const REACTION_LABEL: Record<string, string> = { like: "👍", fire: "🔥", cla
  * Con más de una comunidad (00402), la barra elige cuál se ve (`?comunidad=`), Publicar deja elegir en cuáles y cada
  * post dice de qué comunidad es.
  */
+/** El resaltado del post al que lleva un aviso (`?post=`). */
+const HIGHLIGHT_CLASSES = ["ring-2", "ring-primary-edge"];
+
 export function ProgramCommunity({
   productId,
   posts,
@@ -98,6 +101,22 @@ export function ProgramCommunity({
   can: { reply: boolean; moderate: boolean; spaces: boolean };
 }) {
   const router = useRouter();
+  // `?post=<id>` (el link de un aviso de Notificaciones, 00555): baja hasta ese post y lo resalta un momento. El
+  // resaltado se pone y se saca en el elemento (sin estado de React: no redibuja la lista).
+  const focusPost = useSearchParams()?.get("post") ?? null;
+  useEffect(() => {
+    if (!focusPost || !/^[0-9a-f-]{36}$/i.test(focusPost)) return;
+    const el = document.getElementById(`post-${focusPost}`);
+    if (!el) return;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
+    el.classList.add(...HIGHLIGHT_CLASSES);
+    const t = window.setTimeout(() => el.classList.remove(...HIGHLIGHT_CLASSES), 2500);
+    return () => {
+      window.clearTimeout(t);
+      el.classList.remove(...HIGHLIGHT_CLASSES);
+    };
+  }, [focusPost, posts]);
   const tz = useViewerTimezone();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -240,7 +259,14 @@ export function ProgramCommunity({
       ) : (
         <ul className="space-y-3">
           {posts.map((p) => (
-            <li key={p.id} className={cn("space-y-2 rounded-xl border border-border p-3", p.hidden && "opacity-60")}>
+            <li
+              key={p.id}
+              id={`post-${p.id}`}
+              className={cn(
+                "scroll-mt-24 space-y-2 rounded-xl border border-border p-3 motion-safe:transition-shadow motion-safe:duration-500",
+                p.hidden && "opacity-60",
+              )}
+            >
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span className="font-medium text-foreground">{author(p)}</span>
                 {!p.author_contact_id && <span className="rounded bg-primary/10 px-1.5 text-foreground">Equipo</span>}

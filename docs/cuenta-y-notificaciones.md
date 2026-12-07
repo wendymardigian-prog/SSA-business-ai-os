@@ -75,6 +75,7 @@ El catálogo es `lib/notifications/preferences.ts` y es la única lista: la usan
 - **Pedido de asistencia del portal** (tarea `source_ref = portal_att:<clase>:<día>`): «Confirmar asistencia» marca la asistencia (`attendance_mark`, idempotente) y completa la tarea; «Rechazar» solo completa la tarea. `resolveAttendanceRequest` (`lib/actions/attendance-requests.ts`) pide `attendance.manage`, lee la tarea con la sesión y, si ya estaba completada, responde «Ya estaba resuelto». Si marcar falla, la tarea queda abierta.
 - **Aviso al pedir asistencia** (`attendance_requested`, 00552): un trigger sobre `tasks` (la función que crea el pedido vive en el repo del portal) avisa a quien tiene la tarea a cargo (sin nadie, a Owner y Admin). Nunca tumba el alta de la tarea.
 - **«No avisarme más de este formulario»** en las respuestas, con `forms.manage` (`muteFormNotificationsForMe`, regla en `muteMeFromFormNotify`): ver docs/formularios.md.
+- **Comunidad del portal** (00555): categoría propia con cuatro avisos (post, comentario, comentario de clase, reporte). Ver docs/portal-admin.md («Avisos al equipo por la comunidad»).
 
 ### Email y WhatsApp
 
