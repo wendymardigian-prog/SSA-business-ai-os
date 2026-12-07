@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CalendarDays, SearchX } from "lucide-react";
 import { CopyLinkButton } from "./copy-link-button";
 import type { ShareableEvent } from "./share-links-menu";
+import { shareEventSubtitle } from "@/lib/scheduling/share-event";
 
 /**
  * Los dos estados vacíos de Agenda (Agenda v2): no es el mismo problema no
@@ -44,10 +45,7 @@ export function AgendaEmptyWorkspace({
             <li key={e.id} className="flex items-center justify-between gap-2 rounded-lg border border-border p-2">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{e.title}</p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {e.areaLabel ? `${e.areaLabel} · ` : ""}
-                  {e.durationMinutes} min
-                </p>
+                <p className="truncate text-xs text-muted-foreground">{shareEventSubtitle(e)}</p>
               </div>
               <CopyLinkButton url={e.url} />
             </li>

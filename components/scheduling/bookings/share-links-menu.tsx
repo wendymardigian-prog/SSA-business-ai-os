@@ -5,11 +5,14 @@ import Link from "next/link";
 import { Share2, ExternalLink, ChevronDown } from "lucide-react";
 import { CopyLinkButton } from "./copy-link-button";
 import { Tip } from "@/components/ui/tooltip";
+import { shareEventSubtitle } from "@/lib/scheduling/share-event";
 
 export interface ShareableEvent {
   id: string;
   title: string;
   durationMinutes: number;
+  /** Quién atiende: la persona o «Rotatorio (Ana, Juan)» (`shareEventHostLabel`). */
+  hostLabel: string;
   areaLabel: string | null;
   url: string;
 }
@@ -52,23 +55,24 @@ export function ShareLinksMenu({ events }: { events: ShareableEvent[] }) {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover p-2 shadow-lg"
+          className="absolute right-0 top-full z-50 mt-2 w-[28rem] max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover p-2 shadow-lg"
         >
           {events.length === 0 ? (
             <p className="p-2 text-xs text-muted-foreground">Todavía no hay eventos activos para compartir.</p>
           ) : (
-            <ul className="max-h-80 space-y-1 overflow-y-auto">
+            <ul className="max-h-96 space-y-1 overflow-y-auto">
               {events.map((e) => (
                 <li key={e.id} className="flex items-center justify-between gap-2 rounded-lg p-2 hover:bg-accent">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{e.title}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {e.areaLabel ? `${e.areaLabel} · ` : ""}
-                      {e.durationMinutes} min
-                    </p>
+                    <p className="line-clamp-2 break-words text-sm font-medium">{e.title}</p>
+                    <Tip asChild content={shareEventSubtitle(e)}>
+                      <p className="truncate text-xs text-muted-foreground">{shareEventSubtitle(e)}</p>
+                    </Tip>
                   </div>
-                  <div className="flex flex-shrink-0 items-center gap-1">
-                    <CopyLinkButton url={e.url} label="Copiar" />
+                  <div className="flex flex-shrink-0 items-center gap-0.5">
+                    <Tip content="Copiar link">
+                      <CopyLinkButton url={e.url} label={`Copiar el link de ${e.title}`} iconOnly />
+                    </Tip>
                     <Tip asChild content="Abrir">
                       <a
                         href={e.url}
