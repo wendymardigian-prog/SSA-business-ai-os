@@ -253,7 +253,7 @@ export async function runScheduleNetworks(
   const perms = { publish: ctx.canPublish };
 
   const post = await loadPost(supabase, workspace.id, input.postId);
-  if (!post) return { ok: false, error: "No encontre esa pieza" };
+  if (!post) return { ok: false, error: "No encontré esa pieza" };
 
   const accounts = await activeAccounts(supabase, workspace.id);
   const context = {
@@ -438,7 +438,7 @@ export async function runScheduleNetworks(
         .from("social_posts")
         .update({
           status: "failed",
-          last_error: "No pude agendar la publicacion. Proba de nuevo.",
+          last_error: "No pude agendar la publicacion. Probá de nuevo.",
           last_error_kind: "temporary",
         })
         .eq("id", row.id);
@@ -485,7 +485,7 @@ export async function runUnscheduleNetwork(
   const perms = { publish: ctx.canPublish };
 
   const post = await loadPost(supabase, workspace.id, input.postId);
-  if (!post) return { ok: false, error: "No encontre esa pieza" };
+  if (!post) return { ok: false, error: "No encontré esa pieza" };
 
   const publication = post.publications.find((p) => p.platform === input.platform);
   if (!publication) return { ok: false, error: "Esa red no esta programada" };
@@ -514,7 +514,7 @@ export async function runUnscheduleNetwork(
       // tiene agendado seria la peor mentira posible.
       return {
         ok: false,
-        error: `No pude sacarlo de la agenda de Zernio: ${cancelled.detail ?? "no contesto"}. Proba de nuevo.`,
+        error: `No pude sacarlo de la agenda de Zernio: ${cancelled.detail ?? "no contesto"}. Probá de nuevo.`,
       };
     }
   }

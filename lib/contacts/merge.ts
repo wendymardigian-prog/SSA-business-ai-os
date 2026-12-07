@@ -182,7 +182,7 @@ export function decodeMergeParam(value: string | string[] | undefined | null): M
 export function mergeErrorMessage(message: string | undefined): string {
   const m = message ?? "";
   if (m.includes("merge_same_contact")) return "Es el mismo contacto";
-  if (m.includes("merge_not_found") || m.includes("merge_deleted")) return "No encontre alguno de los dos contactos";
+  if (m.includes("merge_not_found") || m.includes("merge_deleted")) return "No encontré alguno de los dos contactos";
   if (m.includes("merge_workspace_mismatch")) return "Los dos contactos tienen que ser del mismo negocio";
   return "No pude unir los contactos. No se movió nada: probá de nuevo.";
 }

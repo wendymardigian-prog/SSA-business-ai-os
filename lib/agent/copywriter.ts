@@ -93,7 +93,7 @@ export async function runCopywriter(
     .maybeSingle();
 
   if (!agent || agent.type !== "copywriter") {
-    return { ok: false, reason: "no_agent", error: "No encontre el copywriter de este negocio." };
+    return { ok: false, reason: "no_agent", error: "No encontré el copywriter de este negocio." };
   }
 
   const { data: post } = await supabase
@@ -103,7 +103,7 @@ export async function runCopywriter(
     .eq("workspace_id", agent.workspace_id)
     .maybeSingle();
 
-  if (!post) return { ok: false, reason: "no_post", error: "No encontre esa pieza." };
+  if (!post) return { ok: false, reason: "no_post", error: "No encontré esa pieza." };
 
   const { data: workspace } = await supabase
     .from("workspaces")
@@ -227,7 +227,7 @@ export async function runCopywriter(
     const detalle = err instanceof Error ? err.message : String(err);
     console.error("[copywriter] la generacion fallo:", detalle);
     await run.close({ status: "error", error: detalle });
-    return { ok: false, reason: "failed", error: "No pude escribir el copy. Proba de nuevo." };
+    return { ok: false, reason: "failed", error: "No pude escribir el copy. Probá de nuevo." };
   }
 }
 

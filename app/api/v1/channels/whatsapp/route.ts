@@ -99,7 +99,7 @@ export async function POST(request: Request) {
   } else {
     if (numbers.length >= MAX_WHATSAPP_NUMBERS) {
       return NextResponse.json(
-        { error: `Llegaste al maximo de ${MAX_WHATSAPP_NUMBERS} numeros de WhatsApp. Elimina uno para agregar otro.` },
+        { error: `Llegaste al maximo de ${MAX_WHATSAPP_NUMBERS} numeros de WhatsApp. Eliminá uno para agregar otro.` },
         { status: 400 },
       );
     }

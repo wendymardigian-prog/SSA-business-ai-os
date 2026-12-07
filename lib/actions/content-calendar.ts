@@ -33,7 +33,7 @@ export async function movePieceToDay(input: {
     .eq("workspace_id", workspace.id)
     .maybeSingle();
 
-  if (!post) return { ok: false, error: "No encontre esa pieza" };
+  if (!post) return { ok: false, error: "No encontré esa pieza" };
 
   const networks = (Array.isArray(post.networks) ? post.networks : []) as Array<{
     platform: string;

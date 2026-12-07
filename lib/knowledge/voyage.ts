@@ -264,7 +264,7 @@ function failureFromStatus(status: number, body: string): VoyageFailure {
       ok: false,
       problem: "invalid_key",
       message:
-        "Voyage AI rechazo la API key. Revisa que sea la correcta en Ajustes > Integraciones.",
+        "Voyage AI rechazo la API key. Revisá que sea la correcta en Ajustes > Integraciones.",
     };
   }
 

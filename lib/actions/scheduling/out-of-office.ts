@@ -29,10 +29,10 @@ export interface OutOfOfficeForm extends OutOfOfficeInput {
 
 async function target(forUserId: string | null | undefined) {
   const ctx = await getPermissionAction("scheduling.use");
-  if (!ctx) return { error: "No tenes permiso para tener una agenda" as string, ctx: null } as const;
+  if (!ctx) return { error: "No tenés permiso para tener una agenda" as string, ctx: null } as const;
   const userId = forUserId && forUserId !== ctx.user.id ? forUserId : ctx.user.id;
   if (userId !== ctx.user.id && !ctx.can("scheduling.manage_others")) {
-    return { error: "No tenes permiso para editar el tiempo fuera de otra persona" as string, ctx: null } as const;
+    return { error: "No tenés permiso para editar el tiempo fuera de otra persona" as string, ctx: null } as const;
   }
   const profile = await getProfileForUser(ctx.supabase, ctx.workspace.id, userId);
   const timezone = profile?.timezone ?? ((ctx.workspace as { timezone?: string }).timezone ?? "UTC");

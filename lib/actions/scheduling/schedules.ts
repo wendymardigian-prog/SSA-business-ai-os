@@ -32,18 +32,18 @@ export type ScheduleActionResult<T = undefined> =
 
 async function ownerOf(scheduleId: string): Promise<{ ctx: PermissionContext; row: NonNullable<Awaited<ReturnType<typeof getSchedule>>> } | { error: string }> {
   const ctx = await getPermissionAction("scheduling.use");
-  if (!ctx) return { error: "No tenes permiso para tener una agenda" };
+  if (!ctx) return { error: "No tenés permiso para tener una agenda" };
   const row = await getSchedule(ctx.supabase, scheduleId);
-  if (!row || row.workspace_id !== ctx.workspace.id) return { error: "No encontre ese horario" };
-  if (row.user_id !== ctx.user.id && !ctx.can("scheduling.manage_others")) return { error: "No tenes permiso para editar horarios de otra persona" };
+  if (!row || row.workspace_id !== ctx.workspace.id) return { error: "No encontré ese horario" };
+  if (row.user_id !== ctx.user.id && !ctx.can("scheduling.manage_others")) return { error: "No tenés permiso para editar horarios de otra persona" };
   return { ctx, row };
 }
 
 export async function createSchedule(input: { name: string; timezone: string; forUserId?: string | null }): Promise<ScheduleActionResult<{ id: string }>> {
   const ctx = await getPermissionAction("scheduling.use");
-  if (!ctx) return { ok: false, error: "No tenes permiso para tener una agenda" };
+  if (!ctx) return { ok: false, error: "No tenés permiso para tener una agenda" };
   const targetId = input.forUserId && input.forUserId !== ctx.user.id ? input.forUserId : ctx.user.id;
-  if (targetId !== ctx.user.id && !ctx.can("scheduling.manage_others")) return { ok: false, error: "No tenes permiso para crear horarios de otra persona" };
+  if (targetId !== ctx.user.id && !ctx.can("scheduling.manage_others")) return { ok: false, error: "No tenés permiso para crear horarios de otra persona" };
 
   const name = (input.name ?? "").trim();
   if (name.length < 1 || name.length > 60) return { ok: false, error: "El nombre tiene que tener entre 1 y 60 caracteres" };
@@ -241,7 +241,7 @@ export async function toggleEventSchedule(input: { scheduleId: string; eventId: 
   const { ctx, row } = owned;
   const events = await listUserEventTypes(ctx.supabase, ctx.workspace.id, row.user_id);
   const event = events.find((e) => e.id === input.eventId);
-  if (!event) return { ok: false, error: "No encontre ese evento" };
+  if (!event) return { ok: false, error: "No encontré ese evento" };
 
   const decision = decideToggleEventSchedule({ event, schedule: { id: row.id, is_default: row.is_default }, turnOn: input.turnOn });
   if (!decision.change) return { ok: true, data: { changed: false, tooltip: decision.tooltip } };

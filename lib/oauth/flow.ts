@@ -380,11 +380,11 @@ export async function saveConnection(params: {
 
 /** Mensajes para la pantalla, en palabras y sin detalles que no ayudan. */
 export const OAUTH_ERROR_MESSAGES: Record<OAuthErrorCode, string> = {
-  invalid_state: "El pedido de conexion no era valido o tardo demasiado. Proba de nuevo.",
+  invalid_state: "El pedido de conexion no era valido o tardo demasiado. Probá de nuevo.",
   cancelled: "No se conecto: cancelaste el permiso.",
-  missing_code: "El proveedor no devolvio el codigo de autorizacion. Proba de nuevo.",
+  missing_code: "El proveedor no devolvio el codigo de autorizacion. Probá de nuevo.",
   missing_client: "Faltan el Client ID o el Client Secret. Cargalos en Integraciones.",
-  exchange_failed: "El proveedor rechazo la conexion. Revisa que el cliente OAuth sea el correcto.",
-  identity_failed: "Se conecto, pero no pude leer la cuenta. Proba de nuevo.",
-  save_failed: "No pude guardar la conexion. Proba de nuevo.",
+  exchange_failed: "El proveedor rechazo la conexion. Revisá que el cliente OAuth sea el correcto.",
+  identity_failed: "Se conecto, pero no pude leer la cuenta. Probá de nuevo.",
+  save_failed: "No pude guardar la conexion. Probá de nuevo.",
 };

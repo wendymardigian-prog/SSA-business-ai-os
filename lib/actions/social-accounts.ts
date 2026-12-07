@@ -34,7 +34,7 @@ export async function setDefaultPublisher(
     .maybeSingle();
 
   if (readError || !account) {
-    return { ok: false, error: "No encontre esa cuenta" };
+    return { ok: false, error: "No encontré esa cuenta" };
   }
 
   const parsed = parsePublishers(account.publishers);

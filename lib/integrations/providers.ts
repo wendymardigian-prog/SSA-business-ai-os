@@ -956,7 +956,7 @@ export function validateApiKey(providerId: string, value: string): ValidationRes
   if (provider.keyPrefix && !trimmed.startsWith(provider.keyPrefix)) {
     return {
       ok: false,
-      error: `La key de ${provider.label} empieza con "${provider.keyPrefix}". Revisa que hayas copiado la correcta.`,
+      error: `La key de ${provider.label} empieza con "${provider.keyPrefix}". Revisá que hayas copiado la correcta.`,
     };
   }
 

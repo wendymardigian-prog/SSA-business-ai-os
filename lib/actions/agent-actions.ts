@@ -29,7 +29,7 @@ export async function revertAgentAction(auditId: string): Promise<{ ok: true } |
     .select("id, workspace_id, entity_type, entity_id, action, changes, metadata, performed_by_agent_id, reverted_at")
     .eq("id", auditId)
     .maybeSingle();
-  if (!entry) return { ok: false, error: "No encontre esa accion o no esta a tu alcance." };
+  if (!entry) return { ok: false, error: "No encontré esa accion o no esta a tu alcance." };
   if (!entry.performed_by_agent_id) return { ok: false, error: "Solo se revierten acciones del agente." };
   if (entry.reverted_at) return { ok: false, error: "Esa accion ya fue revertida." };
 

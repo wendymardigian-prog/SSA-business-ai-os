@@ -133,7 +133,7 @@ export async function approveDraft(args: {
 }): Promise<DraftActionResult> {
   const now = args.now ?? new Date();
   const draft = await loadDraft(args.user, args.draftId);
-  if (!draft) return fail("not_found", "No encontre ese borrador, o no es de tus leads.");
+  if (!draft) return fail("not_found", "No encontré ese borrador, o no es de tus leads.");
   if (!decidable(draft.status)) return fail("already_decided", ALREADY_DECIDED);
 
   const edited = typeof args.body === "string" && args.body.trim() !== "" && args.body.trim() !== (draft.body ?? "").trim();
@@ -491,7 +491,7 @@ export async function regenerateDraft(args: {
 }): Promise<DraftActionResult> {
   const now = args.now ?? new Date();
   const draft = await loadDraft(args.user, args.draftId);
-  if (!draft) return fail("not_found", "No encontre ese borrador, o no es de tus leads.");
+  if (!draft) return fail("not_found", "No encontré ese borrador, o no es de tus leads.");
   if (!decidable(draft.status)) return fail("already_decided", ALREADY_DECIDED);
   if (!draft.agent_id) return fail("agent_missing", "El agente que lo redacto ya no existe.");
 

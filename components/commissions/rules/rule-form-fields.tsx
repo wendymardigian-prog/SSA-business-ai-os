@@ -4,7 +4,7 @@ import { ChipMultiSelect } from "@/components/finance/chip-multi-select";
 import { searchMetaForCommissionRule, searchPiecesForCommissionRule } from "@/lib/actions/commission-rules-lookup";
 import type { DescribeLookups } from "@/lib/commissions/describe";
 import type { RulesScreenData } from "@/lib/commissions/list-load";
-import { payeeLabel } from "@/lib/commissions/roles";
+import { payeeLabel, payeeTarget } from "@/lib/commissions/roles";
 import type { DraftErrors, RuleDraft, UtmDraft } from "@/lib/commissions/rules-ui-draft";
 import {
   CHANNEL_GROUPS,
@@ -40,6 +40,7 @@ const PERSON_DEFAULT: Record<string, string> = {
   sale_vendedor: "El vendedor de la venta",
   sale_setter: "El setter de la venta",
   content_assignee: "El responsable de la pieza",
+  sale_affiliate: "El afiliado de la venta",
 };
 
 export interface RuleFormFieldsProps {
@@ -66,7 +67,7 @@ export function RuleFormFields({ draft, set, errors, role, editor, lookups, uid 
           <input id={id("name")} value={draft.name} maxLength={120} onChange={(e) => set({ name: e.target.value })} aria-invalid={errors.name ? true : undefined} className={`${inputClass} ${errors.name ? inputError : ""}`} autoComplete="off" />
         </Field>
         <p className="text-xs text-muted-foreground">
-          Rol: <span className="font-medium text-foreground">{role.name}</span> · se le paga a {payeeLabel(role.payee).toLowerCase()}. Una regla no cambia de rol.
+          Rol: <span className="font-medium text-foreground">{role.name}</span> · se le paga {payeeTarget(role.payee)}. Una regla no cambia de rol.
         </p>
       </Section>
 

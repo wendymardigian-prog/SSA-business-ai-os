@@ -212,7 +212,7 @@ export function buildModelMessages(args: {
       revision.alreadyApplied.length
         ? `En el intento anterior ya aplicaste: ${revision.alreadyApplied.join("; ")}. ${revision.readOnly ? "Siguen aplicadas." : "No las repitas."}`
         : null,
-      revision.readOnly ? "En esta version no podes modificar el CRM (etiquetas, temperatura, seguimiento, asignacion): solo reescribir la respuesta." : null,
+      revision.readOnly ? "En esta version no podés modificar el CRM (etiquetas, temperatura, seguimiento, asignacion): solo reescribir la respuesta." : null,
     ].filter(Boolean);
     messages.push({ role: "user", content: lines.join("\n\n") });
   }

@@ -63,7 +63,7 @@ export const crmLookupTool: AgentToolDefinition<z.infer<typeof inputSchema>, z.i
     const wanted = (input.campos?.length ? input.campos : config.fields).filter((f) => allowed.has(f));
     const denied = (input.campos ?? []).filter((f) => !allowed.has(f));
     if (wanted.length === 0) {
-      return { ok: false, forModel: "No tenes permitido leer esos campos.", detail: { denied } };
+      return { ok: false, forModel: "No tenés permitido leer esos campos.", detail: { denied } };
     }
 
     const { data: contact } = await ctx.supabase
@@ -71,7 +71,7 @@ export const crmLookupTool: AgentToolDefinition<z.infer<typeof inputSchema>, z.i
       .select("display_name, country, instagram_username, lead_temperature, next_followup_date, setter_id, vendedor_id, email, phone, whatsapp_phone")
       .eq("id", ctx.contactId)
       .maybeSingle();
-    if (!contact) return { ok: false, forModel: "No encontre el contacto." };
+    if (!contact) return { ok: false, forModel: "No encontré el contacto." };
 
     const lines: string[] = [];
     const set = new Set(wanted);
@@ -124,7 +124,7 @@ export const crmLookupTool: AgentToolDefinition<z.infer<typeof inputSchema>, z.i
 
     return {
       ok: true,
-      forModel: wrapUntrusted("crm", ctx.nonce, lines.join("\n")) + (denied.length ? `\n(No tenes permitido leer: ${denied.join(", ")}.)` : ""),
+      forModel: wrapUntrusted("crm", ctx.nonce, lines.join("\n")) + (denied.length ? `\n(No tenés permitido leer: ${denied.join(", ")}.)` : ""),
       // Solo que campos se leyeron: el contenido no se guarda en el paso.
       detail: { campos: wanted, denegados: denied },
     };

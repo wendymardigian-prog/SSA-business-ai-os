@@ -60,7 +60,7 @@ export async function createRole(
   input: RoleFormInput,
 ): Promise<RoleActionResult<{ id: string; warnings: string[]; role: RoleRow }>> {
   const ctx = await getPermissionAction("roles.manage");
-  if (!ctx) return { ok: false, error: "No tenes permiso para administrar roles" };
+  if (!ctx) return { ok: false, error: "No tenés permiso para administrar roles" };
 
   const checked = validateRole({
     name: input.name,
@@ -127,7 +127,7 @@ export async function updateRole(
   input: RoleFormInput,
 ): Promise<RoleActionResult<{ warnings: string[] }>> {
   const ctx = await getPermissionAction("roles.manage");
-  if (!ctx) return { ok: false, error: "No tenes permiso para administrar roles" };
+  if (!ctx) return { ok: false, error: "No tenés permiso para administrar roles" };
 
   const { data: existing } = await ctx.supabase
     .from("workspace_roles")
@@ -136,7 +136,7 @@ export async function updateRole(
     .eq("workspace_id", ctx.workspace.id)
     .maybeSingle();
 
-  if (!existing) return { ok: false, error: "No encontre ese rol" };
+  if (!existing) return { ok: false, error: "No encontré ese rol" };
 
   const editable = canEditRole({ systemRole: existing.system_role });
   if (!editable.ok) return editable;
@@ -193,7 +193,7 @@ export async function updateRole(
 
 export async function deleteRole(roleId: string): Promise<RoleActionResult> {
   const ctx = await getPermissionAction("roles.manage");
-  if (!ctx) return { ok: false, error: "No tenes permiso para administrar roles" };
+  if (!ctx) return { ok: false, error: "No tenés permiso para administrar roles" };
 
   const { data: role } = await ctx.supabase
     .from("workspace_roles")
@@ -202,7 +202,7 @@ export async function deleteRole(roleId: string): Promise<RoleActionResult> {
     .eq("workspace_id", ctx.workspace.id)
     .maybeSingle();
 
-  if (!role) return { ok: false, error: "No encontre ese rol" };
+  if (!role) return { ok: false, error: "No encontré ese rol" };
 
   // Cuanta gente lo tiene: se cuenta ANTES de intentar borrar, para poder
   // decir cuantas son en vez de un error de llave foranea.
@@ -244,7 +244,7 @@ export async function deleteRole(roleId: string): Promise<RoleActionResult> {
 export async function listRoles(): Promise<RoleActionResult<{ roles: RoleRow[]; canManage: boolean }>> {
   // Ver la lista alcanza con `roles.view`; editar exige `roles.manage`.
   const ctx = await getAnyPermissionAction(["roles.view", "roles.manage"]);
-  if (!ctx) return { ok: false, error: "No tenes permiso para ver los roles" };
+  if (!ctx) return { ok: false, error: "No tenés permiso para ver los roles" };
 
   const [{ data: roles }, { data: members }] = await Promise.all([
     ctx.supabase
@@ -310,7 +310,7 @@ export async function patchRole(
   patch: RolePatch,
 ): Promise<RoleActionResult<{ role: RoleRow; warnings: string[] }> & { field?: "name" | "description" | "permissions" }> {
   const ctx = await getPermissionAction("roles.manage");
-  if (!ctx) return { ok: false, error: "No tenes permiso para administrar roles" };
+  if (!ctx) return { ok: false, error: "No tenés permiso para administrar roles" };
 
   const { data: row } = await ctx.supabase
     .from("workspace_roles")
@@ -318,7 +318,7 @@ export async function patchRole(
     .eq("id", roleId)
     .eq("workspace_id", ctx.workspace.id)
     .maybeSingle();
-  if (!row) return { ok: false, error: "No encontre ese rol" };
+  if (!row) return { ok: false, error: "No encontré ese rol" };
 
   const editable = canEditRole({ systemRole: row.system_role });
   if (!editable.ok) return editable;

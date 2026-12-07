@@ -72,8 +72,8 @@ export const searchKnowledgeTool: AgentToolDefinition<z.infer<typeof inputSchema
     if (result.chunks.length === 0) {
       const fallback =
         ctx.agent.knowledgeFallback === "escalate"
-          ? "No encontre nada sobre eso en la base de conocimiento. Deriva a una persona."
-          : "No encontre nada sobre eso en la base de conocimiento. Si no sabes la respuesta con seguridad, deriva a una persona.";
+          ? "No encontré nada sobre eso en la base de conocimiento. Deriva a una persona."
+          : "No encontré nada sobre eso en la base de conocimiento. Si no sabes la respuesta con seguridad, deriva a una persona.";
       return { ok: true, forModel: fallback, stepAlreadyRecorded: true };
     }
 

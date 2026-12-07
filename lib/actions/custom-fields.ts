@@ -113,7 +113,7 @@ export async function updateCustomField(
     .is("deleted_at", null)
     .maybeSingle();
 
-  if (!before) return { ok: false, error: "No encontre ese campo" };
+  if (!before) return { ok: false, error: "No encontré ese campo" };
 
   // Otro campo vivo con el mismo nombre (lo mismo que se exige al crear).
   if (name.toLowerCase() !== before.name.toLowerCase()) {
@@ -191,7 +191,7 @@ export async function deleteCustomField(fieldId: string): Promise<CustomFieldRes
     .is("deleted_at", null)
     .maybeSingle();
 
-  if (!before) return { ok: false, error: "No encontre ese campo" };
+  if (!before) return { ok: false, error: "No encontré ese campo" };
 
   const { error } = await supabase
     .from("custom_field_definitions")

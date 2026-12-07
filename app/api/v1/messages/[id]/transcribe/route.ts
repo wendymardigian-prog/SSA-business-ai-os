@@ -40,7 +40,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     .maybeSingle();
 
   if (!message) {
-    return NextResponse.json({ error: "No encontre ese mensaje" }, { status: 404 });
+    return NextResponse.json({ error: "No encontré ese mensaje" }, { status: 404 });
   }
 
   if (message.transcript_status === "pending") {

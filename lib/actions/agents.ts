@@ -81,7 +81,7 @@ export async function createDefaultAgent(): Promise<AgentActionResult> {
     .single();
   if (error || !data) {
     console.error("[agents] no pude crear el agente:", error?.message);
-    return { ok: false, error: "No pude crear el agente. Proba de nuevo." };
+    return { ok: false, error: "No pude crear el agente. Probá de nuevo." };
   }
 
   const { error: versionError } = await supabase.from("agent_prompt_versions").insert({
@@ -219,7 +219,7 @@ function describeDbError(message: string): string {
   if (message.includes("agents_windows_range")) return "Revisa la ventana de silencio, el tope de espera y el tope de respuestas.";
   if (message.includes("agents_burst_max_age_range")) return "La antiguedad maxima de la rafaga va de 1 a 720 horas.";
   if (message.includes("agents_close_after_range")) return "Las horas de inactividad para cerrar van de 1 a 720.";
-  return "No se pudieron guardar los cambios. Proba de nuevo.";
+  return "No se pudieron guardar los cambios. Probá de nuevo.";
 }
 
 /** Guardar el prompt crea una version nueva (F26). */
@@ -262,7 +262,7 @@ export async function saveSystemPrompt(agentId: string, rawPrompt: string, rawNo
     console.error("[agents] no pude guardar la version del prompt:", versionError.message);
     return {
       ok: false,
-      error: versionError.code === "23505" ? "Otra persona guardo el prompt al mismo tiempo. Recarga y proba de nuevo." : "No pude guardar el prompt.",
+      error: versionError.code === "23505" ? "Otra persona guardo el prompt al mismo tiempo. Recarga y probá de nuevo." : "No pude guardar el prompt.",
     };
   }
 

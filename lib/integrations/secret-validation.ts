@@ -25,7 +25,7 @@ export function validateSecretValue(field: SecretField, value: string): SecretVa
   if (field.keyPrefix && !trimmed.startsWith(field.keyPrefix)) {
     return {
       ok: false,
-      error: `${field.label} empieza con "${field.keyPrefix}". Revisa que hayas copiado la correcta.`,
+      error: `${field.label} empieza con "${field.keyPrefix}". Revisá que hayas copiado la correcta.`,
     };
   }
   if (field.minLength && trimmed.length < field.minLength) {

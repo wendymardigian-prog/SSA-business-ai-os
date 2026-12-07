@@ -75,7 +75,7 @@ export async function restoreVersion(input: {
     .eq("workspace_id", workspace.id)
     .maybeSingle();
 
-  if (!version) return { ok: false, error: "No encontre esa version" };
+  if (!version) return { ok: false, error: "No encontré esa version" };
 
   const guardado = await saveVersion({
     postId: input.postId,

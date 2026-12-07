@@ -136,7 +136,7 @@ export function canTransition(
 
   if (AUTHOR_STATES.includes(from) && AUTHOR_STATES.includes(to)) {
     if (perms.approve || perms.publish) return { ok: true };
-    if (!perms.create) return { ok: false, reason: "No tenes permiso para editar contenido." };
+    if (!perms.create) return { ok: false, reason: "No tenés permiso para editar contenido." };
     if (!perms.isAuthor) return { ok: false, reason: "Solo el autor puede mover su pieza." };
     return { ok: true };
   }

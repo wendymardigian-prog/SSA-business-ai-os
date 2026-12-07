@@ -446,7 +446,7 @@ async function uploadResumable(
   const supabase = createClient();
   const { data } = await supabase.auth.getSession();
   const accessToken = data.session?.access_token;
-  if (!accessToken) throw new Error("Se cerro la sesion: volve a entrar y proba de nuevo");
+  if (!accessToken) throw new Error("Se cerro la sesion: volve a entrar y probá de nuevo");
 
   const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 

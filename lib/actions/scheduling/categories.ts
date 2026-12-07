@@ -29,7 +29,7 @@ const cleanDescription = (raw: string | null | undefined) => raw?.trim().slice(0
 
 export async function createCategory(input: { name: string; description?: string | null; parentId?: string | null; color?: string | null }): Promise<CategoryActionResult<{ id: string }>> {
   const ctx = await editor();
-  if (!ctx) return { ok: false, error: "No tenes permiso para administrar las categorías" };
+  if (!ctx) return { ok: false, error: "No tenés permiso para administrar las categorías" };
 
   const all = (await listCategories(ctx.supabase, ctx.workspace.id)).map(toCategoryRow);
   const parentId = input.parentId ?? null;
@@ -66,7 +66,7 @@ export async function createCategory(input: { name: string; description?: string
 
 export async function renameCategory(input: { id: string; name: string; description?: string | null; color?: string | null }): Promise<CategoryActionResult> {
   const ctx = await editor();
-  if (!ctx) return { ok: false, error: "No tenes permiso para administrar las categorías" };
+  if (!ctx) return { ok: false, error: "No tenés permiso para administrar las categorías" };
 
   const all = (await listCategories(ctx.supabase, ctx.workspace.id)).map(toCategoryRow);
   const current = all.find((c) => c.id === input.id);
@@ -88,7 +88,7 @@ export async function renameCategory(input: { id: string; name: string; descript
 
 export async function archiveCategory(input: { id: string; restore?: boolean }): Promise<CategoryActionResult> {
   const ctx = await editor();
-  if (!ctx) return { ok: false, error: "No tenes permiso para administrar las categorías" };
+  if (!ctx) return { ok: false, error: "No tenés permiso para administrar las categorías" };
 
   const all = (await listCategories(ctx.supabase, ctx.workspace.id)).map(toCategoryRow);
   const current = all.find((c) => c.id === input.id);
@@ -120,7 +120,7 @@ export async function archiveCategory(input: { id: string; restore?: boolean }):
 
 export async function reorderCategory(input: { id: string; toIndex: number }): Promise<CategoryActionResult> {
   const ctx = await editor();
-  if (!ctx) return { ok: false, error: "No tenes permiso para administrar las categorías" };
+  if (!ctx) return { ok: false, error: "No tenés permiso para administrar las categorías" };
   const all = (await listCategories(ctx.supabase, ctx.workspace.id)).map(toCategoryRow);
   const current = all.find((c) => c.id === input.id);
   if (!current) return { ok: false, error: "No encontré esa categoría" };

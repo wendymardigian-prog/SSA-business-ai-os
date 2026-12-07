@@ -70,7 +70,7 @@ export async function refreshMetricsNow(platform?: string | null): Promise<Refre
   const { data: accounts, error: readError } = await query;
   if (readError) {
     console.error("[metricas] no pude leer las cuentas para actualizar:", readError.message);
-    return { ok: false, error: "No pude leer las cuentas. Proba de nuevo en un momento." };
+    return { ok: false, error: "No pude leer las cuentas. Probá de nuevo en un momento." };
   }
 
   if (!accounts || accounts.length === 0) {
@@ -100,8 +100,8 @@ export async function refreshMetricsNow(platform?: string | null): Promise<Refre
     return withWarnings({
       ok: false,
       error: platform
-        ? `${platformLabel(platform)} se actualizo hace poco. Proba de nuevo en ${wait}.`
-        : `Todas las redes se actualizaron hace poco. Proba de nuevo en ${wait}.`,
+        ? `${platformLabel(platform)} se actualizo hace poco. Probá de nuevo en ${wait}.`
+        : `Todas las redes se actualizaron hace poco. Probá de nuevo en ${wait}.`,
     });
   }
 
@@ -117,7 +117,7 @@ export async function refreshMetricsNow(platform?: string | null): Promise<Refre
       "[metricas] no pude encolar la actualizacion:",
       err instanceof Error ? err.message : err,
     );
-    return withWarnings({ ok: false, error: "No pude pedir la actualizacion. Proba de nuevo en un momento." });
+    return withWarnings({ ok: false, error: "No pude pedir la actualizacion. Probá de nuevo en un momento." });
   }
 
   if (queued === 0) {

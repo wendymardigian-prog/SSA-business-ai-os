@@ -141,7 +141,7 @@ export async function credentialsForPublisher(
   );
   if (!token) {
     throw new PublishError(
-      `No encontre el token de ${provider}. Volve a conectar la cuenta.`,
+      `No encontré el token de ${provider}. Volve a conectar la cuenta.`,
       "permanent",
     );
   }
