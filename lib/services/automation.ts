@@ -10,6 +10,7 @@
  */
 
 import { productScopeMatches, readProductScope } from "@/lib/automations/product-scope";
+import { keyFilterMatchesEvent, readKeyFilter } from "./key-filter";
 import { serviceDateText, serviceDaysLeft, serviceDurationText, serviceStatusLabel } from "./variables";
 
 export const SERVICE_TRIGGER_TYPES = [
@@ -119,8 +120,19 @@ export interface ServiceTriggerConfig {
   from_statuses?: string[] | null;
   /** service_light_changed: a qué color pasó. */
   lights?: string[] | null;
+  /** Una sola fase o un solo paso: lo que guardan los relativos y periódicos (los calcula la base) y lo viejo. */
   phase_key?: string | null;
   item_key?: string | null;
+  /**
+   * Los de evento (se completó / se venció un paso, empezó / terminó una fase): «Es cualquiera de» una lista de claves
+   * o «Contiene» parte del nombre (`lib/services/key-filter.ts`).
+   */
+  phase_match?: "any_of" | "contains" | null;
+  phase_keys?: string[] | null;
+  phase_name_contains?: string[] | null;
+  item_match?: "any_of" | "contains" | null;
+  item_keys?: string[] | null;
+  item_name_contains?: string[] | null;
   /** Solo service_ending_soon: cuantos dias antes. */
   days_before?: number | null;
   /** service_relative en horas (00460): `unit: "hours"` y `offset_hours`. */
@@ -174,8 +186,9 @@ export function serviceEventMatches(config: unknown, payload: unknown, triggerId
   if (!listMatches(c.to_statuses, p.service_status)) return false;
   if (!listMatches(c.from_statuses, p.previous_status)) return false;
   if (!listMatches(c.lights, normalizeLight(p.light))) return false;
-  if (str(c.phase_key) && c.phase_key !== p.phase_key) return false;
-  if (str(c.item_key) && c.item_key !== p.item_key) return false;
+  // «Contiene» no se decide acá (el evento no trae el nombre): lo mira el disparador con el camino de la variante.
+  if (!keyFilterMatchesEvent(readKeyFilter(c, "phase"), p.phase_key)) return false;
+  if (!keyFilterMatchesEvent(readKeyFilter(c, "item"), p.item_key)) return false;
   // «Termina en N días»: el editor guarda `days_before` y el barrido viejo emitía `days` (A4 lo arregla: manda los dos).
   const eventDays = typeof p.days_before === "number" ? p.days_before : typeof p.days === "number" ? p.days : null;
   if (typeof c.days_before === "number" && eventDays !== null && c.days_before !== eventDays) return false;

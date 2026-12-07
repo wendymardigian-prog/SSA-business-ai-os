@@ -25,6 +25,8 @@ import { loadSaleFlowVariables } from "@/lib/sales/automation/load-variables";
 import { salesVariableSchema } from "@/lib/sales/automation/variable-schema";
 import { loadProductVariantOptions, productVariantConditionFields } from "@/lib/catalog/condition-options";
 import type { TriggerEventArgs } from "./types";
+import { nameInTemplate, nameMatches, readKeyFilter, type KeyFilterKind } from "@/lib/services/key-filter";
+import { AutomationEventRetryableError } from "../event-retry";
 import { METRIC_TRIGGER, METRIC_VARIABLE_FIELDS, metricFlowVariables } from "@/lib/services/metric-trigger";
 
 /**
@@ -59,6 +61,29 @@ async function saleFiltersMatch(args: TriggerEventArgs): Promise<boolean> {
   }
 }
 
+/**
+ * «Contiene» en «qué paso» o «qué fase» (`lib/services/key-filter.ts`): el evento trae la clave, no el nombre, así que
+ * se lee el camino de la variante del servicio y se compara el nombre de HOY. Solo lee la base si la regla lo usa.
+ * Sin variante o sin esa clave en el camino, no pasa. Si la base no contesta, el evento se reintenta (nunca dispara a
+ * ciegas ni se pierde): lo ya disparado no se repite, lo frena `trigger_fires`.
+ */
+async function nameFiltersMatch(args: TriggerEventArgs): Promise<boolean> {
+  const kinds = (["phase", "item"] as KeyFilterKind[]).filter((k) => readKeyFilter(args.config, k).mode === "contains");
+  if (kinds.length === 0) return true;
+  const payload = (args.event.payload ?? {}) as Record<string, unknown>;
+  const variantId = payload.variant_id;
+  if (typeof variantId !== "string" || !variantId) return false;
+  const { data, error } = await args.supabase
+    .from("product_variants")
+    .select("journey_template")
+    .eq("id", variantId)
+    .eq("workspace_id", args.event.workspace_id)
+    .maybeSingle();
+  if (error) throw new AutomationEventRetryableError(`no pude leer el camino de la variante: ${error.message}`);
+  const template = (data as { journey_template?: unknown } | null)?.journey_template ?? null;
+  return kinds.every((k) => nameMatches(nameInTemplate(template, k, payload[`${k}_key`]), readKeyFilter(args.config, k).texts));
+}
+
 for (const type of SERVICE_TRIGGER_TYPES) {
   registerTrigger({
     type,
@@ -69,7 +94,8 @@ for (const type of SERVICE_TRIGGER_TYPES) {
     sourceType: "contact",
     eventTypes: [type],
 
-    eventMatches: async (args) => serviceEventMatches(args.config, args.event.payload, args.trigger.id, args.trigger.flow_id) && (await saleFiltersMatch(args)),
+    eventMatches: async (args) => serviceEventMatches(args.config, args.event.payload, args.trigger.id, args.trigger.flow_id) && (await saleFiltersMatch(args)) &&
+      (await nameFiltersMatch(args)),
 
     dedupeKeyFor: (args) => serviceDedupeKey(type, args.event.id),
 

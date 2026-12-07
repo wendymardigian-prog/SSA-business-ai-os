@@ -6,6 +6,7 @@
  * cambia). Una clave que ya no existe se avisa en el panel y frena la publicacion. Puro.
  */
 import { isEmptyScope, productScopeMatches, readProductScope, type ProductScope } from "@/lib/automations/product-scope";
+import { nameMatches, normalizeName, readKeyFilter, type KeyFilterKind } from "./key-filter";
 
 export interface PickerVariantInput {
   id: string;
@@ -180,36 +181,60 @@ interface NodeLike {
 
 const str = (v: unknown) => (typeof v === "string" && v ? v : null);
 
-/** Lo que un nodo de Servicios guardo con clave, para validarlo. */
-function nodeKeys(n: NodeLike): (PickerScope & { phaseKey?: string | null; itemKey?: string | null; label: string }) | null {
+interface NodeKeys extends PickerScope {
+  phaseKeys: string[];
+  itemKeys: string[];
+  /** «Contiene» sin texto: no se puede publicar. */
+  emptyContains: KeyFilterKind[];
+  label: string;
+}
+
+/** Lo que un nodo de Servicios guardo con clave (o con «Contiene»), para validarlo. */
+function nodeKeys(n: NodeLike): NodeKeys | null {
   const d = (n.data ?? {}) as Record<string, unknown>;
-  if (n.type === ACTION_STEP || d.actionType === ACTION_STEP) return { productId: str(d.productId), variantId: str(d.variantId), itemKey: str(d.itemKey), label: "«Completar un paso»" };
-  if (n.type === ACTION_PHASE || d.actionType === ACTION_PHASE) return { productId: str(d.productId), variantId: str(d.variantId), phaseKey: str(d.phaseKey), label: "«Cambiar de fase»" };
+  const one = (k: string | null) => (k ? [k] : []);
+  if (n.type === ACTION_STEP || d.actionType === ACTION_STEP)
+    return { productId: str(d.productId), variantId: str(d.variantId), phaseKeys: [], itemKeys: one(str(d.itemKey)), emptyContains: [], label: "«Completar un paso»" };
+  if (n.type === ACTION_PHASE || d.actionType === ACTION_PHASE)
+    return { productId: str(d.productId), variantId: str(d.variantId), phaseKeys: one(str(d.phaseKey)), itemKeys: [], emptyContains: [], label: "«Cambiar de fase»" };
   const trigger = str(d.triggerType);
   if (trigger && (trigger.startsWith("service_") || trigger.startsWith("program_") || trigger.startsWith("challenge_"))) {
     const c = { ...(d.config && typeof d.config === "object" ? (d.config as Record<string, unknown>) : {}), ...d };
-    if (!str(c.phase_key) && !str(c.item_key)) return null;
+    const phase = readKeyFilter(c, "phase");
+    const item = readKeyFilter(c, "item");
+    const emptyContains = ([phase.mode === "contains" && phase.texts.length === 0 ? "phase" : null, item.mode === "contains" && item.texts.length === 0 ? "item" : null] as const).filter(
+      (k): k is KeyFilterKind => k !== null,
+    );
+    if (phase.keys.length === 0 && item.keys.length === 0 && emptyContains.length === 0) return null;
     const scope = readProductScope(c);
-    return { productIds: scope.productIds, variantIds: scope.variantIds, phaseKey: str(c.phase_key), itemKey: str(c.item_key), label: "El disparador" };
+    return { productIds: scope.productIds, variantIds: scope.variantIds, phaseKeys: phase.keys, itemKeys: item.keys, emptyContains, label: "El disparador" };
   }
   return null;
 }
 
 /**
- * Los problemas de publicar: un paso o un disparador de Servicios cuya clave guardada ya no existe en el camino. Un
- * flujo sin nodos de Servicios no tiene ninguno (y no pide leer nada).
+ * Los problemas de publicar: un paso o un disparador de Servicios cuya clave guardada ya no existe en el camino (una
+ * por clave: las demás siguen valiendo), o un «Contiene» sin texto. Un flujo sin nodos de Servicios no tiene ninguno
+ * (y no pide leer nada).
  */
 export function serviceKeyProblems(nodes: readonly unknown[], o: ServicePickerOptions): string[] {
   const out: string[] = [];
   for (const raw of nodes) {
     const k = nodeKeys((raw ?? {}) as NodeLike);
     if (!k) continue;
-    if (!k.itemKey && !k.phaseKey) {
+    for (const kind of k.emptyContains) out.push(`${k.label}: escribí parte del nombre ${kind === "item" ? "del paso" : "de la fase"}.`);
+    if (k.itemKeys.length === 0 && k.phaseKeys.length === 0) {
       if (k.label !== "El disparador") out.push(`${k.label}: elegí ${k.label === "«Cambiar de fase»" ? "la fase" : "el paso"} de la lista.`);
       continue;
     }
-    const msg = staleKeyMessage(o, k);
-    if (msg) out.push(`${k.label}: ${msg}.`);
+    for (const phaseKey of k.phaseKeys) {
+      const msg = staleKeyMessage(o, { ...k, phaseKey });
+      if (msg) out.push(`${k.label}: ${msg}.`);
+    }
+    for (const itemKey of k.itemKeys) {
+      const msg = staleKeyMessage(o, { ...k, itemKey });
+      if (msg) out.push(`${k.label}: ${msg}.`);
+    }
   }
   return out;
 }
@@ -217,6 +242,38 @@ export function serviceKeyProblems(nodes: readonly unknown[], o: ServicePickerOp
 /** Si el flujo tiene algun nodo de Servicios con clave (para no leer los caminos si no hace falta). */
 export function graphUsesServiceKeys(nodes: readonly unknown[]): boolean {
   return nodes.some((n) => nodeKeys((n ?? {}) as NodeLike) !== null);
+}
+
+/**
+ * «Sumar los que se llaman igual»: las claves de los pasos (o fases) que se llaman igual que los elegidos, en las
+ * variantes que entran con lo elegido. Devuelve lo elegido más lo nuevo, sin repetir.
+ */
+export function sameNameKeys(o: ServicePickerOptions, s: PickerScope, kind: KeyFilterKind, chosen: readonly string[]): string[] {
+  const scope = variantsInScope(o, s);
+  const names = new Set<string>();
+  for (const { variant } of scope)
+    for (const ph of variant.phases) {
+      if (kind === "phase" && chosen.includes(ph.key)) names.add(normalizeName(ph.name));
+      if (kind === "item") for (const st of ph.steps) if (chosen.includes(st.key)) names.add(normalizeName(st.name));
+    }
+  const out = [...chosen];
+  for (const { variant } of scope)
+    for (const ph of variant.phases) {
+      if (kind === "phase" && names.has(normalizeName(ph.name)) && !out.includes(ph.key)) out.push(ph.key);
+      if (kind === "item") for (const st of ph.steps) if (names.has(normalizeName(st.name)) && !out.includes(st.key)) out.push(st.key);
+    }
+  return out;
+}
+
+/** «Hoy coincide con»: los pasos (o fases) cuyo nombre contiene alguno de los textos, en las variantes que entran. */
+export function nameMatchesPreview(o: ServicePickerOptions, s: PickerScope, kind: KeyFilterKind, texts: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const { product, variant } of variantsInScope(o, s))
+    for (const ph of variant.phases) {
+      if (kind === "phase" && nameMatches(ph.name, texts)) out.push(`${product.name} · ${variant.name} › ${ph.name}`);
+      if (kind === "item") for (const st of ph.steps) if (nameMatches(st.name, texts)) out.push(`${product.name} · ${variant.name} › ${ph.name} › ${st.name}`);
+    }
+  return out;
 }
 
 /** Que filtros ofrece cada disparador de Servicios, segun lo que trae su evento (`app_servicio.emit`). */
