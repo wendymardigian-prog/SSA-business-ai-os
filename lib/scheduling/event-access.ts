@@ -25,5 +25,5 @@ export function canEditEvent(can: (key: string) => boolean, userId: string, row:
 export function editEventDeniedMessage(row: EventAccessRow): string {
   return isRoundRobinRow(row)
     ? "No tenés permiso para editar los eventos rotatorios del negocio"
-    : "No tenes permiso para editar eventos de otra persona";
+    : "No tenés permiso para editar eventos de otra persona";
 }

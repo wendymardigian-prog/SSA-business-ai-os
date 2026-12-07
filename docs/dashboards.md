@@ -1,6 +1,6 @@
 # Dashboards
 
-Hay seis (`DASHBOARDS`, `lib/dashboards/available.ts`), y se cambia entre ellos con el selector de la barra superior:
+Hay siete (`DASHBOARDS`, `lib/dashboards/available.ts`), y se cambia entre ellos con el selector de la barra superior:
 
 | Dashboard | Qué contesta | Quién lo ve |
 |---|---|---|

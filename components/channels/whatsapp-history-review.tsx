@@ -158,8 +158,8 @@ export function WhatsappHistoryReview({ channelId }: { channelId: string }) {
             </div>
           )}
           <p className="text-muted-foreground">
-            ¿Falta historial? WhatsApp solo lo manda al escanear el QR: cerrá la sesión de este número en el teléfono
-            (Dispositivos vinculados), tocá Reconectar acá y escaneá. Después importá de nuevo.
+            ¿Falta historial? WhatsApp solo lo manda al escanear el QR: tocá Desconectar en este número, después
+            Reconectar y escaneá el QR. Después importá de nuevo.
           </p>
         </div>
       )}

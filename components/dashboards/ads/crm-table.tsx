@@ -45,7 +45,7 @@ import { StatusDot } from "./status-dot";
  * - Alcance y Frec. se le piden a Meta recien cuando estan a la vista. Lo que Meta no dio es la suma de los dias y se ve con «≈».
  */
 
-export const FIRST_LABEL: Record<CrmLevel, string> = { campaign: "Campaña", adset: "Ad Set", ad: "Anuncio" };
+export const FIRST_LABEL: Record<CrmLevel, string> = { campaign: "Campaña", adset: "AdSet", ad: "Anuncio" };
 const EMPTY_LABEL: Record<CrmLevel, string> = {
   campaign: "Sin campañas en este período",
   adset: "Sin ad sets en este período",
@@ -371,8 +371,7 @@ function NoSignalNotice() {
           {ADS_GUIDE_STEPS.map((step) => <li key={step}>{step}</li>)}
         </ol>
         <code className="block break-all rounded-md bg-muted p-2 text-[0.6875rem] text-foreground">{ADS_URL_PARAMS}</code>
-        <p className="text-[0.6875rem] text-muted-foreground">La guía completa está en docs/atribucion.md («Guía: parámetros de URL para los anuncios»).</p>
-      </Popover>
+              </Popover>
     </div>
   );
 }

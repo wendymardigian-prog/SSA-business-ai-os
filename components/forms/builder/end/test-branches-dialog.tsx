@@ -174,7 +174,7 @@ export function TestBranchesDialog({
           ) : (
             <div className="space-y-3">
               <select aria-label="Respuesta recibida" className={inputClass} value={picked} onChange={(e) => setPicked(e.target.value)} disabled={!responses}>
-                <option value="">{responses ? (responses.length ? "Elige una respuesta" : "Todavía no hay respuestas") : "Cargando respuestas…"}</option>
+                <option value="">{responses ? (responses.length ? "Elegí una respuesta" : "Todavía no hay respuestas") : "Cargando respuestas…"}</option>
                 {(responses ?? []).map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.label}

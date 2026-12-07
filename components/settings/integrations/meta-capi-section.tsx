@@ -88,9 +88,9 @@ export function MetaCapiSection({
         <h2 className="text-sm font-semibold">Leads y reuniones</h2>
         <p className="text-xs text-muted-foreground">
           {/* @plantilla-desde(formularios) */}
-          Se mandan con el paso «Enviar evento a Meta»: en un formulario o en un evento de la Agenda, entrá a Automatizaciones y
+          Se mandan con el paso «Enviar evento a Meta»: en un formulario o en un evento de la Agenda, entrá a Automatizaciones y{" "}
           {/* @plantilla-hasta(formularios) */}
-          {/* @plantilla-sin(formularios): Se mandan con el paso «Enviar evento a Meta»: en un evento de la Agenda, entrá a Automatizaciones y */}
+          {/* @plantilla-sin(formularios): Se mandan con el paso «Enviar evento a Meta»: en un evento de la Agenda, entrá a Automatizaciones y{" "} */}
           sumalo como un paso más. Ahí elegís qué evento recibe Meta (Lead, Schedule…) y su valor.
         </p>
       </section>

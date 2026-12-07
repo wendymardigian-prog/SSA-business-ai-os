@@ -26,7 +26,7 @@ export async function GET(
   const { channelId } = await params;
   const ctx = await getPermissionAction("channels.manage");
   if (!ctx) {
-    return NextResponse.json({ error: "Solo Owner y Admin" }, { status: 403 });
+    return NextResponse.json({ error: "No tenés permiso para administrar los canales" }, { status: 403 });
   }
 
   // Con el de servicio: desde la 00143 `read_secret` solo la ejecuta el

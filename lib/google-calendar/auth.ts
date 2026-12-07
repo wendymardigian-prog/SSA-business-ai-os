@@ -64,7 +64,7 @@ export async function loadConnection(supabase: Db, connectionId: string): Promis
     .eq("id", connectionId)
     .maybeSingle();
   if (error || !data) {
-    throw new GoogleCalendarError("No encontre la conexion de Google Calendar", "permanent", null, "no_connection");
+    throw new GoogleCalendarError("No encontré la conexion de Google Calendar", "permanent", null, "no_connection");
   }
   return data as ConnectionForAuth;
 }

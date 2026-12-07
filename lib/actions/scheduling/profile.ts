@@ -38,10 +38,10 @@ export interface ProfileFormInput {
 
 async function resolveTarget(forUserId: string | null | undefined) {
   const ctx = await getPermissionAction("scheduling.use");
-  if (!ctx) return { ctx: null, targetId: null, error: "No tenes permiso para tener una agenda" } as const;
+  if (!ctx) return { ctx: null, targetId: null, error: "No tenés permiso para tener una agenda" } as const;
   const targetId = forUserId && forUserId !== ctx.user.id ? forUserId : ctx.user.id;
   if (targetId !== ctx.user.id && !ctx.can("scheduling.manage_others")) {
-    return { ctx: null, targetId: null, error: "No tenes permiso para configurar la agenda de otra persona" } as const;
+    return { ctx: null, targetId: null, error: "No tenés permiso para configurar la agenda de otra persona" } as const;
   }
   return { ctx, targetId, error: null } as const;
 }

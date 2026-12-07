@@ -141,6 +141,7 @@ export default async function ContactsPage({
       canEdit={permission.can("contacts.edit")}
       canAssign={permission.can("contacts.assign")}
       canBroadcast={permission.can("broadcasts.manage")}
+      canImport={permission.can("contacts.import")}
       tags={tags}
       filterOptions={filterOptions}
       members={memberRefs}

@@ -114,7 +114,7 @@ export async function GET(request: NextRequest) {
         last_error:
           channel.connection_status === "disconnected"
             ? undefined
-            : "WhatsApp se desconecto. Hay que volver a escanear el QR.",
+            : "WhatsApp se desconectó. Si no se reconecta solo, hay que volver a escanear el QR.",
       })
       .eq("id", channel.id);
 
@@ -140,9 +140,9 @@ export async function GET(request: NextRequest) {
         supabase,
         workspaceId: channel.workspace_id,
         kind: "channel_disconnected",
-        title: "WhatsApp se desconecto",
-        body: `El canal "${channel.display_name ?? "WhatsApp"}" perdio la conexion. Los mensajes que lleguen mientras tanto no se reciben. Entra a Canales y volve a escanear el QR para reconectarlo.`,
-        // entityId para que la notificacion linkee derecho a Canales.
+        title: "WhatsApp se desconectó",
+        body: `El número «${channel.display_name ?? "WhatsApp"}» perdió la conexión. Lo que llegue mientras tanto se trae solo cuando vuelva a conectarse. Si no se reconecta en unos minutos, tocá este aviso (o andá a Ajustes › Integraciones › Evolution API (WhatsApp)) y volvé a escanear el QR.`,
+        // entityId para que la notificacion linkee derecho a la pantalla de los numeros (/dashboard/channels).
         entityId: channel.id,
         metadata: { channelId: channel.id, previousStatus: channel.connection_status, wasConnected },
       });

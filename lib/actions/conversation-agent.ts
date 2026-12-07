@@ -58,7 +58,7 @@ export async function setConversationAgent(input: {
     .eq("id", input.conversationId)
     .is("deleted_at", null)
     .maybeSingle();
-  if (!conversation) return { ok: false, error: "No encontre la conversacion o no tenes acceso." };
+  if (!conversation) return { ok: false, error: "No encontré la conversacion o no tenés acceso." };
 
   const next = fromAgentMode(input.mode);
   if (next === conversation.agent_enabled) return { ok: true };
@@ -100,7 +100,7 @@ export async function setConversationAgent(input: {
     .select("id");
   if (error || !updated?.length) {
     console.error("[conversation-agent] no pude cambiar el agente:", error?.message ?? "sin filas");
-    return { ok: false, error: "No pude cambiar el agente en esta conversacion. Proba de nuevo." };
+    return { ok: false, error: "No pude cambiar el agente en esta conversacion. Probá de nuevo." };
   }
 
   await logAudit({

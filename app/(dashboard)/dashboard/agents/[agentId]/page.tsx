@@ -15,7 +15,7 @@ import { agentUsableTagIds } from "@/lib/tags/effects";
 import { serializeSkillsForScreen, serializeToolsForScreen } from "@/lib/agent/tools/config";
 import { ACTIONS_PAGE_SIZE, loadActions, parseActionFilters } from "@/lib/agent/actions-query";
 import { loadCostsTab, loadHeaderKpis, parseCostFilters } from "@/lib/agent/costs-query";
-import { loadRuns, RUNS_PAGE_SIZE } from "@/lib/agent/runs-query";
+import { loadRuns, RUNS_PAGE_SIZE, runsSeeAll } from "@/lib/agent/runs-query";
 import { loadRunsScreenInputs } from "@/lib/agent/runs-screen-data";
 import { getPermissionContext, requirePermission } from "@/lib/auth/guards";
 import { loadContactStatusSettings } from "@/lib/contacts/status-settings-load";
@@ -121,7 +121,7 @@ export default async function AgentDetailPage({
       channelLabels: new Map(runChannels.map((c) => [c.id, c.label])),
       dateRange,
     });
-    return { rows, total, pageSize: RUNS_PAGE_SIZE, filters, showCost: includeCost, isAdmin: canEdit, canExport: viewerCan("data.export"), options };
+    return { rows, total, pageSize: RUNS_PAGE_SIZE, filters, showCost: includeCost, seesAll: runsSeeAll(permissions), canExport: viewerCan("data.export"), options };
   };
 
   // Los eventos activos u ocultos, con su categoria, para la habilidad de

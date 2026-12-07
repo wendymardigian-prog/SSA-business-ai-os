@@ -103,7 +103,7 @@ export function buildPrompt(request: CopyRequest): string {
     parts.push(`Que evitar:\n${request.brand.avoid}`);
   }
 
-  parts.push(`Titulo de la pieza: ${request.title}`);
+  parts.push(`Título de la pieza: ${request.title}`);
   if (request.format) parts.push(`Formato: ${request.format}`);
 
   const classification = request.classification;
@@ -156,14 +156,14 @@ export function buildPrompt(request: CopyRequest): string {
 
   if (request.platforms.includes("youtube")) {
     parts.push(
-      `Ademas un titulo para YouTube de hasta ${PLATFORM_LIMITS.youtube.titleMax} caracteres.`,
+      `Ademas un título para YouTube de hasta ${PLATFORM_LIMITS.youtube.titleMax} caracteres.`,
     );
   }
 
   parts.push(
     [
       "Devolve:",
-      "- script: el guion completo para leer frente a camara. Arranca con la frase que frena el scroll y el ULTIMO parrafo es el cierre: como termina y que pide.",
+      "- script: el guion completo para leer frente a cámara. Arranca con la frase que frena el scroll y el ULTIMO parrafo es el cierre: como termina y que pide.",
       "- recording_notes: indicaciones para grabar (tono, planos, que mostrar). No sale publicado.",
       "- caption_base: el caption que sirve para cualquier red.",
       "- captions: uno por red, adaptado a su largo.",
@@ -189,7 +189,7 @@ export function validateCopyOutput(raw: unknown, platforms: string[]): CopyValid
   if (!parsed.success) {
     return {
       ok: false,
-      error: parsed.error.issues[0]?.message ?? "La IA devolvio algo que no puedo usar",
+      error: parsed.error.issues[0]?.message ?? "La IA devolvió algo que no puedo usar",
     };
   }
 
@@ -202,12 +202,12 @@ export function validateCopyOutput(raw: unknown, platforms: string[]): CopyValid
     const caption = output.captions[platform] ?? output.caption_base;
 
     if (!caption) {
-      warnings.push(`No escribio un caption para ${platform}: queda el base.`);
+      warnings.push(`No escribió un caption para ${platform}: queda el base.`);
       continue;
     }
     if (limit && caption.length > limit) {
       captions[platform] = caption.slice(0, limit);
-      warnings.push(`El caption de ${platform} era mas largo que su limite y se recorto.`);
+      warnings.push(`El caption de ${platform} era mas largo que su limite y se recortó.`);
     } else {
       captions[platform] = caption;
     }
@@ -217,7 +217,7 @@ export function validateCopyOutput(raw: unknown, platforms: string[]): CopyValid
   let youtubeTitle = output.youtube_title ?? null;
   if (youtubeTitle && youtubeTitle.length > titleLimit) {
     youtubeTitle = youtubeTitle.slice(0, titleLimit);
-    warnings.push("El titulo de YouTube se recorto.");
+    warnings.push("El título de YouTube se recortó.");
   }
 
   return { ok: true, output: { ...output, captions, youtube_title: youtubeTitle }, warnings };

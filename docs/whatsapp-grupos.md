@@ -136,7 +136,7 @@ Evolution del sistema no tiene cómo pedirlo (falta confirmar si Evolution 2.3.7
 borrador con el disparador ya armado (ese grupo, ese mensaje, los emojis u opciones elegidos) y la abre.
 
 **Ojo con el spam**: escribirle por privado a cada persona de un grupo grande puede hacer que WhatsApp bloquee el
-número. El tope de 200 mensajes automáticos por hora del canal sigue valiendo.
+número. Vale el tope único del número (`WHATSAPP_HOURLY_LIMIT`, 200 por hora contando todo lo que sale por él, no solo lo automático).
 
 ## Las encuestas
 

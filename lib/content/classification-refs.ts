@@ -38,7 +38,7 @@ export async function checkTaxonomyRefs(
       .eq("workspace_id", workspaceId)
       .maybeSingle();
 
-    if (!data) return { ok: false, error: `No encontre ${article} ${label}` };
+    if (!data) return { ok: false, error: `No encontré ${article} ${label}` };
 
     if (data.archived_at && current[key] !== id) {
       return {

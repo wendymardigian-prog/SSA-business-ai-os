@@ -8,7 +8,7 @@ import { FinanceTabs, ReadOnlyNote } from "@/components/finance/finance-tabs";
 import { BackLink } from "@/components/forms/back-link";
 import { SaleModal } from "@/components/shared/sale-modal";
 import { archiveCommissionRule, duplicateCommissionRule, reorderCommissionRules, setCommissionRuleActive } from "@/lib/actions/commission-rules";
-import { payeeLabel } from "@/lib/commissions/roles";
+import { payeeTarget } from "@/lib/commissions/roles";
 import { COMMISSIONS_PATH, activeRoles, roleTabHref } from "@/lib/commissions/rules-ui-access";
 import { draftFromRule, emptyRuleDraft, type RuleDraft } from "@/lib/commissions/rules-ui-draft";
 import type { OrderSaveResult } from "@/lib/commissions/rules-ui-order";
@@ -179,7 +179,7 @@ export function RulesScreen({ data, initialRole, canDelete = false }: { data: Ru
               {roleDef && (
                 <div ref={tabPanel} id={panelId} role="tabpanel" aria-labelledby={`${panelId}-tab-${roleDef.key}`} tabIndex={-1} className="space-y-3 outline-none">
                   <p className="text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground">{roleDef.name}</span>: se le paga a {payeeLabel(roleDef.payee).toLowerCase()}.
+                    <span className="font-medium text-foreground">{roleDef.name}</span>: se le paga {payeeTarget(roleDef.payee)}.
                     {pending && <Loader2 className="ml-2 inline h-3.5 w-3.5 animate-spin" aria-label="Guardando" />}
                   </p>
                   <RuleList

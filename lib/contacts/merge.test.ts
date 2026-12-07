@@ -71,8 +71,8 @@ describe("el resultado viaja en la URL sin texto libre", () => {
 describe("mergeErrorMessage", () => {
   it("traduce los codigos de la funcion de base", () => {
     expect(mergeErrorMessage("merge_same_contact")).toBe("Es el mismo contacto");
-    expect(mergeErrorMessage("merge_not_found")).toContain("No encontre");
-    expect(mergeErrorMessage("merge_deleted")).toContain("No encontre");
+    expect(mergeErrorMessage("merge_not_found")).toContain("No encontré");
+    expect(mergeErrorMessage("merge_deleted")).toContain("No encontré");
     expect(mergeErrorMessage("merge_workspace_mismatch")).toContain("mismo negocio");
     expect(mergeErrorMessage("algo raro")).toContain("No se movió nada");
   });

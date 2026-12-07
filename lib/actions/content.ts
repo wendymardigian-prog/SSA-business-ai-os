@@ -128,9 +128,9 @@ export async function approveIdea(
   // `content.approve` y no "ser admin" (F78). "Aprobar y producir copy" pide
   // ademas `content.ai`, y se rechaza ANTES de aprobar: aprobar la idea y
   // dejar el copy sin pedir seria hacer solo la mitad de lo que se apreto.
-  if (!can("content.approve")) return { ok: false, error: "No tenes permiso para aprobar ideas" };
+  if (!can("content.approve")) return { ok: false, error: "No tenés permiso para aprobar ideas" };
   if (options.produceCopy === true && !can("content.ai")) {
-    return { ok: false, error: "No tenes permiso para producir copy con IA" };
+    return { ok: false, error: "No tenés permiso para producir copy con IA" };
   }
 
   const { data: idea, error: readError } = await supabase
@@ -139,7 +139,7 @@ export async function approveIdea(
     .eq("id", ideaId)
     .maybeSingle();
 
-  if (readError || !idea) return { ok: false, error: "No encontre esa idea" };
+  if (readError || !idea) return { ok: false, error: "No encontré esa idea" };
   if (idea.status !== "nueva") return { ok: false, error: "Esa idea ya estaba decidida" };
 
   // La v2 hereda la clasificacion y las redes de la idea (F91); el guion y las
@@ -232,7 +232,7 @@ export async function updateIdea(
     .eq("workspace_id", workspace.id)
     .maybeSingle();
 
-  if (!idea) return { ok: false, error: "No encontre esa idea" };
+  if (!idea) return { ok: false, error: "No encontré esa idea" };
   if (idea.status !== "nueva") {
     return { ok: false, error: "Esa idea ya se decidio: lo que se edita ahora es el post." };
   }
@@ -267,7 +267,7 @@ export async function discardIdea(
   reason?: string,
 ): Promise<ContentActionResult> {
   const { workspace, user, supabase, can } = await contentContext();
-  if (!can("content.approve")) return { ok: false, error: "No tenes permiso para descartar ideas" };
+  if (!can("content.approve")) return { ok: false, error: "No tenés permiso para descartar ideas" };
 
   const { error } = await supabase
     .from("content_ideas")
@@ -405,7 +405,7 @@ export async function movePostToColumn(
     .eq("workspace_id", workspace.id)
     .maybeSingle();
 
-  if (readError || !post) return { ok: false, error: "No encontre esa pieza" };
+  if (readError || !post) return { ok: false, error: "No encontré esa pieza" };
 
   const networks = (Array.isArray(post.networks) ? post.networks : []) as Array<{
     platform?: string;
@@ -590,7 +590,7 @@ export async function savePostDraft(input: {
     .eq("workspace_id", workspace.id)
     .maybeSingle();
 
-  if (!post) return { ok: false, error: "No encontre esa pieza" };
+  if (!post) return { ok: false, error: "No encontré esa pieza" };
 
   // Las redes son un jsonb: antes se escribian tal cual llegaban. Ahora se
   // valida la forma y los archivos se contrastan con la biblioteca real de la
@@ -771,7 +771,7 @@ export async function redistributeToNetwork(input: {
     .eq("workspace_id", workspace.id)
     .maybeSingle();
 
-  if (!post) return { ok: false, error: "No encontre esa pieza" };
+  if (!post) return { ok: false, error: "No encontré esa pieza" };
 
   const [{ data: publications }, { data: accounts }] = await Promise.all([
     supabase.from("social_posts").select("platform").eq("content_post_id", post.id).is("deleted_at", null),
@@ -848,7 +848,7 @@ export async function duplicatePostAsVariant(input: {
     .eq("workspace_id", workspace.id)
     .maybeSingle();
 
-  if (!source) return { ok: false, error: "No encontre esa pieza" };
+  if (!source) return { ok: false, error: "No encontré esa pieza" };
 
   const variant = duplicateAsVariant({
     id: source.id,

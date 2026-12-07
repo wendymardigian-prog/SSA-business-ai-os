@@ -106,7 +106,7 @@ export function ProgramAssistant({
             <Link href={`/dashboard/agents/${tutor.id}`} className="text-xs text-primary-ink hover:underline">Abrir en Agentes IA</Link>
             {can.sections && (
               <button type="button" disabled={pending} onClick={() => confirm("¿Apagar el Asistente IA de este programa? El tutor queda inactivo.") && run(() => saveProgramSettings(productId, { sections: { ...sections, assistant: false } }, rev))} className="text-xs text-muted-foreground hover:underline">
-                Apagarlo
+                Apagar el asistente
               </button>
             )}
           </div>
@@ -115,7 +115,7 @@ export function ProgramAssistant({
             <span className="text-muted-foreground">El Asistente IA de este programa está apagado.</span>
             {(can.sections || can.manage) && (
               <button type="button" disabled={pending} onClick={() => run(() => saveProgramSettings(productId, { sections: { ...sections, assistant: true } }, rev), "Listo: el tutor del programa quedó creado.")} className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-50">
-                Prenderla
+                Prender el asistente
               </button>
             )}
           </div>

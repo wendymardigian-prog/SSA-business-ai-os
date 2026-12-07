@@ -163,7 +163,7 @@ export async function saveIntegration(
     const value = (secrets[field.key] ?? "").trim();
     if (!value) {
       if (field.required && !alreadyStored.has(field.secretName)) {
-        return { ok: false, error: `Falta ${field.label.toLowerCase()}` };
+        return { ok: false, error: `Falta completar «${field.label}»` };
       }
       continue;
     }

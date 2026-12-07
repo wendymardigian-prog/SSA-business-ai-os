@@ -48,7 +48,7 @@ export async function writeVersion(
     .eq("workspace_id", input.workspaceId)
     .maybeSingle();
 
-  if (!post) return { ok: false, error: "No encontre esa pieza" };
+  if (!post) return { ok: false, error: "No encontré esa pieza" };
 
   const snapshot: PostSnapshot = {
     title: post.title,

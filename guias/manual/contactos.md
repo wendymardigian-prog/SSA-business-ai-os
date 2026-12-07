@@ -9,7 +9,7 @@ cubre:
   - lib/contacts/anonymous.ts
   - lib/contacts/statuses.ts
   - lib/custom-fields.ts
-huella: d62337a3af1cab3a
+huella: 98387c4edffbad04
 ---
 # Contactos
 
@@ -68,7 +68,7 @@ Entrá a un contacto desde la lista. La ficha tiene, entre otras, estas seccione
 
 ### Campos personalizados y etiquetas
 
-- En «Ajustes» → «Campos personalizados» se crean los campos de la ficha. Hay 6 tipos: «Texto», «Numero», «Si / No», «Fecha», «URL» y «Email».
+- En «Ajustes» → «Campos personalizados» se crean los campos de la ficha. Hay 6 tipos: «Texto», «Número», «Sí / No», «Fecha», «URL» y «Email».
 - Se pueden sumar como columna de la lista y filtrar por uno («mayor que», «está vacío», «tiene un valor»).
 - Las etiquetas se ponen en la ficha («Tags») o en lote desde la lista. Una etiqueta puede tener un efecto (apagar el agente en esa conversación o asignarla a una persona); eso se configura en la pestaña de etiquetas de un agente, en «Agentes IA», y esas etiquetas aparecen como «Acciones rápidas» en la ficha.
 

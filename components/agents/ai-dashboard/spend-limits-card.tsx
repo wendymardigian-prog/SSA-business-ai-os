@@ -184,7 +184,7 @@ export function SpendLimitsCard({
               )}
             </div>
           ) : (
-            <p className="mt-4 text-xs text-muted-foreground">Solo Owner y Admin pueden cambiar los topes.</p>
+            <p className="mt-4 text-xs text-muted-foreground">Para cambiar los topes hace falta el permiso «Administrar topes y precios de IA».</p>
           )}
         </div>
       )}

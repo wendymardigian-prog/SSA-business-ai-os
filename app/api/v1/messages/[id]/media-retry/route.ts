@@ -32,7 +32,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     .eq("id", id)
     .maybeSingle();
 
-  if (!message) return NextResponse.json({ error: "No encontre ese mensaje" }, { status: 404 });
+  if (!message) return NextResponse.json({ error: "No encontré ese mensaje" }, { status: 404 });
   // Solo lo que llego del proveedor: la direccion de un mensaje saliente la pudo escribir cualquiera (00311).
   if (message.direction !== "inbound") {
     return NextResponse.json({ error: "Este adjunto no se puede volver a bajar" }, { status: 409 });

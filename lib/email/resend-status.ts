@@ -5,6 +5,7 @@
  * aviso) y, despues de "Probar", con lo que contesto Resend (la key, el webhook y los dominios, solo lectura).
  */
 
+import { brandName } from "@/lib/brand";
 import { RESEND_WEBHOOK_EVENTS_LIST } from "./resend-events";
 import { primaryAddress, storedMissingEvents, storedMissingOptionalEvents, type ResendConnectionState } from "./resend-config";
 import { isVerifiedDomain, receivingState, RECEIVING_STATE_LABELS, type ResendDomain } from "./senders";
@@ -101,7 +102,7 @@ export function resendChecklist(input: ChecklistInput): CheckItem[] {
   const missing = liveWebhook?.checked && liveWebhook.found ? liveWebhook.missing : storedMissingEvents(state);
   const webhookFail = (detail: string): CheckItem => ({ id: "webhook", status: "fail", title: "Webhook", detail });
   if (liveWebhook?.checked && !liveWebhook.found) {
-    items.push(webhookFail("No hay un webhook de SSA en tu cuenta de Resend. Tocá «Conectar webhook automáticamente»."));
+    items.push(webhookFail(`No hay un webhook de ${brandName()} en tu cuenta de Resend. Tocá «Conectar webhook automáticamente».`));
   } else if (state.webhook.needsSecret) {
     items.push(webhookFail("El webhook está, pero falta pegar su Signing secret (sección Webhook)."));
   } else if (input.secretSaved === false) {

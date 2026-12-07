@@ -29,7 +29,7 @@ export function RunsScreen({
   pageSize,
   filters,
   showCost,
-  isAdmin,
+  seesAll,
   canExport = false,
   options,
   currentAgentId = null,
@@ -40,7 +40,8 @@ export function RunsScreen({
   pageSize: number;
   filters: RunFilters;
   showCost: boolean;
-  isAdmin: boolean;
+  /** Ve las corridas de todo el negocio (`runsSeeAll`). Si no, solo las de sus conversaciones. */
+  seesAll: boolean;
   /** `data.export`: sin esto no se ofrece «Exportar CSV» (Equipo y roles, F24). */
   canExport?: boolean;
   options: RunsScreenOptions;
@@ -56,9 +57,9 @@ export function RunsScreen({
 
   return (
     <div className="space-y-4">
-      {!isAdmin && (
+      {!seesAll && (
         <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-          Ves solo las corridas de tus conversaciones. Owner y Admin ven todo el workspace.
+          Ves solo las corridas de tus conversaciones. Para ver las de todo el negocio hace falta el permiso «Ver los costos de IA».
         </p>
       )}
 

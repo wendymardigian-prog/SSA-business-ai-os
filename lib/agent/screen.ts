@@ -134,7 +134,8 @@ export interface RunsTabData {
   pageSize: number;
   filters: RunFilters;
   showCost: boolean;
-  isAdmin: boolean;
+  /** Ve las corridas de todo el negocio: con `ai_costs.view` (se lee con servicio) o siendo Owner/Admin (la RLS 00060). */
+  seesAll: boolean;
   /** `data.export`: ofrece «Exportar CSV». */
   canExport?: boolean;
   options: RunsScreenOptions;

@@ -176,6 +176,13 @@ describe("cancelSubscription", () => {
     expect(await cancelSubscription({ saleId: SALE, reason: "Pidió la baja" })).toEqual({ ok: true });
     expect(db.rows("sales")[0]).toMatchObject({ status: "subscription_cancelled", subscription_cancel_reason: "Pidió la baja" });
   });
+
+  it("anula los ciclos programados y deja lo cobrado y lo vencido", async () => {
+    Object.assign(db.rows("sales")[0], { financing_type: "subscription", status: "subscription_active" });
+    db.rows("payments").push({ id: U(42), workspace_id: WS, sale_id: SALE, type: "installment", status: "overdue", amount: 600 });
+    expect(await cancelSubscription({ saleId: SALE, reason: "Pidió la baja" })).toEqual({ ok: true });
+    expect(db.rows("payments").map((p) => [p.id, p.status])).toEqual([[U(40), "paid"], [U(41), "cancelled"], [U(42), "overdue"]]);
+  });
 });
 
 describe("rebuildPlan", () => {

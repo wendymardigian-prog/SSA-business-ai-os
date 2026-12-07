@@ -408,8 +408,8 @@ async function handleConnectionUpdate(
     // hay que volver a escanear el QR.
     const reason =
       payload.data?.statusReason === 401
-        ? "Se cerro la sesion desde el telefono. Hay que volver a escanear el QR."
-        : "WhatsApp se desconecto.";
+        ? "Se cerró la sesión desde el teléfono. Hay que volver a escanear el QR."
+        : "WhatsApp se desconectó.";
     await supabase
       .from("channels")
       .update({ connection_status: "disconnected", last_error: reason })

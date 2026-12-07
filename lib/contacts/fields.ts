@@ -54,9 +54,9 @@ export const CONTACT_FIELDS: ContactFieldDef[] = [
   { key: "display_name", label: "Nombre", kind: "text" },
   { key: "email", label: "Email", kind: "email" },
   { key: "secondary_email", label: "Email secundario", kind: "email" },
-  { key: "phone", label: "Telefono", kind: "phone", hint: "Con codigo de pais, ej: +54 9 11 2233 4455" },
-  { key: "whatsapp_phone", label: "WhatsApp", kind: "phone", hint: "Solo si es distinto al telefono principal" },
-  { key: "country", label: "Pais", kind: "text" },
+  { key: "phone", label: "Teléfono", kind: "phone", hint: "Con código de país, ej: +54 9 11 2233 4455" },
+  { key: "whatsapp_phone", label: "WhatsApp", kind: "phone", hint: "Solo si es distinto al teléfono principal" },
+  { key: "country", label: "País", kind: "text" },
   { key: "timezone", label: "Zona horaria", kind: "timezone", hint: "Formato IANA, ej: America/Mexico_City" },
   { key: "instagram_username", label: "Instagram", kind: "handle", hint: "Sin la arroba" },
   { key: "tiktok_username", label: "TikTok", kind: "handle", hint: "Sin la arroba" },
@@ -65,7 +65,7 @@ export const CONTACT_FIELDS: ContactFieldDef[] = [
   { key: "youtube_channel_id", label: "Canal de YouTube", kind: "text" },
   { key: "linkedin_profile_url", label: "LinkedIn", kind: "url", hint: "URL completa del perfil" },
   { key: "lead_temperature", label: "Temperatura", kind: "temperature" },
-  { key: "next_followup_date", label: "Proximo seguimiento", kind: "date" },
+  { key: "next_followup_date", label: "Próximo seguimiento", kind: "date" },
   { key: "ai_conversation_summary", label: "Resumen del agente IA", kind: "text" },
 ];
 
@@ -74,7 +74,7 @@ const FIELD_BY_KEY = new Map(CONTACT_FIELDS.map((f) => [f.key, f]));
 export const LEAD_TEMPERATURES: LeadTemperature[] = ["cold", "warm", "hot"];
 
 export const LEAD_TEMPERATURE_LABELS: Record<LeadTemperature, string> = {
-  cold: "Frio",
+  cold: "Frío",
   warm: "Tibio",
   hot: "Caliente",
 };
@@ -110,7 +110,7 @@ export function validateContactField(key: ContactFieldKey, raw: unknown, timeZon
     case "email": {
       const email = value.toLowerCase();
       if (!EMAIL_RE.test(email)) {
-        return { ok: false, error: `${def.label}: "${value}" no parece un email valido` };
+        return { ok: false, error: `${def.label}: "${value}" no parece un email válido` };
       }
       return { ok: true, value: email };
     }
@@ -120,7 +120,7 @@ export function validateContactField(key: ContactFieldKey, raw: unknown, timeZon
       if (!phone) {
         return {
           ok: false,
-          error: `${def.label}: "${value}" no es un numero valido. Incluí el codigo de pais.`,
+          error: `${def.label}: "${value}" no es un número válido. Incluí el código de país.`,
         };
       }
       return { ok: true, value: phone };

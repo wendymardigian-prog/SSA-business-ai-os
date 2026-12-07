@@ -37,7 +37,7 @@ export const enrollSequenceNode: NodeDefinition<EnrollSequenceNodeData> = {
       .maybeSingle();
 
     if (!sequence || sequence.status !== "active") {
-      console.error("[enrollSequence] la secuencia no existe o no esta activa:", data.sequenceId);
+      console.error("[enrollSequence] la secuencia no existe o no está activa:", data.sequenceId);
       context.noteStep?.({ status: "skipped", reason: "La secuencia no existe o no está activa." });
       return;
     }
@@ -132,8 +132,8 @@ export const enrollSequenceNode: NodeDefinition<EnrollSequenceNodeData> = {
         supabase,
         workspaceId: context.workspaceId,
         type: "sequence_collision",
-        title: "Un contacto quedo en mas de una secuencia",
-        body: `Se inscribio en una secuencia por el mismo canal en el que ya tenia ${otras}. Van a escribirle en paralelo hasta que decidas cual dejar.`,
+        title: "Un contacto quedó en mas de una secuencia",
+        body: `Se inscribió en una secuencia por el mismo canal en el que ya tenía ${otras}. Van a escribirle en paralelo hasta que decidas cual dejar.`,
         entityType: "sequence_enrollment",
         entityId: created.id,
         metadata: {

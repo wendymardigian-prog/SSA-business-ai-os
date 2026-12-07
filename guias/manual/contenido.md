@@ -11,7 +11,7 @@ cubre:
   - lib/dashboards/piece-index.ts
   - lib/content/reel-cover.ts
   - lib/content/format-aspect.ts
-huella: c0a473f353e9bad1
+huella: 5276350606550d38
 ---
 # Contenido
 
@@ -32,7 +32,7 @@ Una pieza se puede publicar sola (el sistema la sube a la red a la hora elegida)
 
 ### Las vistas
 
-En la barra de arriba elegís «Kanban», «Calendario» o «Lista», y podés filtrar por red. El Kanban tiene las columnas Ideas, Borrador, En produccion, En revision, Aprobado, Programado y Publicado. El Calendario tiene dos modos: «Piezas» (una tarjeta por pieza) y «Publicaciones» (una por cada red). En el celular el calendario se ve como agenda.
+En la barra de arriba elegís «Kanban», «Calendario» o «Lista», y podés filtrar por red. El Kanban tiene las columnas Ideas, Borrador, En producción, En revisión, Aprobado, Programado y Publicado. El Calendario tiene dos modos: «Piezas» (una tarjeta por pieza) y «Publicaciones» (una por cada red). En el celular el calendario se ve como agenda.
 
 ### Anotar y aprobar una idea
 
@@ -104,7 +104,7 @@ En «Archivos», «Diseñar con el Diseñador IA» crea un diseño con el format
 ### Los estados de la pieza
 
 - Hasta «Aprobado», el estado lo mueve una persona. Desde «Programado», lo pone el sistema según cómo le fue a cada red, y el desplegable dice «Lo definen las redes».
-- El estado final sale de todas las redes de la pieza, tengan fecha o no: si todas salieron, «Publicado»; si todas fallaron, «Fallo»; si alguna está saliendo, «Publicando»; si alguna salió y otras no, «Publicado en parte»; si alguna está en la cola, «Programado». Si ninguna red define nada, queda el estado que eligió la persona.
+- El estado final sale de todas las redes de la pieza, tengan fecha o no: si todas salieron, «Publicado»; si todas fallaron, «Falló»; si alguna está saliendo, «Publicando»; si alguna salió y otras no, «Publicado en parte»; si alguna está en la cola, «Programado». Si ninguna red define nada, queda el estado que eligió la persona.
 - Ejemplo: Instagram marcado a mano y LinkedIn con fecha tentativa dan «Publicado en parte», no «Publicado», porque todavía falta una.
 - Para aprobar, la pieza tiene que estar «En revision». Devolver una pieza aprobada es deshacer la aprobación y solo lo hace quien puede aprobar. Una pieza publicada no vuelve atrás.
 
@@ -177,7 +177,7 @@ Una pieza se puede editar en cualquier estado. Lo que cambia es el aviso:
 | Acción | Member | Owner y Admin |
 |---|---|---|
 | Crear y editar sus piezas (o las que tiene a cargo), en cualquier estado | Sí | Sí, cualquiera |
-| Moverlas entre Borrador, En produccion y En revision | Sí, las suyas | Sí |
+| Moverlas entre Borrador, En producción y En revisión | Sí, las suyas | Sí |
 | Aprobar y devolver | No | Sí |
 | Programar, publicar y marcar como publicado | No | Sí |
 | Generar con IA | No | Sí |
@@ -263,7 +263,7 @@ No. Cuando el sistema lee las publicaciones de la cuenta, reconoce la que marcas
 - No publica en una red sin cuenta conectada.
 - No publica imágenes, videos ni PDF en LinkedIn: desde el sistema, LinkedIn es solo texto.
 - No cambia un post que ya salió cuando editás la pieza.
-- No mueve a mano los estados Programado, Publicando, Publicado, Publicado en parte ni Fallo.
+- No mueve a mano los estados Programado, Publicando, Publicado, Publicado en parte ni Falló.
 - No borra de la red una pieza publicada: eliminarla o archivarla la saca del tablero, no de Instagram.
 - No inventa métricas: lo que la red no entrega queda vacío.
 - No asegura que una publicación trajo seguidores: solo mide leads por comentarios y por links con el código.

@@ -64,7 +64,7 @@ export async function loadPostAnalysis(input: {
   // ver cualquiera de los dos (F78). Solo lee lo que la base ya deja leer.
   const ctx = await getPermissionContext();
   if (!ctx.can("social.view") && !ctx.can("dashboards.content.view")) {
-    return { ok: false, error: "No tenes permiso para ver el analisis de las publicaciones" };
+    return { ok: false, error: "No tenés permiso para ver el analisis de las publicaciones" };
   }
   const { workspace, supabase } = ctx;
   const metric: AnalysisMetric = input.metric ?? "views";
@@ -78,7 +78,7 @@ export async function loadPostAnalysis(input: {
     .eq("workspace_id", workspace.id)
     .maybeSingle();
 
-  if (!post) return { ok: false, error: "No encontre esa publicacion" };
+  if (!post) return { ok: false, error: "No encontré esa publicacion" };
 
   const now = new Date();
   const timeZone = await resolveViewerTimezone(workspace.timezone);

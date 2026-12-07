@@ -171,8 +171,8 @@ export function sampleAnswers(fields: FormField[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const f of fields) {
     if (f.type === "file" || f.type === "hidden") continue;
-    if (f.type === "email") out[f.key] = "laura@ejemplo.es";
-    else if (f.type === "phone") out[f.key] = "+34600123456";
+    if (f.type === "email") out[f.key] = "laura@ejemplo.com";
+    else if (f.type === "phone") out[f.key] = "+5491122334455";
     else if (f.type === "number" || f.type === "rating" || f.type === "nps") out[f.key] = "5";
     else if (f.type === "single_select" || f.type === "multi_select") out[f.key] = f.options?.[0] ?? "";
     else if (f.type === "date") out[f.key] = "2026-12-01";

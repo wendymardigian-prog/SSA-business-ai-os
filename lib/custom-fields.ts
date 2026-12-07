@@ -21,8 +21,8 @@ export const CUSTOM_FIELD_TYPES: CustomFieldType[] = [
 
 export const CUSTOM_FIELD_TYPE_LABELS: Record<CustomFieldType, string> = {
   text: "Texto",
-  number: "Numero",
-  boolean: "Si / No",
+  number: "Número",
+  boolean: "Sí / No",
   date: "Fecha",
   url: "URL",
   email: "Email",

@@ -623,7 +623,7 @@ export async function createAndAssignTag(
     .eq("workspace_id", workspace.id)
     .maybeSingle();
 
-  if (!contact) return { ok: false, error: "No encontre ese contacto" };
+  if (!contact) return { ok: false, error: "No encontré ese contacto" };
 
   const { data: existing } = await supabase
     .from("tags")
@@ -710,7 +710,7 @@ export async function setContactTags(
     .eq("workspace_id", workspace.id)
     .maybeSingle();
 
-  if (!contact) return { ok: false, error: "No encontre ese contacto" };
+  if (!contact) return { ok: false, error: "No encontré ese contacto" };
 
   const { data: current } = await supabase
     .from("contact_tags")
@@ -779,8 +779,8 @@ export async function toggleContactTag(
     // Pasa por la RLS: un lead fuera del scope no vuelve.
     supabase.from("contacts").select("id").eq("id", contactId).eq("workspace_id", workspace.id).maybeSingle(),
   ]);
-  if (!tag) return { ok: false, error: "No encontre esa etiqueta" };
-  if (!contact) return { ok: false, error: "No encontre ese contacto" };
+  if (!tag) return { ok: false, error: "No encontré esa etiqueta" };
+  if (!contact) return { ok: false, error: "No encontré ese contacto" };
 
   const { error } = on
     ? await supabase
@@ -832,7 +832,7 @@ export async function bulkAddTag(contactIds: string[], tagId: string): Promise<B
   }
 
   const { data: tag } = await supabase.from("tags").select("id, name").eq("id", tagId).eq("workspace_id", workspace.id).maybeSingle();
-  if (!tag) return { ok: false, error: "No encontre esa etiqueta" };
+  if (!tag) return { ok: false, error: "No encontré esa etiqueta" };
 
   // Los que puede ver (RLS) y los que ya la tenian.
   const [{ data: visible }, { data: had }] = await Promise.all([
@@ -903,7 +903,7 @@ export async function updateContactNotes(
     .eq("workspace_id", workspace.id)
     .maybeSingle();
 
-  if (!actual) return { ok: false, error: "No encontre ese contacto" };
+  if (!actual) return { ok: false, error: "No encontré ese contacto" };
 
   const enBase = (actual.notes ?? "").trim();
   if (enBase !== (previous ?? "").trim()) {
@@ -1036,7 +1036,7 @@ export async function linkContacts(
 
   const main = pair?.find((c) => c.id === mainId);
   const duplicate = pair?.find((c) => c.id === duplicateId);
-  if (!main || !duplicate) return { ok: false, error: "No encontre alguno de los dos contactos" };
+  if (!main || !duplicate) return { ok: false, error: "No encontré alguno de los dos contactos" };
 
   try {
     const service = await createServiceClient();
@@ -1215,7 +1215,7 @@ async function applyPatch({
   if (!before) {
     // O no existe, o el scope de leads no deja verlo. Desde afuera es lo
     // mismo, y decir cual de las dos filtraria informacion.
-    return { ok: false, error: "No encontre ese contacto" };
+    return { ok: false, error: "No encontré ese contacto" };
   }
 
   const { error } = await supabase
@@ -1257,7 +1257,7 @@ async function clearSuggestion(
     .eq("workspace_id", workspaceId)
     .maybeSingle();
 
-  if (!contact) return { ok: false, error: "No encontre ese contacto" };
+  if (!contact) return { ok: false, error: "No encontré ese contacto" };
 
   const metadata = (contact.metadata ?? {}) as Record<string, unknown>;
   const suggestions = Array.isArray(metadata.link_suggestions) ? metadata.link_suggestions : [];

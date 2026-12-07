@@ -159,7 +159,7 @@ export async function buildToolSet(ctx: AgentToolContext): Promise<BuiltToolSet>
             durationMs: Date.now() - startedAt,
             error: message,
           });
-          return "La herramienta fallo. Si no podes resolverlo, deriva a una persona.";
+          return "La herramienta fallo. Si no podés resolverlo, deriva a una persona.";
         }
       },
     });

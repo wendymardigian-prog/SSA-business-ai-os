@@ -8,7 +8,7 @@ cubre:
   - lib/social/profile-page.ts
   - lib/social/account-choice.ts
   - lib/metrics/adopt-manual.ts
-huella: 24d15a446dd5b11b
+huella: 802b18a30fcd6873
 ---
 # Social
 

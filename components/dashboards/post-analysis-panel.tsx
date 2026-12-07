@@ -120,7 +120,7 @@ export function PostAnalysisPanel({
   return (
     <aside
       role="dialog"
-      aria-label="Analisis de la publicacion"
+      aria-label="Análisis de la publicación"
       aria-modal="true"
       className="fixed inset-y-0 right-0 z-50 w-full overflow-y-auto border-l border-border bg-background shadow-xl sm:max-w-lg"
     >
@@ -167,7 +167,7 @@ export function PostAnalysisPanel({
       {!data && !error && (
         <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          Cargando el analisis...
+          Cargando el análisis...
         </div>
       )}
 
@@ -244,7 +244,7 @@ export function PostAnalysisPanel({
                 Desde que salio
               </h3>
               <select
-                aria-label="Metrica"
+                aria-label="Métrica"
                 value={metric}
                 onChange={(e) => setMetric(e.target.value as AnalysisMetric)}
                 className="rounded-md border border-input bg-background px-2 py-1 text-xs"
@@ -260,27 +260,27 @@ export function PostAnalysisPanel({
               bars={evolutionSeries}
               lines={cumulativeSeries}
               formatBucket={(b) => b}
-              emptyMessage="Todavia no hay fotos diarias de esta publicacion."
+              emptyMessage="Todavía no hay fotos diarias de esta publicación."
             />
             {data.evolution.some((p) => p.estimated) && (
               <p className="mt-1 text-[0.6875rem] text-muted-foreground">
-                Algunos dias no tienen foto: lo que sumaron se repartio entre ellos.
+                Algunos días no tienen foto: lo que sumaron se repartió entre ellos.
               </p>
             )}
           </section>
 
           <section>
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Seguidores alrededor de la publicacion
+              Seguidores alrededor de la publicación
             </h3>
             <p className="mb-2 text-sm">{data.bump.label}</p>
             <p className="mb-2 text-[0.6875rem] text-muted-foreground">
-              Es una señal, no una atribucion: ninguna red dice cuantos seguidores trajo un post.
+              Es una señal, no una atribución: ninguna red dice cuántos seguidores trajo un post.
             </p>
             <DualAxisChart
               bars={bumpSeries}
               lines={[]}
-              emptyMessage="Todavia no hay seguidores registrados alrededor de esa fecha."
+              emptyMessage="Todavía no hay seguidores registrados alrededor de esa fecha."
             />
             {data.neighbors.length > 0 && (
               <p className="mt-1 text-[0.6875rem] text-muted-foreground">
@@ -310,7 +310,7 @@ export function PostAnalysisPanel({
               Comentarios
             </h3>
             {data.comments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Todavia no hay comentarios guardados.</p>
+              <p className="text-sm text-muted-foreground">Todavía no hay comentarios guardados.</p>
             ) : (
               <ul className="space-y-2">
                 {data.comments.map((comment) => (

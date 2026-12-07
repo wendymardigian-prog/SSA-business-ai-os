@@ -95,7 +95,7 @@ export function channelAgentInfo(
       reason: "no_agent",
       agentName: null,
       channelLabel: channel.label,
-      message: "Todavia no hay un agente de IA. Se crea en Agentes.",
+      message: "Todavía no hay un agente de IA. Se crea en Agentes.",
       mode: "send",
     };
   }
@@ -106,7 +106,7 @@ export function channelAgentInfo(
       reason: "channel_off",
       agentName: live[0].name,
       channelLabel: channel.label,
-      message: `El agente esta apagado para ${channel.label}; activalo en Agentes para poder encenderlo por conversacion.`,
+      message: `El agente está apagado para ${channel.label}; activalo en Agentes para poder encenderlo por conversación.`,
       mode: "send",
     };
   }
@@ -116,7 +116,7 @@ export function channelAgentInfo(
       reason: "agent_off",
       agentName: forChannel.name,
       channelLabel: channel.label,
-      message: `"${forChannel.name}" esta apagado. Se enciende desde Agentes.`,
+      message: `"${forChannel.name}" está apagado. Se enciende desde Agentes.`,
       mode: publicChannelMode(forChannel, channel.id),
     };
   }

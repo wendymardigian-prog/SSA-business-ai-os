@@ -91,7 +91,7 @@ export function integrationStatus(input: StatusInput): StatusResult {
     return { status: "error", reasons: ["Se revoco el acceso. Hay que volver a conectar."] };
   }
   if (connection?.status === "error") {
-    return { status: "error", reasons: [connection.last_error || "La ultima conexion fallo."] };
+    return { status: "error", reasons: [connection.last_error || "La ultima conexión fallo."] };
   }
   if (config?.last_error && isFresh(config.updated_at, now, ERROR_FRESHNESS_DAYS)) {
     return { status: "error", reasons: [config.last_error] };
@@ -104,7 +104,7 @@ export function integrationStatus(input: StatusInput): StatusResult {
   }
   if (remaining !== null && remaining <= EXPIRY_WARNING_DAYS) {
     const days = Math.max(0, Math.ceil(remaining));
-    reasons.push(days <= 1 ? "El acceso vence hoy." : `El acceso vence en ${days} dias.`);
+    reasons.push(days <= 1 ? "El acceso vence hoy." : `El acceso vence en ${days} días.`);
   }
 
   const granted = connection?.granted_scopes ?? null;
@@ -132,6 +132,6 @@ export function needsAttention(status: IntegrationStatus): boolean {
 export const STATUS_LABELS: Record<IntegrationStatus, string> = {
   not_connected: "Sin conectar",
   connected: "Conectada",
-  attention: "Requiere atencion",
+  attention: "Requiere atención",
   error: "Con error",
 };

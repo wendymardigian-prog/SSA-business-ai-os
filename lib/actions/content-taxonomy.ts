@@ -134,7 +134,7 @@ async function rename(table: Table, id: string, rawName: string): Promise<Taxono
   const { workspace, supabase, user } = ctx;
 
   const items = await loadItems(supabase, table, workspace.id);
-  if (!items.some((i) => i.id === id)) return { ok: false, error: `No encontre ${KIND[table].that} ${KIND[table].label}` };
+  if (!items.some((i) => i.id === id)) return { ok: false, error: `No encontré ${KIND[table].that} ${KIND[table].label}` };
 
   const checked = checkName(rawName, items, id);
   if (!checked.ok) return checked;
@@ -170,7 +170,7 @@ async function setArchived(table: Table, id: string, archived: boolean): Promise
 
   const items = await loadItems(supabase, table, workspace.id);
   const target = items.find((i) => i.id === id);
-  if (!target) return { ok: false, error: `No encontre ${KIND[table].that} ${KIND[table].label}` };
+  if (!target) return { ok: false, error: `No encontré ${KIND[table].that} ${KIND[table].label}` };
 
   // Restaurar vuelve a ocupar el nombre: si mientras tanto se creo otro con el
   // mismo, hay que avisar en vez de chocar con el indice unico.

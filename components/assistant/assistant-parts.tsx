@@ -41,7 +41,7 @@ export function MessageBubble({
           <Loader2 className="size-4 animate-spin" aria-hidden /> Trabajando… (si cierras la pestaña, sigue y lo ves al volver)
         </p>
       )}
-      {message.phase === "stalled" && <p className="rounded-md border border-yellow-300 bg-yellow-50 px-3 py-2 text-xs text-yellow-900 dark:border-yellow-700 dark:bg-yellow-950 dark:text-yellow-100">Esta respuesta se cortó a mitad. Puedes seguir desde el último paso guardado.</p>}
+      {message.phase === "stalled" && <p className="rounded-md border border-yellow-300 bg-yellow-50 px-3 py-2 text-xs text-yellow-900 dark:border-yellow-700 dark:bg-yellow-950 dark:text-yellow-100">Esta respuesta se cortó a mitad. Podés seguir desde el último paso guardado.</p>}
       {message.content && <p className={`whitespace-pre-wrap rounded-lg px-3 py-2 text-sm ${message.error ? "border border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100" : "border border-border"}`}>{message.content}</p>}
       {message.steps.some((s) => s.access === "write") && <StepList message={message} onDecided={onDecided} only="write" variant={variant} />}
       {message.canResume && onResume && (

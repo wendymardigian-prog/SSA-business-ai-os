@@ -161,7 +161,7 @@ export function IntegrationsGrid({
                   : "border-border hover:bg-accent"
               }`}
             >
-              Requiere atencion
+              Requiere atención
             </button>
           ) : undefined
         }

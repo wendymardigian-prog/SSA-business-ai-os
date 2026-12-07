@@ -208,7 +208,7 @@ export function CredentialsForm({
           </div>
         ))}
 
-        {webhookUrl && <CopyableUrl label="Direccion para pegar en el proveedor" url={webhookUrl} />}
+        {webhookUrl && <CopyableUrl label="Dirección para pegar en el proveedor" url={webhookUrl} />}
       </div>
 
       {provider.id === "google" ? (
@@ -263,7 +263,7 @@ export function CredentialsForm({
               ? "Revisando si hay publicaciones programadas..."
               : scheduledUses === 0
                 ? "No hay publicaciones programadas que dependan de esto."
-                : `Hay ${scheduledUses} publicacion(es) programada(s) que dependen de esto y van a fallar.`}
+                : `Hay ${scheduledUses} publicación(es) programada(s) que dependen de esto y van a fallar.`}
           </p>
           <div className="mt-3 flex gap-2">
             <button
@@ -310,7 +310,7 @@ export function CredentialsForm({
             rel="noreferrer"
             className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground underline"
           >
-            De donde saco estos datos
+            ¿De dónde saco estos datos?
             <ExternalLink className="h-3 w-3" aria-hidden />
           </Link>
         </div>
@@ -432,7 +432,7 @@ function ConnectWithProvider({
       <p className="text-xs text-muted-foreground">
         {connected
           ? "La cuenta ya esta autorizada. Volver a autorizar sirve si cambiaron los permisos."
-          : "Guarda los datos de la app y despues autoriza la cuenta."}
+          : "Guarda los datos de la app y después autoriza la cuenta."}
       </p>
       {allSecretsSaved ? (
         <a

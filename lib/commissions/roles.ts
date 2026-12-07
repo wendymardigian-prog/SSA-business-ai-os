@@ -28,6 +28,13 @@ const PAYEE_LABELS: Record<CommissionPayee, string> = {
   sale_affiliate: "El afiliado de la venta",
 };
 
+/** «se le paga al vendedor de la venta» / «a una persona fija»: la etiqueta en minúscula con su preposición. */
+export function payeeTarget(payee: CommissionPayee | string): string {
+  const label = payeeLabel(payee);
+  const lower = label.charAt(0).toLowerCase() + label.slice(1);
+  return lower.startsWith("el ") ? `al ${lower.slice(3)}` : `a ${lower}`;
+}
+
 /** «A quién se le paga» en palabras. */
 export function payeeLabel(payee: CommissionPayee | string): string {
   return (PAYEE_LABELS as Record<string, string>)[payee] ?? String(payee);

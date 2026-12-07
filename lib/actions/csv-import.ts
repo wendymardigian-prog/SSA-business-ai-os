@@ -213,7 +213,7 @@ async function runBatch(
           .maybeSingle()
       ).data;
 
-  if (!registro) return { ok: false, error: "No encontre esa importacion" };
+  if (!registro) return { ok: false, error: "No encontré esa importacion" };
 
   // Suscripcion a emails: el origen (para el historial y la etiqueta) y lo consolidado del archivo.
   const originSlug = importOriginSlug(input.origin) || importOriginSlug(registro.file_name) || "csv";
@@ -548,7 +548,7 @@ export async function finishImport(importId: string) {
     .eq("workspace_id", workspace.id)
     .maybeSingle();
 
-  if (!registro) return { ok: false as const, error: "No encontre esa importacion" };
+  if (!registro) return { ok: false as const, error: "No encontré esa importacion" };
 
   await supabase
     .from("csv_imports")

@@ -617,7 +617,7 @@ export async function changeMemberRole(
 
   if (ctx.workspace.id !== workspaceId) return { error: "El workspace no coincide" };
   if (newRole !== "admin" && newRole !== "member") return { error: "Rol invalido. Tiene que ser member o admin." };
-  if (userId === ctx.user.id) return { error: "No podes cambiar tu propio rol" };
+  if (userId === ctx.user.id) return { error: "No podés cambiar tu propio rol" };
 
   // El rol del target lo leemos con el service client.
   const serviceClient = await createServiceClient();
@@ -692,7 +692,7 @@ export async function setMemberRole(input: {
       .maybeSingle(),
   ]);
 
-  if (!role) return { ok: false, error: "No encontre ese rol" };
+  if (!role) return { ok: false, error: "No encontré ese rol" };
   if (!member) return { ok: false, error: "Esa persona no esta en el equipo" };
 
   // No podes dar lo que no tenes; nadie se cambia su propio rol ni toca al Owner (lib/team/grant.ts).

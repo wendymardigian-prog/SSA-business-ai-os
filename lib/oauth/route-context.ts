@@ -21,7 +21,7 @@ export async function oauthRouteContext(adapter: OAuthAdapter): Promise<OAuthRou
 /** El mensaje del 403 de cada caso. */
 export function oauthForbiddenMessage(adapter: OAuthAdapter): string {
   if (adapter.provider === "fathom") return "Tu rol no tiene permiso para ver grabaciones, así que no puede conectar Fathom"; // @plantilla-quitar(llamadas)
-  if (adapter.perUser) return "No tenes permiso para conectar tu calendario";
+  if (adapter.perUser) return "No tenés permiso para conectar tu calendario";
   return "No tenés permiso para conectar las cuentas del negocio";
 }
 

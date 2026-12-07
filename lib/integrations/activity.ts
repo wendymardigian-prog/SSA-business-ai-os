@@ -14,7 +14,7 @@ import type { AuditAction } from "@/lib/types/database";
 export function activityActionLabel(action: AuditAction): string {
   switch (action) {
     case "create":
-      return "Se conecto";
+      return "Se conectó";
     case "update":
       return "Se actualizaron las credenciales";
     case "delete":

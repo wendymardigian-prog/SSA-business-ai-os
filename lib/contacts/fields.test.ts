@@ -11,7 +11,7 @@ describe("validateContactField", () => {
   it("rechaza un telefono que no sirve, con un mensaje que dice que hacer", () => {
     const result = validateContactField("phone", "1234");
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toContain("codigo de pais");
+    if (!result.ok) expect(result.error).toContain("código de país");
   });
 
   it("baja el email a minusculas y rechaza los invalidos", () => {

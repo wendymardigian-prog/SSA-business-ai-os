@@ -37,7 +37,7 @@ export function cardMetricViews(productId: string, m: Partial<CardMetrics> | nul
     { key: "new_students", label: "Estudiantes nuevos", value: num(m?.new_students), highlight: false, href: null },
     { key: "lessons_completed", label: "Clases completadas", value: num(m?.lessons_completed), highlight: false, href: null },
     { key: "to_review", label: "Actividades por revisar", value: num(m?.to_review), highlight: (m?.to_review ?? 0) > 0, href: review },
-    { key: "to_grade", label: "Evaluaciones por corregir", value: num(m?.to_grade), highlight: (m?.to_grade ?? 0) > 0, href: review },
+    { key: "to_grade", label: "Evaluaciones por calificar", value: num(m?.to_grade), highlight: (m?.to_grade ?? 0) > 0, href: review },
     { key: "certificates", label: "Certificados emitidos", value: opts.certificatesAvailable === false ? "—" : num(m?.certificates), highlight: false, href: null },
     { key: "community_posts", label: "Posts en la comunidad", value: num(m?.community_posts), highlight: false, href: null },
     { key: "attendance_pct", label: "Asistencia en vivo", value: typeof m?.attendance_pct === "number" ? `${m.attendance_pct} %` : "—", highlight: false, href: null },

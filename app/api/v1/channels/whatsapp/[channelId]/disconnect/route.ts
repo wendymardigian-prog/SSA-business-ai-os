@@ -23,7 +23,7 @@ export async function POST(
   const { channelId } = await params;
   const ctx = await getPermissionAction("channels.manage");
   if (!ctx) {
-    return NextResponse.json({ error: "Solo Owner y Admin" }, { status: 403 });
+    return NextResponse.json({ error: "No tenés permiso para administrar los canales" }, { status: 403 });
   }
 
   const { data: channel } = await ctx.supabase

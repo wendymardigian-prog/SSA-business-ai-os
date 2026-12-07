@@ -5,36 +5,36 @@
 
 export const RUN_STATUS_LABELS: Record<string, string> = {
   running: "En curso",
-  responded: "Respondio",
-  escalated: "Derivo a una persona",
-  skipped_automation: "Se abstuvo: una automatizacion se hizo cargo",
-  skipped: "No actuo",
-  blocked_guardrail: "Lo freno un guardarrail",
+  responded: "Respondió",
+  escalated: "Derivó a una persona",
+  skipped_automation: "Se abstuvo: una automatización se hizo cargo",
+  skipped: "No actuó",
+  blocked_guardrail: "Lo frenó un guardarraíl",
   completed: "Completado",
   error: "Error",
-  drafted: "Dejo un borrador",
-  already_answered: "Ya habia una respuesta",
+  drafted: "Dejó un borrador",
+  already_answered: "Ya había una respuesta",
 };
 
 export const RUN_SOURCE_LABELS: Record<string, string> = {
   agent: "Agente",
-  flow_ai_node: "Automatizacion",
+  flow_ai_node: "Automatización",
   sequence_ai_step: "Secuencia",
   kb_indexing: "Base de conocimiento",
   conversation_summary: "Resumen de cierre",
   message_classification: "Clasificador",
   // Esta en el CHECK de agent_runs.source y no lo escribe nadie (docs/PENDIENTE.md).
-  message_classification_eval: "Clasificador (evaluacion)",
+  message_classification_eval: "Clasificador (evaluación)",
   content_copy: "Copywriter",
-  ads_analysis: "Analisis de anuncios",
+  ads_analysis: "Análisis de anuncios",
   ads_matching: "Vincular anuncios",
-  audio_transcription: "Transcripcion",
-  media_description: "Descripcion de imagen",
+  audio_transcription: "Transcripción",
+  media_description: "Descripción de imagen",
   designer: "Diseñador IA", // @plantilla-quitar(disenador)
   // @plantilla-desde(llamadas)
-  call_classification: "Clasificacion de llamada",
-  call_analysis: "Analisis de llamada",
-  call_correction: "Correccion de llamada",
+  call_classification: "Clasificación de llamada",
+  call_analysis: "Análisis de llamada",
+  call_correction: "Corrección de llamada",
   call_summary: "Resumen de llamada",
   call_prompt_test: "Prueba de instrucciones de llamadas",
   // @plantilla-hasta(llamadas)
@@ -44,40 +44,40 @@ export const RUN_SOURCE_LABELS: Record<string, string> = {
 };
 
 const DETAIL_LABELS: Record<string, string> = {
-  channel_off: "el agente esta apagado para este canal",
-  agent_off: "el agente esta apagado",
-  conversation_off: "el agente esta apagado en esta conversacion",
-  paused: "un flow pauso el agente",
-  flow: "un flow respondio el mensaje",
+  channel_off: "el agente está apagado para este canal",
+  agent_off: "el agente está apagado",
+  conversation_off: "el agente está apagado en esta conversación",
+  paused: "un flow pausó el agente",
+  flow: "un flow respondió el mensaje",
   flow_session: "un flow estaba esperando esta respuesta",
-  external_cooldown: "otra herramienta (ManyChat) respondio hace poco",
-  external_cooldown_wait: "otra herramienta (ManyChat) respondio hace poco: el agente espera y vuelve a mirar",
-  moment_1: "ya habia una respuesta antes de generar",
-  after_generation: "ya habia una respuesta mientras se generaba",
-  flow_error: "un flow arranco y fallo",
+  external_cooldown: "otra herramienta (ManyChat) respondió hace poco",
+  external_cooldown_wait: "otra herramienta (ManyChat) respondió hace poco: el agente espera y vuelve a mirar",
+  moment_1: "ya había una respuesta antes de generar",
+  after_generation: "ya había una respuesta mientras se generaba",
+  flow_error: "un flow arrancó y falló",
   global_keyword: "era una palabra clave global",
-  job_expired: "el turno se descarto por demora",
+  job_expired: "el turno se descartó por demora",
   provider_unavailable: "fallaron el modelo principal y el de respaldo",
-  no_ai_connection: "la IA del agente no esta conectada",
-  skipped_same_provider_auth: "no se intento el respaldo: mismo proveedor, y la key ya habia sido rechazada",
-  model_timeout: "el modelo no respondio a tiempo",
+  no_ai_connection: "la IA del agente no está conectada",
+  skipped_same_provider_auth: "no se intentó el respaldo: mismo proveedor, y la key ya había sido rechazada",
+  model_timeout: "el modelo no respondió a tiempo",
   send_failed: "no se pudo enviar la respuesta",
   turn_exception: "error inesperado en el turno",
-  human_took_over_during_generation: "una persona tomo la conversacion mientras se generaba",
-  "tool:derivar_a_humano": "el agente decidio derivar",
-  no_reply_needed: "el agente decidio que el mensaje no necesitaba respuesta",
-  fallback_model: "respondio el modelo de respaldo",
-  sent_early_new_message: "se envio antes porque el lead volvio a escribir",
-  output_truncated: "la respuesta se recorto al largo maximo",
+  human_took_over_during_generation: "una persona tomó la conversación mientras se generaba",
+  "tool:derivar_a_humano": "el agente decidió derivar",
+  no_reply_needed: "el agente decidió que el mensaje no necesitaba respuesta",
+  fallback_model: "respondió el modelo de respaldo",
+  sent_early_new_message: "se envió antes porque el lead volvió a escribir",
+  output_truncated: "la respuesta se recortó al largo máximo",
   stale_running: "el proceso se corto antes de terminar",
-  message_persistence_off: "el guardado de mensajes entrantes esta apagado en Ajustes",
-  reopened: "la conversacion se reabrio antes de resumirla",
-  no_new_messages: "no habia mensajes nuevos desde el ultimo resumen",
-  low_signal: "el lead no dijo nada que resumir (no contesto, o solo una respuesta corta a la automatizacion)",
-  bad_output: "el modelo no devolvio un resumen valido",
-  summary_condensed: "el resumen se condenso por largo",
-  summary_truncated: "el resumen se recorto al tope",
-  classified: "aplico la clasificacion al cierre",
+  message_persistence_off: "el guardado de mensajes entrantes está apagado en Ajustes",
+  reopened: "la conversación se reabrió antes de resumirla",
+  no_new_messages: "no había mensajes nuevos desde el último resumen",
+  low_signal: "el lead no dijo nada que resumir (no contestó, o solo una respuesta corta a la automatización)",
+  bad_output: "el modelo no devolvió un resumen válido",
+  summary_condensed: "el resumen se condensó por largo",
+  summary_truncated: "el resumen se recortó al tope",
+  classified: "aplicó la clasificación al cierre",
 };
 
 /** "guardrail:blocked_topic | pricing_missing:x" -> lista legible. */
@@ -93,7 +93,7 @@ export function describeRunDetail(detail: string | null): string[] {
       if (part.startsWith("spend:")) return `tope de gasto alcanzado (${part.slice(6).replace(/_/g, " ")})`;
       if (part.startsWith("rule:")) return `lo decidió una regla de respuesta`;
       if (part.startsWith("output:")) return `la respuesta no paso la validacion (${part.slice(7)})`;
-      if (part.startsWith("pricing_missing:")) return `falta cargar el precio de ${part.slice(16)}: el costo quedo sin calcular`;
+      if (part.startsWith("pricing_missing:")) return `falta cargar el precio de ${part.slice(16)}: el costo quedó sin calcular`;
       if (part.startsWith("partial_send:")) return `se enviaron ${part.slice(13)} partes`;
       return part.replace(/_/g, " ");
     });
@@ -167,26 +167,26 @@ function hintFor(attempt: string): string | null {
     }
     if (code === 404) {
       return model
-        ? `El modelo ${model} no existe para esta cuenta de ${label}. Elegi otro en la configuracion del agente`
-        : `${label} no encontro el modelo. Elegi otro en la configuracion del agente`;
+        ? `El modelo ${model} no existe para esta cuenta de ${label}. Elegí otro en la configuración del agente`
+        : `${label} no encontro el modelo. Elegí otro en la configuración del agente`;
     }
     if (code === 429) {
       return `Se alcanzo el limite de uso de ${label}. Suele resolverse solo; si sigue, revisa el plan de la cuenta`;
     }
     if (code === 400) {
-      return `${label} rechazo el pedido. Suele ser un modelo mal escrito o una opcion que ese modelo no acepta`;
+      return `${label} rechazo el pedido. Suele ser un modelo mal escrito o una opción que ese modelo no acepta`;
     }
     if (code >= 500) {
       return `${label} esta caido o sobrecargado. No hay nada que arreglar de este lado`;
     }
-    return `${label} respondio con un error HTTP ${code}`;
+    return `${label} respondió con un error HTTP ${code}`;
   }
 
   if (attempt.includes("timeout")) {
-    return "El modelo no respondio a tiempo. Se puede subir el timeout en la configuracion del agente";
+    return "El modelo no respondió a tiempo. Se puede subir el timeout en la configuración del agente";
   }
   if (attempt.includes("provider_unavailable")) {
-    return `${label} no esta conectado. Se conecta en Ajustes > Integraciones`;
+    return `${label} no está conectado. Se conecta en Ajustes > Integraciones`;
   }
   if (attempt.includes("no_key")) {
     return `Falta la API key de ${label}. Se carga en Ajustes > Integraciones`;

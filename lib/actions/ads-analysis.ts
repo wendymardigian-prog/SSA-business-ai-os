@@ -148,7 +148,7 @@ export async function analyzeAdsWithAi(input: {
 
     return {
       ok: false,
-      error: "No pude analizar los anuncios. Revisa que la API key del proveedor siga valida y que el modelo elegido exista.",
+      error: "No pude analizar los anuncios. Revisá que la API key del proveedor siga valida y que el modelo elegido exista.",
     };
   }
 }

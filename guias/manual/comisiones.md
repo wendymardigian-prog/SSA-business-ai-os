@@ -9,7 +9,7 @@ cubre:
   - lib/commissions/when-also-seller.cases.json
   - lib/commissions/status.ts
   - lib/commissions/roles.ts
-huella: 82d521f258160b03
+huella: 7de4dd227eb8ecef
 ---
 # Comisiones
 

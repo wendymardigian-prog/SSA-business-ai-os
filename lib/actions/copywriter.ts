@@ -40,7 +40,7 @@ export async function requestCopy(input: {
     .eq("workspace_id", workspace.id)
     .maybeSingle();
 
-  if (!post) return { ok: false, error: "No encontre esa pieza" };
+  if (!post) return { ok: false, error: "No encontré esa pieza" };
 
   if (post.copy_status === "generating") {
     return { ok: false, error: "El copywriter ya esta escribiendo esta pieza." };

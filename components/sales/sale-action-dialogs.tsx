@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCivilDay } from "@/lib/shared/dates";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -58,7 +59,7 @@ export function CancelDialog({ saleId, kind, hasCollected, onClose }: { saleId: 
           <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">
             {isSale
               ? "Cancelar es definitivo: la venta no vuelve a estar activa. Los pagos programados y morosos se anulan y lo ya cobrado se conserva."
-              : "La suscripción pasa a «baja» y no se vuelve a activar."}
+              : "La suscripción pasa a «baja» y no se vuelve a activar. Los cobros programados se anulan; los vencidos quedan para que decidas si cobrarlos o marcarlos incobrables. Lo cobrado se conserva."}
             {isSale && hasCollected && " Como hubo cobros, después registrá el reembolso si corresponde."}
           </p>
           <DialogField label="Motivo">
@@ -135,7 +136,7 @@ export function RebuildPlanDialog({ saleId, finalAmount, paidAmount, today, onCl
           </div>
           <ul className="divide-y divide-border rounded-lg border border-border text-sm">
             {plan.map((p, i) => (
-              <li key={i} className="flex items-center justify-between px-3 py-1.5"><span>Cuota {i + 1} · {p.due_date}</span><span className="tabular-nums">{formatMoney(p.amount)}</span></li>
+              <li key={i} className="flex items-center justify-between px-3 py-1.5"><span>Cuota {i + 1} · {formatCivilDay(p.due_date)}</span><span className="tabular-nums">{formatMoney(p.amount)}</span></li>
             ))}
             {plan.length === 0 && <li className="px-3 py-2 text-xs text-muted-foreground">No queda nada por cobrar: se anulan los pagos pendientes.</li>}
           </ul>

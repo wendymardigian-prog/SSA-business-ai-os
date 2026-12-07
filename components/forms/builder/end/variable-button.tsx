@@ -13,7 +13,7 @@ export function EndVariableButton({
   fields,
   hasScore,
   onInsert,
-  hint = "Toca una variable para añadirla.",
+  hint = "Tocá una variable para sumarla.",
 }: {
   fields: FormField[];
   hasScore?: boolean;

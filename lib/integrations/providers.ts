@@ -104,8 +104,8 @@ export type IntegrationChip = "mensajeria" | "publicacion" | "anuncios" | "email
 export const CHIP_ORDER: readonly IntegrationChip[] = ["mensajeria", "publicacion", "anuncios", "email"];
 
 export const CHIP_LABELS: Record<IntegrationChip, string> = {
-  mensajeria: "Mensajeria",
-  publicacion: "Publicacion",
+  mensajeria: "Mensajería",
+  publicacion: "Publicación",
   anuncios: "Anuncios",
   email: "Email",
 };
@@ -228,7 +228,7 @@ function isEmail(value: string): string | null {
   // Quien decide si el remitente sirve es Resend, con su dominio verificado.
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
     ? null
-    : "Tiene que ser un email valido (ej: hola@tudominio.com)";
+    : "Tiene que ser un email válido (ej: hola@tudominio.com)";
 }
 
 /**
@@ -239,7 +239,7 @@ function isEmail(value: string): string | null {
 const MODEL_FIELD = (options: string[], defaultValue: string): ConfigField => ({
   key: "default_model",
   label: "Modelo por defecto",
-  hint: "Se usa cuando una funcionalidad no pide un modelo especifico. Podes escribir otro identificador.",
+  hint: "Se usa cuando una funcionalidad no pide un modelo específico. Podés escribir otro identificador.",
   required: true,
   options,
   defaultValue,
@@ -261,7 +261,7 @@ export const PROVIDERS: ProviderDefinition[] = [
     visible: true,
     label: "Zernio",
     description:
-      "Instagram: mensajes directos, respuestas a historias y comentarios. Tambien publica en Instagram y TikTok.",
+      "Instagram: mensajes directos, respuestas a historias y comentarios. También publica en Instagram y TikTok.",
     secretName: SECRET_NAMES.zernioApiKey,
     minKeyLength: 20,
     secretFields: [
@@ -276,7 +276,7 @@ export const PROVIDERS: ProviderDefinition[] = [
       {
         key: "webhook_secret",
         label: "Secreto del webhook",
-        hint: "Con esto se verifica que cada mensaje entrante viene de Zernio y no de otra persona. Si ya hay uno configurado, se puede migrar a Vault sin volver a pegarlo.",
+        hint: "Con esto se verifica que cada mensaje entrante viene de Zernio y no de otra persona. Si ya había uno cargado de antes, se puede pasar a la bóveda segura sin volver a pegarlo.",
         secretName: SECRET_NAMES.zernioWebhookSecret,
         required: false,
         minLength: 16,
@@ -298,7 +298,7 @@ export const PROVIDERS: ProviderDefinition[] = [
     visible: true,
     label: "Evolution API (WhatsApp)",
     description:
-      "WhatsApp por codigo QR, con tu propio servidor de Evolution. Un numero por workspace.",
+      "WhatsApp por código QR, con tu propio servidor de Evolution. Hasta 10 números por negocio.",
     secretName: SECRET_NAMES.evolutionApiKey,
     minKeyLength: 8,
     secretFields: [
@@ -313,7 +313,7 @@ export const PROVIDERS: ProviderDefinition[] = [
       {
         key: "webhook_token",
         label: "Token del webhook",
-        hint: "No se copia de Evolution: es una contraseña que inventas vos. Toca Generar y listo. Al conectar el numero, el sistema se la pasa a Evolution solo, y asi solo entran los mensajes de tu servidor.",
+        hint: "No se copia de Evolution: es una contraseña que inventas vos. Tocá Generar y listo. Al conectar el número, el sistema se la pasa a Evolution solo, y así solo entran los mensajes de tu servidor.",
         secretName: SECRET_NAMES.evolutionWebhookToken,
         required: true,
         minLength: 16,
@@ -323,7 +323,7 @@ export const PROVIDERS: ProviderDefinition[] = [
     configFields: [
       {
         key: "api_url",
-        label: "Direccion del servidor",
+        label: "Dirección del servidor",
         hint: "El dominio publico de tu Evolution en Railway. La red privada no sirve: son dos proyectos distintos.",
         placeholder: "https://evolution-production.up.railway.app",
         required: true,
@@ -331,14 +331,14 @@ export const PROVIDERS: ProviderDefinition[] = [
         validate: (value) =>
           /^https:\/\/[^\s]+$/.test(value.trim())
             ? null
-            : "Tiene que ser una direccion completa, con https://",
+            : "Tiene que ser una dirección completa, con https://",
         secretBoundTo: "api_key",
         publicUrl: true,
       },
       {
         key: "instance_prefix",
         label: "Prefijo de la instancia",
-        hint: "No tiene que coincidir con nada de Evolution ni hace falta crear una instancia a mano: el sistema crea la suya (prefijo-codigo) cuando conectas el numero en Cuentas. Solo letras, numeros y guiones.",
+        hint: "No tiene que coincidir con nada de Evolution ni hace falta crear una instancia a mano: el sistema crea la suya (prefijo-código) cuando conectas el número en Cuentas. Solo letras, números y guiones.",
         placeholder: "ssa",
         required: false,
         defaultValue: "ssa",
@@ -346,7 +346,7 @@ export const PROVIDERS: ProviderDefinition[] = [
         validate: (value) =>
           /^[A-Za-z0-9_-]+$/.test(value.trim())
             ? null
-            : "El prefijo va sin espacios ni simbolos: solo letras, numeros y guiones (por ejemplo rer)",
+            : "El prefijo va sin espacios ni simbolos: solo letras, números y guiones (por ejemplo rer)",
       },
     ],
     docsUrl: "https://doc.evolution-api.com",
@@ -396,7 +396,7 @@ export const PROVIDERS: ProviderDefinition[] = [
     visible: true,
     label: "LinkedIn",
     description:
-      "Publica en tu perfil: texto, imagenes, video y PDF. LinkedIn no da metricas ni comentarios con esta conexion.",
+      "Publica en tu perfil: texto, imágenes, video y PDF. LinkedIn no da metricas ni comentarios con esta conexión.",
     secretName: null,
     minKeyLength: 0,
     secretFields: [
@@ -426,7 +426,7 @@ export const PROVIDERS: ProviderDefinition[] = [
     section: "connections",
     visible: true,
     label: "Threads",
-    description: "Publica textos, imagenes, video, carruseles e hilos, y lee sus metricas.",
+    description: "Publica textos, imágenes, video, carruseles e hilos, y lee sus metricas.",
     secretName: null,
     minKeyLength: 0,
     secretFields: [
@@ -466,7 +466,7 @@ export const PROVIDERS: ProviderDefinition[] = [
       {
         key: "client_id",
         label: "Client ID",
-        hint: "Del cliente OAuth de tipo \"aplicacion web\" que creaste en Google Cloud.",
+        hint: "Del cliente OAuth de tipo \"aplicación web\" que creaste en Google Cloud.",
         secretName: SECRET_NAMES.googleClientId,
         required: true,
         minLength: 12,
@@ -565,7 +565,7 @@ export const PROVIDERS: ProviderDefinition[] = [
       },
       {
         key: "test_event_code",
-        label: "Código de prueba (opcional)",
+        label: "Código de prueba",
         hint: "De Events Manager → Probar eventos. Mientras esté cargado, los eventos solo se ven en esa pestaña: borralo cuando termines de probar.",
         placeholder: "TEST12345",
         required: false,
@@ -625,7 +625,7 @@ export const PROVIDERS: ProviderDefinition[] = [
     section: "connections",
     visible: false,
     label: "Resend (email entrante)",
-    description: "Recibe los emails de una direccion tuya como conversaciones de la bandeja.",
+    description: "Recibe los emails de una dirección tuya como conversaciones de la bandeja.",
     secretName: SECRET_NAMES.resendWebhookSecret,
     minKeyLength: 16,
     secretFields: [
@@ -647,8 +647,8 @@ export const PROVIDERS: ProviderDefinition[] = [
     configFields: [
       {
         key: "inbound_address",
-        label: "Direccion de entrada",
-        hint: "La direccion del subdominio que configuraste en Resend. Las respuestas salen de ahi.",
+        label: "Dirección de entrada",
+        hint: "La dirección del subdominio que configuraste en Resend. Las respuestas salen de ahi.",
         placeholder: "hola@mail.tudominio.com",
         required: true,
         validate: isEmail,
@@ -780,7 +780,7 @@ export const PROVIDERS: ProviderDefinition[] = [
     visible: true,
     label: "Voyage AI (embeddings)",
     description:
-      "Indexa los documentos de la base de conocimiento para que la IA los pueda buscar. Solo hace eso: no genera respuestas, asi que convive con el proveedor que uses para conversar.",
+      "Indexa los documentos de la base de conocimiento para que la IA los pueda buscar. Solo hace eso: no genera respuestas, así que convive con el proveedor que uses para conversar.",
     secretName: SECRET_NAMES.voyageApiKey,
     // Voyage no documenta un prefijo estable para sus keys, asi que se valida
     // solo el largo. Mismo criterio que Google.
@@ -945,7 +945,7 @@ export type ValidationResult = { ok: true } | { ok: false; error: string };
  */
 export function validateApiKey(providerId: string, value: string): ValidationResult {
   const provider = getProvider(providerId);
-  if (!provider) return { ok: false, error: `Integracion desconocida: ${providerId}` };
+  if (!provider) return { ok: false, error: `Integración desconocida: ${providerId}` };
   if (!provider.secretName) {
     return { ok: false, error: `${provider.label} no usa API key` };
   }
@@ -956,7 +956,7 @@ export function validateApiKey(providerId: string, value: string): ValidationRes
   if (provider.keyPrefix && !trimmed.startsWith(provider.keyPrefix)) {
     return {
       ok: false,
-      error: `La key de ${provider.label} empieza con "${provider.keyPrefix}". Revisa que hayas copiado la correcta.`,
+      error: `La key de ${provider.label} empieza con "${provider.keyPrefix}". Revisá que hayas copiado la correcta.`,
     };
   }
 
@@ -1017,7 +1017,7 @@ export function validateConfig(
   opts: { skipHidden?: boolean } = {},
 ): ValidationResult {
   const provider = getProvider(providerId);
-  if (!provider) return { ok: false, error: `Integracion desconocida: ${providerId}` };
+  if (!provider) return { ok: false, error: `Integración desconocida: ${providerId}` };
 
   for (const field of provider.configFields) {
     if (opts.skipHidden && field.hidden) continue;

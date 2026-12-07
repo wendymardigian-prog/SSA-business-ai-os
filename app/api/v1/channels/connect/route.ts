@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
   const ctx = await getPermissionAction("channels.manage");
   if (!ctx) {
     return NextResponse.json(
-      { error: "Solo Owner y Admin pueden conectar canales" },
+      { error: "No tenés permiso para administrar los canales" },
       { status: 403 },
     );
   }

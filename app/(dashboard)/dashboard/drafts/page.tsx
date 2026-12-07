@@ -61,7 +61,7 @@ export default async function DraftsPage({
           // salida evidente.
           <Link
             href="/dashboard/inbox"
-            aria-label="Volver a Inbox"
+            aria-label="Volver a la bandeja"
             className="-ml-1 flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden />

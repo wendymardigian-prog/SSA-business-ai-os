@@ -167,7 +167,7 @@ export function AssistantFullScreen({ initial, roleName }: { initial: AssistantP
             {!data.offReason && data.messages.length === 0 && (
               <div className="mx-auto max-w-xl space-y-2 py-10 text-center text-sm text-muted-foreground">
                 <p className="text-base font-medium text-foreground">¿En qué te ayudo?</p>
-                <p>Pregúntame por tus clientes, servicios, tareas, tickets y reuniones, o pídeme que prepare una tarea, una nota o un ticket.</p>
+                <p>Preguntame por tus clientes, servicios, tareas y reuniones, o pedime que prepare una tarea o una nota.</p>
                 <p>Te enseño mi plan y cada consulta que hago. Lo que quiera crear lo dejo propuesto y espero a que lo apruebes.</p>
               </div>
             )}

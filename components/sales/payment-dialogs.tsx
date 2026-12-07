@@ -7,6 +7,7 @@ import { addPayment, correctPaymentFee, createRefund, markPaymentPaid, markUncol
 import { SaleModal } from "@/components/shared/sale-modal";
 import { DialogField, fieldInput } from "@/components/content/dialog";
 import { formatMoney } from "@/lib/shared/format";
+import { formatCivilDay } from "@/lib/shared/dates";
 import { selectableMethods, type PaymentMethodDef } from "@/lib/sales/payment-methods";
 import type { PartialOffer } from "@/lib/sales/payments-rules";
 
@@ -42,6 +43,8 @@ export interface PayableRow {
   id: string;
   amount: number;
   due: string | null;
+  /** El estado del pago: un incobrable no «se revierte», vuelve a ponerse en cobro. */
+  status?: string;
 }
 
 export function MarkPaidDialog({ saleId, payment, saleDate, today, enabledMethods, methods: catalog, onClose }: { saleId: string; payment: PayableRow; saleDate: string; today: string; enabledMethods: string[]; methods: PaymentMethodDef[]; onClose: () => void }) {
@@ -110,7 +113,7 @@ export function MarkPaidDialog({ saleId, payment, saleDate, today, enabledMethod
           {done.partial && (
             <div className="space-y-2 rounded-lg border border-border p-3">
               <p>Entró menos de lo programado: faltan <strong>{formatMoney(done.partial.difference)}</strong>.</p>
-              <p className="text-xs text-muted-foreground">¿Querés crear una cuota por la diferencia? Vence el {done.partial.suggestedDue}. No se crea sola.</p>
+              <p className="text-xs text-muted-foreground">¿Querés crear una cuota por la diferencia? Vencería el {formatCivilDay(done.partial.suggestedDue)}. No se crea sola.</p>
               <Primary pending={pending} onClick={() => createDifference(done.partial!)}>Crear la cuota</Primary>
               {error && <p role="alert" className="text-xs text-red-700 dark:text-red-400">{error}</p>}
             </div>
@@ -118,7 +121,7 @@ export function MarkPaidDialog({ saleId, payment, saleDate, today, enabledMethod
         </div>
       ) : (
         <>
-          <p className="text-sm">Programado: <strong>{formatMoney(payment.amount)}</strong>{payment.due ? ` · vence el ${payment.due}` : ""}</p>
+          <p className="text-sm">Programado: <strong>{formatMoney(payment.amount)}</strong>{payment.due ? ` · vence el ${formatCivilDay(payment.due)}` : ""}</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <DialogField label="Fecha del cobro"><input type="date" className={fieldInput} value={paidOn} min={saleDate} max={today} onChange={(e) => setPaidOn(e.target.value)} /></DialogField>
             <DialogField label="Método">
@@ -162,7 +165,7 @@ export function RescheduleDialog({ payment, onClose }: { payment: PayableRow; on
 
   return (
     <SaleModal title="Reprogramar el pago" label="Reprogramar el pago" onClose={onClose} footer={<Footer error={error} onClose={onClose}><Primary pending={pending} disabled={!date || !reason.trim()} onClick={submit}>Reprogramar</Primary></Footer>}>
-      <p className="text-sm">Vence hoy el {payment.due ?? "—"} · {formatMoney(payment.amount)}. El vencimiento original se conserva: el desfase se mide contra él.</p>
+      <p className="text-sm">{payment.due ? `Vence el ${formatCivilDay(payment.due)}` : "Sin fecha de vencimiento"} · {formatMoney(payment.amount)}. El vencimiento original se conserva: el desfase se mide contra él.</p>
       <DialogField label="Nueva fecha de vencimiento"><input type="date" className={fieldInput} value={date} onChange={(e) => setDate(e.target.value)} /></DialogField>
       <DialogField label="Motivo"><textarea className={fieldInput} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></DialogField>
     </SaleModal>
@@ -205,6 +208,9 @@ export function ReasonDialog({ payment, kind, onClose }: { payment: PayableRow; 
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const uncollectible = kind === "uncollectible";
+  // Revertir un incobrable es volver a ponerlo en cobro: no hubo cobro que borrar.
+  const backToCollection = !uncollectible && payment.status === "uncollectible";
+  const title = uncollectible ? "Marcar como incobrable" : backToCollection ? "Volver a poner en cobro" : "Revertir el cobro";
 
   function submit() {
     setError(null);
@@ -218,17 +224,19 @@ export function ReasonDialog({ payment, kind, onClose }: { payment: PayableRow; 
 
   return (
     <SaleModal
-      title={uncollectible ? "Marcar como incobrable" : "Revertir el cobro"}
-      label={uncollectible ? "Marcar como incobrable" : "Revertir el cobro"}
+      title={title}
+      label={title}
       onClose={onClose}
-      footer={<Footer error={error} onClose={onClose}><Primary pending={pending} danger disabled={!reason.trim()} onClick={submit}>{uncollectible ? "Marcar incobrable" : "Revertir"}</Primary></Footer>}
+      footer={<Footer error={error} onClose={onClose}><Primary pending={pending} danger disabled={!reason.trim()} onClick={submit}>{uncollectible ? "Marcar incobrable" : backToCollection ? "Volver a poner en cobro" : "Revertir"}</Primary></Footer>}
     >
       <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">
         {uncollectible
           ? "Un pago incobrable sale de lo que se espera cobrar, pero NO cambia el saldo de la venta. Se puede volver a poner en cobro."
-          : "El pago vuelve a programado o moroso según su fecha, y se borran la fecha de cobro, la comisión y el método que se guardaron."}
+          : backToCollection
+            ? "El pago vuelve a programado o moroso según su fecha y vuelve a contar en lo que se espera cobrar."
+            : "El pago vuelve a programado o moroso según su fecha, y se borran la fecha de cobro, la comisión y el método que se guardaron."}
       </p>
-      <p className="text-sm">{formatMoney(payment.amount)}{payment.due ? ` · vence el ${payment.due}` : ""}</p>
+      <p className="text-sm">{formatMoney(payment.amount)}{payment.due ? ` · vence el ${formatCivilDay(payment.due)}` : ""}</p>
       <DialogField label="Motivo"><textarea className={fieldInput} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></DialogField>
     </SaleModal>
   );

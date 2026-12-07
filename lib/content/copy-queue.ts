@@ -42,10 +42,10 @@ export async function enqueueCopy(
 ): Promise<CopyQueued> {
   const agent = await findCopywriter(service, params.workspaceId);
   if (!agent) {
-    return { ok: false, error: "No encontre el copywriter de este negocio." };
+    return { ok: false, error: "No encontré el copywriter de este negocio." };
   }
   if (!agent.is_enabled) {
-    return { ok: false, error: "El copywriter esta apagado. Prendelo en Agentes IA." };
+    return { ok: false, error: "El copywriter está apagado. Prendelo en Agentes IA." };
   }
 
   // Marcar ANTES de encolar: si se encola y no se marca, la pantalla no
@@ -78,7 +78,7 @@ export async function enqueueCopy(
       .update({ copy_status: "failed" })
       .eq("id", params.postId);
     console.error("[copywriter] no pude encolar:", err);
-    return { ok: false, error: "No pude ponerlo en la cola. Proba de nuevo." };
+    return { ok: false, error: "No pude ponerlo en la cola. Probá de nuevo." };
   }
 
   return { ok: true, agentId: agent.id };

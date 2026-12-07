@@ -121,7 +121,7 @@ export function canScheduleNetwork(
   if (network.accountId && context.accounts && !chosen) {
     return {
       ok: false,
-      error: `La cuenta elegida para ${network.platform} ya no esta conectada. Elegi otra.`,
+      error: `La cuenta elegida para ${network.platform} ya no está conectada. Elegí otra.`,
     };
   }
   // Con cuenta elegida, el respaldo es el publicador DE ESA cuenta, nunca el de otra de la misma red.
@@ -129,7 +129,7 @@ export function canScheduleNetwork(
   if (!publisher) {
     return {
       ok: false,
-      error: `Elegi por donde se publica ${network.platform} en Integraciones.`,
+      error: `Elegí por donde se publica ${network.platform} en Integraciones.`,
     };
   }
 
@@ -140,7 +140,7 @@ export function canScheduleNetwork(
       error:
         already.status === "published"
           ? `Esa pieza ya se publico en ${network.platform}.`
-          : `Esa pieza se esta publicando en ${network.platform} en este momento.`,
+          : `Esa pieza se está publicando en ${network.platform} en este momento.`,
     };
   }
 
@@ -150,7 +150,7 @@ export function canScheduleNetwork(
   }
 
   if (!network.plannedAt) {
-    return { ok: false, error: `Elegi una fecha para ${network.platform}.` };
+    return { ok: false, error: `Elegí una fecha para ${network.platform}.` };
   }
 
   const at = new Date(network.plannedAt);
@@ -167,7 +167,7 @@ export function canScheduleNetwork(
     // publicacion sale tarde o no sale.
     return {
       ok: false,
-      error: `Falta muy poco: elegi una hora al menos ${MIN_LEAD_MINUTES} minutos despues de ahora.`,
+      error: `Falta muy poco: elegí una hora al menos ${MIN_LEAD_MINUTES} minutos después de ahora.`,
     };
   }
 
@@ -239,14 +239,14 @@ export function canUnschedule(
     return { ok: false, error: "Eso ya se publico: no se puede desprogramar." };
   }
   if (publication.status === "publishing") {
-    return { ok: false, error: "Se esta publicando en este momento." };
+    return { ok: false, error: "Se está publicando en este momento." };
   }
   // `uploading` tambien se puede: la media se esta subiendo al proveedor y
   // todavia no hay nada agendado alla, asi que cancelarlo es mas facil, no
   // menos (D5).
   const cancelable = ["scheduled", "failed", "uploading"];
   if (!publication.status || !cancelable.includes(publication.status)) {
-    return { ok: false, error: "Esa red no esta programada." };
+    return { ok: false, error: "Esa red no está programada." };
   }
 
   return { ok: true, keepsPlannedAt: plannedAt ?? publication.scheduledAt };
@@ -295,7 +295,7 @@ export const NETWORK_STATE_LABELS: Record<NetworkDisplayState, string> = {
   scheduled: "Programado",
   publishing: "Publicando",
   published: "Publicado",
-  failed: "Fallo",
+  failed: "Falló",
 };
 
 /**

@@ -174,7 +174,13 @@ export function Step3Financing({
           <li>Se {summary.paymentsCount === 1 ? "crea 1 pago" : `crean ${summary.paymentsCount} pagos`}.</li>
           {summary.first && <li>El primero es de {formatMoney(summary.first.amount)} y queda {summary.first.status === "paid" ? "cobrado" : "programado"}.</li>}
           {summary.nextDue && <li>El próximo vence el {formatDay(summary.nextDue)}.</li>}
-          <li>{summary.flows.length > 0 ? `Se disparan estos flujos: ${summary.flows.join(", ")}.` : "No se dispara ningún flujo."}</li>
+          <li>
+            {summary.flows === null
+              ? "No pude revisar qué automatizaciones se disparan."
+              : summary.flows.length > 0
+                ? `Se ${summary.flows.length === 1 ? "dispara esta automatización" : "disparan estas automatizaciones"}: ${summary.flows.join(", ")}.`
+                : "No se dispara ninguna automatización de «Venta creada»."}
+          </li>
         </ul>
       </section>
     </div>

@@ -176,7 +176,7 @@ export function KnowledgeView({ documents: allDocuments, folders: rawFolders = [
             ? "Documento guardado. Queda pendiente de indexar: se indexa solo cuando conectes Voyage AI."
             : `${subidos} documentos guardados. Quedan pendientes de indexar: se indexan solos cuando conectes Voyage AI.`
           : subidos === 1
-            ? "Documento subido. Se esta procesando: en un momento pasa a listo."
+            ? "Documento subido. Se está procesando: en un momento pasa a listo."
             : `${subidos} documentos subidos. Se estan procesando.`,
       );
       router.refresh();
@@ -256,7 +256,7 @@ export function KnowledgeView({ documents: allDocuments, folders: rawFolders = [
     startTransition(async () => {
       const result = await reprocessDocument(document.id);
       if (result.ok) {
-        setNotice("Se volvio a encolar. En un momento cambia de estado.");
+        setNotice("Se volvió a encolar. En un momento cambia de estado.");
         router.refresh();
       } else {
         setError(result.error);
@@ -454,7 +454,7 @@ export function KnowledgeView({ documents: allDocuments, folders: rawFolders = [
       <ConfirmDialog
         open={deleting !== null}
         title="Eliminar documento"
-        message={`Se elimina "${deleting?.title ?? ""}" de la base de conocimiento. Se puede recuperar durante 30 dias.`}
+        message={`Se elimina "${deleting?.title ?? ""}" de la base de conocimiento. Se puede recuperar durante 30 días.`}
         confirmLabel="Eliminar"
         cancelLabel="Cancelar"
         destructive
@@ -483,9 +483,9 @@ function EmptyState({ onPick }: { onPick: () => void }) {
   return (
     <div className="mt-12 rounded-xl border border-dashed border-border p-12 text-center">
       <BookOpen className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden="true" />
-      <h2 className="mt-4 text-lg font-semibold">Todavia no hay documentos</h2>
+      <h2 className="mt-4 text-lg font-semibold">Todavía no hay documentos</h2>
       <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-        Subi lo que tu equipo responde todos los dias: precios, politica de reembolsos, preguntas
+        Subí lo que tu equipo responde todos los días: precios, política de reembolsos, preguntas
         frecuentes. La IA va a poder buscar ahi adentro en vez de improvisar.
       </p>
       <p className="mx-auto mt-2 max-w-md text-xs text-muted-foreground">
@@ -762,7 +762,7 @@ function EditDialog({
         <div className="mt-4 space-y-4">
           <div>
             <label htmlFor="kb-titulo" className="block text-sm font-medium">
-              Titulo
+              Título
             </label>
             <input
               id="kb-titulo"

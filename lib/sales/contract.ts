@@ -206,5 +206,5 @@ export function unsignedContracts(sent: readonly SentContract[], signatures: rea
 /** El texto que se manda por mensaje o email, con el link ya armado. */
 export function contractMessage(input: { contactName: string | null; formName: string; url: string }): string {
   const first = (input.contactName ?? "").trim().split(/\s+/)[0];
-  return `${first ? `Hola ${first}! ` : "Hola! "}Te dejo el link para firmar ${input.formName}: ${input.url}`;
+  return `${first ? `¡Hola, ${first}! ` : "¡Hola! "}Te dejo el link para firmar ${input.formName}: ${input.url}`;
 }

@@ -8,7 +8,7 @@ import type { PortalAccountView } from "@/lib/portal-admin/load";
 import { fieldInput } from "@/components/content/dialog";
 import { Tip } from "@/components/ui/tooltip";
 
-const STATUS_LABEL: Record<PortalAccountView["status"], string> = { invited: "Invitado", active: "Activa", suspended: "Suspendida" };
+const STATUS_LABEL: Record<PortalAccountView["status"], string> = { invited: "Invitada", active: "Activa", suspended: "Suspendida" };
 
 const OUTCOME_TEXT: Record<InviteOutcome, string> = {
   sent: "Invitación enviada. El link vence en 7 días.",

@@ -190,7 +190,7 @@ export function ContentDashboard(props: ContentDashboardProps) {
       const result = await refreshMetricsNow(props.platform);
       setNotice(
         [
-          result.ok ? "Se esta actualizando. Recarga en un minuto para ver los datos nuevos." : result.error,
+          result.ok ? "Se está actualizando. Recargá en un minuto para ver los datos nuevos." : result.error,
           ...(result.warnings ?? []),
         ].join(" "),
       );
@@ -395,12 +395,12 @@ export function ContentDashboard(props: ContentDashboardProps) {
           <DualAxisChart
             bars={growthSeries}
             lines={totalSeries}
-            emptyMessage="Todavia no hay seguidores registrados. La serie empieza el dia que se conecta cada cuenta."
+            emptyMessage="Todavía no hay seguidores registrados. La serie empieza el dia que se conecta cada cuenta."
           />
         </Section>
 
         <Section
-          title="Actividad de publicacion"
+          title="Actividad de publicación"
           grouping={activityGrouping}
           onGrouping={setActivityGrouping}
         >
@@ -417,7 +417,7 @@ export function ContentDashboard(props: ContentDashboardProps) {
           <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">Engagement en el tiempo</h2>
             <select
-              aria-label="Metrica"
+              aria-label="Métrica"
               value={engagementMetric}
               onChange={(e) => setEngagementMetric(e.target.value as typeof engagementMetric)}
               className="rounded-md border border-input bg-background px-2 py-1 text-xs"
@@ -441,7 +441,7 @@ export function ContentDashboard(props: ContentDashboardProps) {
                 value: f.avgReach,
                 hint: f.avgEngagement !== null ? `${f.avgEngagement}% engagement` : undefined,
               }))}
-              emptyMessage="Todavia no hay publicaciones con metricas."
+              emptyMessage="Todavía no hay publicaciones con métricas."
             />
           </div>
         </section>
@@ -497,16 +497,16 @@ export function ContentDashboard(props: ContentDashboardProps) {
         />
 
         <section className="mt-6">
-          <h2 className="mb-2 text-sm font-semibold">Engagement a 7 dias, por semana de publicacion</h2>
+          <h2 className="mb-2 text-sm font-semibold">Engagement a 7 días, por semana de publicación</h2>
           <DualAxisChart
             bars={[]}
             lines={d7Series}
             formatBucket={(b) => `sem. ${b.slice(5)}`}
-            emptyMessage="Todavia no hay piezas que hayan cumplido 7 dias."
+            emptyMessage="Todavía no hay piezas que hayan cumplido 7 días."
           />
           {d7.some((w) => w.inProgress) && (
             <p className="mt-1 text-xs text-muted-foreground">
-              La ultima semana esta en curso: sus piezas todavia no cumplieron 7 dias y el promedio va a subir.
+              La última semana está en curso: sus piezas todavía no cumplieron 7 días y el promedio va a subir.
             </p>
           )}
         </section>
@@ -563,7 +563,7 @@ function Section({
                   : "rounded-md px-2 py-0.5 text-xs text-muted-foreground hover:bg-accent/50"
               }
             >
-              {{ day: "Dia", week: "Semana", month: "Mes" }[option]}
+              {{ day: "Día", week: "Semana", month: "Mes" }[option]}
             </button>
           ))}
         </div>

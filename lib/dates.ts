@@ -20,8 +20,8 @@ export const DATE_PRESETS: DatePreset[] = ["hoy", "7d", "30d", "custom"];
 
 export const DATE_PRESET_LABELS: Record<DatePreset, string> = {
   hoy: "Hoy",
-  "7d": "Ultimos 7 dias",
-  "30d": "Ultimos 30 dias",
+  "7d": "Últimos 7 días",
+  "30d": "Últimos 30 días",
   custom: "Rango personalizado",
 };
 

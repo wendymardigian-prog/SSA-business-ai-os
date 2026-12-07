@@ -50,7 +50,7 @@ export function canRefreshNow(lastSyncedAt: string | null, now: Date): RefreshDe
   return {
     allowed: false,
     retryInSeconds,
-    message: `Ya se actualizo hace poco. Proba de nuevo en ${minutes} ${minutes === 1 ? "minuto" : "minutos"}.`,
+    message: `Ya se actualizo hace poco. Probá de nuevo en ${minutes} ${minutes === 1 ? "minuto" : "minutos"}.`,
   };
 }
 

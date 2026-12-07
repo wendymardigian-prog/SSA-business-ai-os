@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
   if (error || !data?.signedUrl) {
     // 404 y no 403: si la RLS no deja firmar, no se confirma que el archivo
     // exista. El motivo no se loguea con el path completo.
-    return NextResponse.json({ error: "No encontre ese adjunto" }, { status: 404 });
+    return NextResponse.json({ error: "No encontré ese adjunto" }, { status: 404 });
   }
 
   return NextResponse.redirect(data.signedUrl);

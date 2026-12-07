@@ -87,6 +87,14 @@ const FIELD_LABELS: Record<string, string> = {
   event_date: "Fecha del evento",
   description: "Descripción",
   price: "Precio",
+  labels: "Etiquetas",
+  journey_template: "Camino del servicio",
+  journey_template_rev: "Versión del camino",
+  service_settings: "Ajustes del servicio",
+  service_settings_rev: "Versión de los ajustes del servicio",
+  portal_settings: "Ajustes del portal",
+  portal_settings_rev: "Versión de los ajustes del portal",
+  portal_enabled: "Portal prendido",
   change_notes: "Notas del cambio",
   setter_id: "Setter",
   vendedor_id: "Vendedor",
@@ -146,7 +154,7 @@ export function readableValue(value: unknown): string {
     const keys = Object.keys(value as Record<string, unknown>);
     if (keys.length === 0) return "—";
     const json = JSON.stringify(value);
-    return json.length <= MAX_VALUE_CHARS ? json : `Objeto con ${keys.length} campos`;
+    return json.length <= MAX_VALUE_CHARS ? json : `Configuración con ${keys.length} datos`;
   }
   return shorten(String(value));
 }
@@ -221,6 +229,8 @@ export interface HistoryQuerySpec {
   /** Se piden pageSize + 1 para saber si hay mas. */
   limit: number;
   pageSize: number;
+  /** Solo esta acción (por ejemplo `variant.price_changed` en «Cambios de precio»). */
+  action?: string | null;
 }
 
 /** La UNICA funcion que arma la consulta del historial de una entidad. */
@@ -229,6 +239,7 @@ export function buildHistoryQuery(input: {
   entityId: string;
   cursor?: string | null;
   pageSize?: number;
+  action?: string | null;
 }): HistoryQuerySpec {
   const pageSize = Math.min(Math.max(input.pageSize ?? HISTORY_PAGE_SIZE, 1), 100);
   return {
@@ -237,6 +248,7 @@ export function buildHistoryQuery(input: {
     cursor: input.cursor ?? null,
     limit: pageSize + 1,
     pageSize,
+    ...(input.action ? { action: input.action } : {}),
   };
 }
 
@@ -253,7 +265,7 @@ export async function runHistoryQuery(
   // Los filtros salen de la funcion compartida con la pantalla de Actividad (lib/audit-query.ts).
   const q = applyAuditFilters(
     supabase.from("audit_log").select(HISTORY_COLUMNS),
-    auditFilters({ entityType: spec.entityType, entityId: spec.entityId, cursor: spec.cursor }),
+    auditFilters({ entityType: spec.entityType, entityId: spec.entityId, cursor: spec.cursor, action: spec.action ?? null }),
   )
     .order("performed_at", { ascending: false })
     .limit(spec.limit);

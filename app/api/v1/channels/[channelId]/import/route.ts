@@ -19,7 +19,7 @@ export async function POST(
   const ctx = await getPermissionAction("channels.manage");
   if (!ctx) {
     return NextResponse.json(
-      { error: "Solo Owner y Admin pueden importar conversaciones" },
+      { error: "No tenés permiso para administrar los canales" },
       { status: 403 },
     );
   }

@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
   if (error || !data?.signedUrl) {
     // Puede ser que el archivo no exista o que no sea de su workspace: no se
     // distingue a proposito, para no confirmar que existe.
-    return NextResponse.json({ error: "No encontre ese adjunto" }, { status: 404 });
+    return NextResponse.json({ error: "No encontré ese adjunto" }, { status: 404 });
   }
 
   return NextResponse.redirect(data.signedUrl);

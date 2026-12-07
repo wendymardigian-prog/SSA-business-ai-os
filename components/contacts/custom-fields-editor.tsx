@@ -56,7 +56,7 @@ export function CustomFieldsEditor({
             Definí el primero
           </Link>
         ) : (
-          "Un Owner o Admin los define desde Configuración."
+          "Los define quien puede administrar campos personalizados, desde Ajustes › Campos personalizados."
         )}
       </EmptyHint>
     );

@@ -8,6 +8,7 @@ import { findContact } from "@/lib/contacts/find-or-create";
 import { quickCreateContact } from "@/lib/contacts/quick-create";
 import type { ManualContactInput, QuickContactResult } from "@/lib/contacts/manual-contact";
 import { sanitizeSearch } from "@/lib/url-params";
+import { formatCivilDay } from "@/lib/shared/dates";
 import { svcRpc, svcSchema, type SvcResult } from "@/lib/services/db";
 import { parseServicesImport } from "@/lib/services/import";
 import { getWorkspaceMembers } from "@/lib/workspace-members";
@@ -508,7 +509,7 @@ export async function contactSalesWithoutService(
       saleDate: s.sale_date,
       serviceStartsAt: s.service_starts_at,
       lastPaidOn: lastPaid.get(s.id) ?? null,
-      label: `${s.sale_date} · ${s.product_snapshot?.product_name ?? "Venta"}${s.product_snapshot?.variant_name ? ` · ${s.product_snapshot.variant_name}` : ""}`,
+      label: `${formatCivilDay(s.sale_date)} · ${s.product_snapshot?.product_name ?? "Venta"}${s.product_snapshot?.variant_name ? ` · ${s.product_snapshot.variant_name}` : ""}`,
     }));
 }
 

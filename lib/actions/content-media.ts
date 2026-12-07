@@ -72,7 +72,7 @@ export async function requestMediaUpload(input: {
     .eq("workspace_id", workspace.id)
     .maybeSingle();
 
-  if (!post) return { ok: false, error: "No encontre esa pieza" };
+  if (!post) return { ok: false, error: "No encontré esa pieza" };
 
   const checked = validateMedia({
     fileName: input.fileName,
@@ -155,7 +155,7 @@ export async function attachMedia(input: {
     .eq("workspace_id", workspace.id)
     .maybeSingle();
 
-  if (!post) return { ok: false, error: "No encontre esa pieza" };
+  if (!post) return { ok: false, error: "No encontré esa pieza" };
 
   // Al escribir, tambien les queda el id a los archivos de antes.
   const library = ensureMediaIds((Array.isArray(post.media) ? post.media : []) as unknown as MediaEntry[]);
@@ -213,7 +213,7 @@ export async function removeMedia(input: {
     .eq("workspace_id", workspace.id)
     .maybeSingle();
 
-  if (!post) return { ok: false, error: "No encontre esa pieza" };
+  if (!post) return { ok: false, error: "No encontré esa pieza" };
 
   const library = ensureMediaIds((Array.isArray(post.media) ? post.media : []) as unknown as MediaEntry[]);
   const target = library.find((m) => m.id === input.fileId && !m.deleted_at);
@@ -299,7 +299,7 @@ export async function signPieceMediaPreview(input: {
     .eq("workspace_id", workspace.id)
     .maybeSingle();
 
-  if (!post) return { ok: false, error: "No encontre esa pieza" };
+  if (!post) return { ok: false, error: "No encontré esa pieza" };
 
   const library = ensureMediaIds((Array.isArray(post.media) ? post.media : []) as unknown as MediaEntry[]);
   const target = library.find((m) => m.id === input.fileId && !m.deleted_at);

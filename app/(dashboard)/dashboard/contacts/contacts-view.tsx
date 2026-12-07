@@ -129,6 +129,7 @@ export function ContactsView({
   anonymousCount,
   sort,
   canBroadcast = false,
+  canImport = false,
   view,
   grouping,
   kanban,
@@ -153,6 +154,8 @@ export function ContactsView({
   anonymousCount: number;
   /** Quien puede mandar broadcasts ve "Mandar un broadcast a estos contactos" con los filtros puestos. */
   canBroadcast?: boolean;
+  /** `contacts.import`: sin esto no se ofrece «Importar CSV» (la página de importar lo pide igual). */
+  canImport?: boolean;
   /** El orden de la lista (`?orden=`). */
   sort: ContactSort;
   /** Tabla o Kanban (`?vista=`), y por qué estado se agrupa el Kanban (`?agrupar=`). */
@@ -398,13 +401,13 @@ export function ContactsView({
         }
         right={
           <div className="flex shrink-0 gap-2">
-            <Link
+            {canImport && <Link
               href="/dashboard/contacts/import"
               className="inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-border px-3 text-sm font-medium transition-colors hover:bg-accent"
             >
               <Upload className="h-4 w-4" />
               <span className="hidden sm:inline">Importar CSV</span>
-            </Link>
+            </Link>}
             <button
               onClick={() => setCreating(true)}
               className="inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"

@@ -24,7 +24,7 @@ export type CalendarActionResult<T = undefined> =
 
 async function ownConnection(connectionId: string) {
   const ctx = await getPermissionAction("scheduling.use");
-  if (!ctx) return { ctx: null, connection: null, error: "No tenes permiso para tener una agenda" } as const;
+  if (!ctx) return { ctx: null, connection: null, error: "No tenés permiso para tener una agenda" } as const;
   const service = await createServiceClient();
   const { data: connection } = await service
     .from("oauth_connections")
@@ -52,13 +52,13 @@ export async function resyncCalendars(connectionId: string): Promise<CalendarAct
     if (err instanceof GoogleCalendarError && err.kind === "permanent") {
       return { ok: false, error: "Google ya no da acceso a esta cuenta. Reconectala con el boton Reconectar." };
     }
-    return { ok: false, error: "Google no respondio. Proba de nuevo en un rato." };
+    return { ok: false, error: "Google no respondio. Probá de nuevo en un rato." };
   }
 }
 
 export async function setCalendarCheckConflicts(calendarId: string, checkConflicts: boolean): Promise<CalendarActionResult> {
   const ctx = await getPermissionAction("scheduling.use");
-  if (!ctx) return { ok: false, error: "No tenes permiso para tener una agenda" };
+  if (!ctx) return { ok: false, error: "No tenés permiso para tener una agenda" };
   // RLS: solo la dueña puede actualizar sus calendarios.
   const { data, error } = await ctx.supabase
     .from("calendars")
@@ -78,7 +78,7 @@ export async function setCalendarCheckConflicts(calendarId: string, checkConflic
  */
 export async function setCalendarShowInAgenda(calendarId: string, show: boolean): Promise<CalendarActionResult> {
   const ctx = await getPermissionAction("scheduling.use");
-  if (!ctx) return { ok: false, error: "No tenes permiso para tener una agenda" };
+  if (!ctx) return { ok: false, error: "No tenés permiso para tener una agenda" };
   const service = await createServiceClient();
   const { data: cal } = await service
     .from("calendars")
@@ -113,7 +113,7 @@ export async function setCalendarShowInAgenda(calendarId: string, show: boolean)
 
 export async function setDefaultDestinationCalendar(calendarId: string | null): Promise<CalendarActionResult> {
   const ctx = await getPermissionAction("scheduling.use");
-  if (!ctx) return { ok: false, error: "No tenes permiso para tener una agenda" };
+  if (!ctx) return { ok: false, error: "No tenés permiso para tener una agenda" };
   const profile = await getProfileForUser(ctx.supabase, ctx.workspace.id, ctx.user.id);
   if (!profile) return { ok: false, error: "Primero guarda tu usuario y tu zona horaria en Ajustes" };
 

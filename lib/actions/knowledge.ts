@@ -117,7 +117,7 @@ export async function uploadDocument(formData: FormData): Promise<KnowledgeResul
 
   if (insertError || !created) {
     console.error("[kb] no pude crear el documento:", insertError?.message);
-    return { ok: false, error: "No se pudo guardar el documento. Proba de nuevo." };
+    return { ok: false, error: "No se pudo guardar el documento. Probá de nuevo." };
   }
 
   const path = storagePathFor(workspace.id, created.id, detected.mime);
@@ -135,7 +135,7 @@ export async function uploadDocument(formData: FormData): Promise<KnowledgeResul
     console.error("[kb] fallo la subida al bucket:", uploadError.message);
     // Sin archivo no hay nada que indexar: la fila no tiene por que quedar.
     await supabase.from("knowledge_base").delete().eq("id", created.id);
-    return { ok: false, error: "No se pudo guardar el archivo. Proba de nuevo." };
+    return { ok: false, error: "No se pudo guardar el archivo. Probá de nuevo." };
   }
 
   const { error: pathError } = await supabase
@@ -145,7 +145,7 @@ export async function uploadDocument(formData: FormData): Promise<KnowledgeResul
 
   if (pathError) {
     console.error("[kb] no pude guardar la ruta del archivo:", pathError.message);
-    return { ok: false, error: "No se pudo guardar el archivo. Proba de nuevo." };
+    return { ok: false, error: "No se pudo guardar el archivo. Probá de nuevo." };
   }
 
   await logAudit({
@@ -403,7 +403,7 @@ export async function reprocessDocument(documentId: string): Promise<KnowledgeRe
       .from("knowledge_base")
       .update({ status: "error", error_detail: "No se pudo encolar el procesamiento." })
       .eq("id", documentId);
-    return { ok: false, error: "No se pudo encolar el procesamiento. Proba de nuevo." };
+    return { ok: false, error: "No se pudo encolar el procesamiento. Probá de nuevo." };
   }
 
   revalidatePath(KNOWLEDGE_PATH);

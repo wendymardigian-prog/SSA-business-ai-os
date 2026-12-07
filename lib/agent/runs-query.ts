@@ -7,6 +7,16 @@ import { RUN_STATUS_LABELS } from "./run-labels";
 import { RUN_ORDERS, type RunFilters, type RunOrder, type RunRow, type RunStepRow } from "./screen";
 import { countNewRunFilters, isRunDetailFilter, pickRuleFilter, runDetailQuery } from "./runs-filters";
 import { AI_TASKS } from "@/lib/ai-tasks/catalog";
+import { isAdminRole } from "@/lib/auth/roles";
+
+/**
+ * ¿Ve las corridas de todo el negocio? Con `ai_costs.view` la pantalla lee con el cliente de servicio
+ * (`loadRunsScreenInputs`); sin él lee con la sesión y la RLS (00060) deja ver todo a Owner y Admin y a
+ * los demás solo lo de sus conversaciones. El aviso de la pantalla sale de acá, no del cargo.
+ */
+export function runsSeeAll(viewer: { role: string | null | undefined; can: (key: string) => boolean }): boolean {
+  return viewer.can("ai_costs.view") || isAdminRole(viewer.role);
+}
 
 /**
  * "Clasificación al cierre" (Bloque Agentes IA) no tiene `source` propio: es

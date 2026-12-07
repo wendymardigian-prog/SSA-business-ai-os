@@ -117,7 +117,7 @@ export function PaymentsList({ data }: { data: PaymentsListData }) {
   const toggleStatus = (s: string) => go({ status: filters.status.includes(s) ? filters.status.filter((x) => x !== s) : [...filters.status, s], pill: null });
   // Con un producto elegido, la lista de variantes muestra solo las suyas.
   const variantsOfProduct = filters.productId ? data.variants.filter((v) => v.product_id === filters.productId) : data.variants;
-  const payable = action ? { id: action.row.id, amount: action.row.amount, due: action.row.dueDate } : null;
+  const payable = action ? { id: action.row.id, amount: action.row.amount, due: action.row.dueDate, status: action.row.status } : null;
   // El estado del pago (las pastillas) tambien vive adentro de «Filtros»: cuenta para el globito.
   const menuActive = active + (filters.pill ? 1 : 0);
 

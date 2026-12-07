@@ -54,8 +54,8 @@ describe("unsignedContracts", () => {
 
 describe("contractMessage", () => {
   it("saluda por el primer nombre y lleva el link", () => {
-    expect(contractMessage({ contactName: "Ana Pérez", formName: "Contrato de servicios", url: "https://x.test/f/c?c=t" })).toBe("Hola Ana! Te dejo el link para firmar Contrato de servicios: https://x.test/f/c?c=t");
-    expect(contractMessage({ contactName: null, formName: "C", url: "u" })).toBe("Hola! Te dejo el link para firmar C: u");
+    expect(contractMessage({ contactName: "Ana Pérez", formName: "Contrato de servicios", url: "https://x.test/f/c?c=t" })).toBe("¡Hola, Ana! Te dejo el link para firmar Contrato de servicios: https://x.test/f/c?c=t");
+    expect(contractMessage({ contactName: null, formName: "C", url: "u" })).toBe("¡Hola! Te dejo el link para firmar C: u");
   });
 });
 

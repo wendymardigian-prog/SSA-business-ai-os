@@ -54,7 +54,7 @@ async function loadPost(postId: string) {
 
 export async function requestReview(input: { postId: string }): Promise<ReviewActionResult> {
   const loaded = await loadPost(input.postId);
-  if (!loaded) return { ok: false, error: "No encontre esa pieza" };
+  if (!loaded) return { ok: false, error: "No encontré esa pieza" };
 
   const { workspace, user, supabase, post, perms } = loaded;
   const decision = canRequestReview(perms, post.status);
@@ -100,7 +100,7 @@ export async function requestReview(input: { postId: string }): Promise<ReviewAc
 
 export async function approvePost(input: { postId: string }): Promise<ReviewActionResult> {
   const loaded = await loadPost(input.postId);
-  if (!loaded) return { ok: false, error: "No encontre esa pieza" };
+  if (!loaded) return { ok: false, error: "No encontré esa pieza" };
 
   const { workspace, user, supabase, post, perms } = loaded;
   const decision = canApprove(perms, post.status);
@@ -146,7 +146,7 @@ export async function returnPost(input: {
   comment: string;
 }): Promise<ReviewActionResult> {
   const loaded = await loadPost(input.postId);
-  if (!loaded) return { ok: false, error: "No encontre esa pieza" };
+  if (!loaded) return { ok: false, error: "No encontré esa pieza" };
 
   const { workspace, user, supabase, post, perms } = loaded;
   const decision = canReturn(perms, post.status, input.comment);
@@ -204,7 +204,7 @@ export type RetryResult =
  */
 export async function retryFailedNetworks(input: { postId: string }): Promise<RetryResult> {
   const loaded = await loadPost(input.postId);
-  if (!loaded) return { ok: false, error: "No encontre esa pieza" };
+  if (!loaded) return { ok: false, error: "No encontré esa pieza" };
 
   const { workspace, user, supabase, post, perms } = loaded;
   if (!perms.publish) return { ok: false, error: "Reintentar es de quien puede publicar" };
@@ -261,7 +261,7 @@ export async function retryFailedNetworks(input: { postId: string }): Promise<Re
  */
 export async function archivePost(input: { postId: string }): Promise<ReviewActionResult> {
   const loaded = await loadPost(input.postId);
-  if (!loaded) return { ok: false, error: "No encontre esa pieza" };
+  if (!loaded) return { ok: false, error: "No encontré esa pieza" };
 
   const { workspace, user, supabase, post, perms } = loaded;
 

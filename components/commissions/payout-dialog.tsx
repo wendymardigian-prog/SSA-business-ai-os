@@ -127,7 +127,7 @@ export function PayoutDialog({
             </label>
           </fieldset>
 
-          <DialogField label="Fecha programada" hint="Cuándo vas a pagar. Hoy o hasta 60 días atrás.">
+          <DialogField label="Fecha programada" hint="Cuándo vas a pagar: hoy, una fecha que viene o hasta 60 días atrás.">
             <input type="date" className={fieldInput} value={scheduledDate} min={minDate} onChange={(e) => setScheduledDate(e.target.value)} aria-invalid={!dateOk} />
           </DialogField>
 

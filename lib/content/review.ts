@@ -31,7 +31,7 @@ export function canRequestReview(
   if (status !== "draft" && status !== "in_production") {
     return { ok: false, reason: "Solo se manda a revision una pieza que se esta produciendo." };
   }
-  if (!perms.create) return { ok: false, reason: "No tenes permiso para editar contenido." };
+  if (!perms.create) return { ok: false, reason: "No tenés permiso para editar contenido." };
   if (!perms.isAuthor && !perms.approve) {
     return { ok: false, reason: "Solo el autor puede mandarla a revision." };
   }

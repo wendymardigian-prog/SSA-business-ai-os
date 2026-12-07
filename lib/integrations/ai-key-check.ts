@@ -131,34 +131,34 @@ export async function checkAiProviderKey(input: {
   // Un fetch que no devuelve una respuesta usable (un proxy raro, un doble de
   // prueba mal armado). No es motivo para rechazar una key: se deja guardar.
   if (!response || typeof response.status !== "number") {
-    return { ok: true, models: [], detail: softFailNote(label, "devolvio una respuesta vacia") };
+    return { ok: true, models: [], detail: softFailNote(label, "devolvió una respuesta vacia") };
   }
 
   if (response.status === 401 || response.status === 403) {
     return {
       ok: false,
-      error: `${label} rechazo la API key (HTTP ${response.status}). Puede estar revocada, ser de otra cuenta o estar copiada a medias. Generá una nueva en el panel de ${label} y pegala completa.`,
+      error: `${label} rechazó la API key (HTTP ${response.status}). Puede estar revocada, ser de otra cuenta o estar copiada a medias. Generá una nueva en el panel de ${label} y pegala completa.`,
     };
   }
 
   if (response.status === 400 || response.status === 404) {
     return {
       ok: false,
-      error: `${label} no acepto el pedido de verificacion (HTTP ${response.status}). Revisá que la key sea de ${label} y no de otro proveedor.`,
+      error: `${label} no aceptó el pedido de verificación (HTTP ${response.status}). Revisá que la key sea de ${label} y no de otro proveedor.`,
     };
   }
 
   if (!response.ok) {
     // 429, 5xx: es el proveedor, no la key.
-    console.warn(`[ai-key-check] ${providerId} respondio ${response.status} al verificar la key`);
-    return { ok: true, models: [], detail: softFailNote(label, `respondio HTTP ${response.status}`) };
+    console.warn(`[ai-key-check] ${providerId} respondió ${response.status} al verificar la key`);
+    return { ok: true, models: [], detail: softFailNote(label, `respondió HTTP ${response.status}`) };
   }
 
   let body: unknown;
   try {
     body = await response.json();
   } catch {
-    return { ok: true, models: [], detail: softFailNote(label, "devolvio una respuesta que no se pudo leer") };
+    return { ok: true, models: [], detail: softFailNote(label, "devolvió una respuesta que no se pudo leer") };
   }
 
   const models = extractModels(providerId, body);
@@ -171,7 +171,7 @@ export async function checkAiProviderKey(input: {
     detail:
       models.length > 0
         ? `Key verificada contra ${label}: la cuenta ve ${models.length} modelo(s) de ${kind}.`
-        : `Key verificada contra ${label}, pero no devolvio ningun modelo de ${kind}.`,
+        : `Key verificada contra ${label}, pero no devolvió ningun modelo de ${kind}.`,
   };
 }
 

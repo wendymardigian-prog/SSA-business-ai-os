@@ -88,7 +88,7 @@ export function buildProfile(source: ProfileSource, timeZone: string): ProfileSu
     stats,
     sourceLabel: when
       ? `Datos de ${SOURCE_LABELS[source.platform] ?? "la red"}, leidos el ${when}.`
-      : `Datos de ${SOURCE_LABELS[source.platform] ?? "la red"}. Todavia no se leyeron.`,
+      : `Datos de ${SOURCE_LABELS[source.platform] ?? "la red"}. Todavía no se leyeron.`,
     // Un fallo no borra lo que ya se sabia: se dice y se muestra lo ultimo.
     warning: source.syncError
       ? `La última lectura del perfil falló (${source.syncError}). Se muestran los últimos datos que se leyeron.`
@@ -210,7 +210,7 @@ export const FORMAT_FILTERS: Record<string, Array<{ value: string; label: string
   instagram: [
     { value: "reel", label: "Reels" },
     { value: "carousel", label: "Carruseles" },
-    { value: "image", label: "Imagenes" },
+    { value: "image", label: "Imágenes" },
     { value: "story", label: "Stories" },
   ],
   tiktok: [{ value: "video", label: "Videos" }],

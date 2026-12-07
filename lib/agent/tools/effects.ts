@@ -135,7 +135,7 @@ export async function applyTags(
   if (removeIds.length > 0) notes.push(`quite: ${toRemove.found.filter((t) => removeIds.includes(t.id)).map((t) => t.name).join(", ")}`);
   const rejected = [...toAdd.rejected, ...toRemove.rejected];
   if (rejected.length > 0) notes.push(`no estan en la lista permitida y no se aplicaron: ${rejected.join(", ")}`);
-  if (removeDenied) notes.push("no tenes permitido quitar etiquetas");
+  if (removeDenied) notes.push("no tenés permitido quitar etiquetas");
 
   if (addIds.length === 0 && removeIds.length === 0) {
     return { ok: rejected.length === 0 && !removeDenied, message: notes.length ? notes.join("; ") : "Sin cambios: ya estaba asi.", detail: { rejected } };
@@ -174,12 +174,12 @@ export async function setTemperature(
 ): Promise<EffectResult> {
   if (!ctx.contactId) return { ok: false, message: "No hay un contacto." };
   const { data: contact } = await ctx.supabase.from("contacts").select("lead_temperature").eq("id", ctx.contactId).maybeSingle();
-  if (!contact) return { ok: false, message: "No encontre el contacto." };
+  if (!contact) return { ok: false, message: "No encontré el contacto." };
 
   const current = (contact.lead_temperature ?? null) as LeadTemperature | null;
   if (current === input.temperature) return { ok: true, message: `La temperatura ya era ${input.temperature}.` };
   if (current && !config.canLower && TEMPERATURE_ORDER[input.temperature] < TEMPERATURE_ORDER[current]) {
-    return { ok: false, message: `No tenes permitido bajar la temperatura (esta en ${current}). Solo podes subirla.` };
+    return { ok: false, message: `No tenés permitido bajar la temperatura (esta en ${current}). Solo podes subirla.` };
   }
 
   const { error } = await ctx.supabase.from("contacts").update({ lead_temperature: input.temperature }).eq("id", ctx.contactId);
@@ -423,10 +423,10 @@ export async function setFollowup(
   }
 
   const { data: contact } = await ctx.supabase.from("contacts").select("next_followup_date").eq("id", ctx.contactId).maybeSingle();
-  if (!contact) return { ok: false, message: "No encontre el contacto." };
+  if (!contact) return { ok: false, message: "No encontré el contacto." };
 
   if (contact.next_followup_date && !config.canOverrideManual && (await isFollowupManual(ctx.supabase, ctx.contactId))) {
-    return { ok: false, message: "Ya hay una fecha de seguimiento puesta por una persona y no tenes permitido pisarla." };
+    return { ok: false, message: "Ya hay una fecha de seguimiento puesta por una persona y no tenés permitido pisarla." };
   }
 
   const iso = target.toISOString();
@@ -525,7 +525,7 @@ export async function assignConversation(
   if (!pick.userId) return { ok: false, message: `No pude asignar: ${pick.why}.` };
 
   const { data: conversation } = await ctx.supabase.from("conversations").select("assigned_to").eq("id", ctx.conversationId).maybeSingle();
-  if (!conversation) return { ok: false, message: "No encontre la conversacion." };
+  if (!conversation) return { ok: false, message: "No encontré la conversacion." };
   const previous = conversation.assigned_to ?? null;
   if (previous === pick.userId) return { ok: true, message: "Ya estaba asignada a esa persona." };
 
@@ -573,7 +573,7 @@ export async function pauseAgentInConversation(
   const until = config.autoResume ? new Date(now.getTime() + minutes * 60_000).toISOString() : "infinity";
 
   const { data: before } = await ctx.supabase.from("conversations").select("agent_paused_until").eq("id", ctx.conversationId).maybeSingle();
-  if (!before) return { ok: false, message: "No encontre la conversacion." };
+  if (!before) return { ok: false, message: "No encontré la conversacion." };
 
   const { error } = await ctx.supabase.from("conversations").update({ agent_paused_until: until }).eq("id", ctx.conversationId);
   if (error) return { ok: false, message: "No pude pausar." };

@@ -52,7 +52,7 @@ export type EventActionResult<T = undefined> =
 
 async function ownerOf(eventId: string): Promise<{ ctx: PermissionContext; row: NonNullable<Awaited<ReturnType<typeof getEventType>>> } | { error: string }> {
   const ctx = await getPermissionAction("scheduling.use");
-  if (!ctx) return { error: "No tenes permiso para tener una agenda" };
+  if (!ctx) return { error: "No tenés permiso para tener una agenda" };
   const row = await getEventType(ctx.supabase, eventId);
   if (!row || row.workspace_id !== ctx.workspace.id) return { error: "No encontré ese evento" };
   if (!canEditEvent((k) => ctx.can(k as never), ctx.user.id, row)) return { error: editEventDeniedMessage(row) };
@@ -76,10 +76,10 @@ export interface NewEventInput {
  */
 export async function createEventType(input: NewEventInput): Promise<EventActionResult<{ id: string; flows: number }>> {
   const ctx = await getPermissionAction("scheduling.use");
-  if (!ctx) return { ok: false, error: "No tenes permiso para tener una agenda" };
+  if (!ctx) return { ok: false, error: "No tenés permiso para tener una agenda" };
   const ownerId = input.forUserId && input.forUserId !== ctx.user.id ? input.forUserId : ctx.user.id;
   if (ownerId !== ctx.user.id && !ctx.can("scheduling.manage_others")) {
-    return { ok: false, error: "No tenes permiso para crear eventos de otra persona" };
+    return { ok: false, error: "No tenés permiso para crear eventos de otra persona" };
   }
 
   const title = (input.title ?? "").trim();

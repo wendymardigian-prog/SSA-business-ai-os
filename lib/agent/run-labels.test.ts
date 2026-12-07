@@ -53,7 +53,7 @@ describe("describeModelError", () => {
   });
 
   it("un proveedor desconectado manda a conectarlo", () => {
-    expect(describeModelError("fallback openai/gpt-5: provider_unavailable")).toContain("no esta conectado");
+    expect(describeModelError("fallback openai/gpt-5: provider_unavailable")).toContain("no está conectado");
   });
 
   it("sin error no inventa nada", () => {
@@ -69,7 +69,7 @@ describe("describeModelError", () => {
 describe("describeRunDetail", () => {
   it("traduce el salteo del respaldo por key rechazada", () => {
     expect(describeRunDetail("skipped_same_provider_auth")).toEqual([
-      "no se intento el respaldo: mismo proveedor, y la key ya habia sido rechazada",
+      "no se intentó el respaldo: mismo proveedor, y la key ya había sido rechazada",
     ]);
   });
 });
