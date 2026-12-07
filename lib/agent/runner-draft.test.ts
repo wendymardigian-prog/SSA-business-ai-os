@@ -346,7 +346,7 @@ describe("regenerar", () => {
       expect(w.modelCalls[0].tools.derivar_a_humano).toBeDefined();
       expect(w.db.rows("conversations")[0].assigned_to).toBeNull();
       expect(w.db.rows("audit_log").filter((a) => a.action === "assign")).toHaveLength(0);
-      expect(JSON.stringify(w.modelCalls[0].messages)).toContain("no podes modificar el CRM");
+      expect(JSON.stringify(w.modelCalls[0].messages)).toContain("no podés modificar el CRM");
     });
 
     it("tres regeneraciones seguidas no pasean la conversacion por el equipo", async () => {

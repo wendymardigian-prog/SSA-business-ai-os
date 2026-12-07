@@ -138,7 +138,7 @@ export function BranchEditor({
               fields={builderFields}
               allowGroups={false}
               leadLabel="Este camino se toma si"
-              emptyHint="Añade al menos una condición: sin condiciones el camino no se cumple nunca."
+              emptyHint="Sumá al menos una condición: sin condiciones el camino no se cumple nunca."
               disabled={disabled}
             />
           </div>

@@ -189,7 +189,7 @@ export function TrendExplorer({
         </label>
 
         <label className="flex items-center gap-1 text-xs">
-          Lineas
+          Líneas
           <select
             value={config.lines}
             onChange={(e) => setConfig((c) => ({ ...c, lines: e.target.value as ExplorerMetric }))}
@@ -212,7 +212,7 @@ export function TrendExplorer({
             }
             className="rounded-md border border-input bg-background px-2 py-1 text-xs"
           >
-            <option value="day">Dia</option>
+            <option value="day">Día</option>
             <option value="week">Semana</option>
             <option value="month">Mes</option>
           </select>

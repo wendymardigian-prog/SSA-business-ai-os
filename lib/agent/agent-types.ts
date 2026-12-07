@@ -46,11 +46,11 @@ export interface AgentTypeDefinition {
 export const AGENT_TYPES: Record<string, AgentTypeDefinition> = {
   chat: {
     type: "chat",
-    label: "Agente de conversacion",
-    description: "Responde a los leads en los canales conectados, con su prompt, sus limites y la base de conocimiento.",
+    label: "Agente de conversación",
+    description: "Responde a los leads en los canales conectados, con su prompt, sus límites y la base de conocimiento.",
     configSections: ["identity", "prompt", "model", "timing", "output", "guardrails", "closing", "learning"],
     tabs: [
-      { key: "config", label: "Configuracion", available: true, permission: "agents.edit" },
+      { key: "config", label: "Configuración", available: true, permission: "agents.edit" },
       { key: "tools", label: "Herramientas", available: true, permission: "agents.edit" },
       { key: "knowledge", label: "Conocimiento", available: true, permission: "agents.edit" },
       { key: "channels", label: "Canales", available: true, permission: "agents.edit" },
@@ -79,7 +79,7 @@ export const AGENT_TYPES: Record<string, AgentTypeDefinition> = {
     description: "Escribe el guion y los captions de cada pieza con la voz de tu marca.",
     configSections: ["identity", "prompt", "model", "copywriter"],
     tabs: [
-      { key: "config", label: "Configuracion", available: true, permission: "agents.edit" },
+      { key: "config", label: "Configuración", available: true, permission: "agents.edit" },
       { key: "knowledge", label: "Conocimiento", available: true, permission: "agents.edit" },
       { key: "runs", label: "Runs", available: true },
       { key: "costs", label: "Costos", available: true, permission: "ai_costs.view" },
@@ -100,7 +100,7 @@ export const AGENT_TYPES: Record<string, AgentTypeDefinition> = {
     description: "Responde las dudas de los estudiantes de un programa con sus clases y materiales.",
     configSections: ["identity", "prompt", "model", "knowledge"],
     tabs: [
-      { key: "config", label: "Configuracion", available: true, permission: "agents.edit" },
+      { key: "config", label: "Configuración", available: true, permission: "agents.edit" },
       { key: "knowledge", label: "Conocimiento", available: true, permission: "agents.edit" },
       { key: "runs", label: "Runs", available: true },
       { key: "costs", label: "Costos", available: true, permission: "ai_costs.view" },
@@ -121,7 +121,7 @@ export const AGENT_TYPES: Record<string, AgentTypeDefinition> = {
     description: "Analiza los documentos de los proyectos de los estudiantes de un programa con las instrucciones de la mesa de trabajo.",
     configSections: ["identity", "prompt", "model"],
     tabs: [
-      { key: "config", label: "Configuracion", available: true, permission: "agents.edit" },
+      { key: "config", label: "Configuración", available: true, permission: "agents.edit" },
       { key: "runs", label: "Runs", available: true },
       { key: "costs", label: "Costos", available: true, permission: "ai_costs.view" },
     ],
@@ -139,7 +139,7 @@ export const AGENT_TYPES: Record<string, AgentTypeDefinition> = {
     description: "Responde preguntas del equipo con sus contactos, conversaciones, tareas, agenda, servicios y Conocimiento; lo que escribe espera aprobación.",
     configSections: ["identity", "prompt", "model", "assistant_tools"],
     tabs: [
-      { key: "config", label: "Configuracion", available: true, permission: "agents.edit" },
+      { key: "config", label: "Configuración", available: true, permission: "agents.edit" },
       { key: "runs", label: "Runs", available: true },
       { key: "costs", label: "Costos", available: true, permission: "ai_costs.view" },
     ],
@@ -158,7 +158,7 @@ export const AGENT_TYPES: Record<string, AgentTypeDefinition> = {
     description: "Analiza solo las grabaciones clasificadas como Ventas con la rúbrica de ventas.",
     configSections: ["identity", "model", "analyzers"],
     tabs: [
-      { key: "config", label: "Configuracion", available: true, permission: "agents.edit" },
+      { key: "config", label: "Configuración", available: true, permission: "agents.edit" },
       { key: "runs", label: "Runs", available: true },
       { key: "costs", label: "Costos", available: true, permission: "ai_costs.view" },
     ],
@@ -171,7 +171,7 @@ export const AGENT_TYPES: Record<string, AgentTypeDefinition> = {
     description: "Analiza solo las grabaciones clasificadas como Servicio y propone lo que hay que hacer; nada se ejecuta sin aprobación.",
     configSections: ["identity", "model", "analyzers"],
     tabs: [
-      { key: "config", label: "Configuracion", available: true, permission: "agents.edit" },
+      { key: "config", label: "Configuración", available: true, permission: "agents.edit" },
       { key: "runs", label: "Runs", available: true },
       { key: "costs", label: "Costos", available: true, permission: "ai_costs.view" },
     ],

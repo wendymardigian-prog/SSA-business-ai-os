@@ -133,8 +133,8 @@ export default async function KnowledgeDocumentPage({
           <div className="rounded-xl border border-dashed border-border p-12 text-center">
             <h2 className="text-lg font-semibold">Procesando</h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-              Se esta convirtiendo el archivo e indexando su contenido. Recarga en unos segundos
-              para ver como quedo.
+              Se está convirtiendo el archivo e indexando su contenido. Recargá en unos segundos
+              para ver como quedó.
             </p>
           </div>
         )}
@@ -149,9 +149,9 @@ export default async function KnowledgeDocumentPage({
             </p>
             {/*
               Texto plano en un <pre>: el navegador nunca interpreta este
-              contenido como HTML, asi que un documento con codigo adentro no
+              contenido como HTML, así que un documento con código adentro no
               puede ejecutar nada. El overflow-x propio evita que un documento
-              con lineas largas haga scrollear la pagina entera.
+              con lineas largas haga scrollear la página entera.
             */}
             <pre className="mt-3 max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-muted/40 p-5 font-mono text-xs leading-relaxed">
               {document.content_md}

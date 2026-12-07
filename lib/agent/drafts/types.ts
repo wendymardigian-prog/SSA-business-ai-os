@@ -92,7 +92,7 @@ export function parseAppliedActions(raw: unknown): AppliedAction[] {
 export function noReplyReasonLabel(reason: string | null | undefined): string {
   if (!reason) return "Sin respuesta propuesta";
   if (reason === "escalate") return "El agente sugiere que responda una persona";
-  if (reason === "purged") return "El texto se borro por la politica de retencion";
+  if (reason === "purged") return "El texto se borró por la política de retencion";
   const [kind, detail] = reason.split(":");
   if (kind === "guardrail") {
     const labels: Record<string, string> = {
@@ -103,10 +103,10 @@ export function noReplyReasonLabel(reason: string | null | undefined): string {
       unresolved_turns: "Varios turnos seguidos sin resolver",
       spend: "Se alcanzo el tope de gasto de IA",
     };
-    return labels[detail ?? ""] ?? "Lo freno un guardarrail";
+    return labels[detail ?? ""] ?? "Lo frenó un guardarraíl";
   }
   if (kind === "error") {
-    if (detail === "model_timeout") return "El modelo no respondio a tiempo";
+    if (detail === "model_timeout") return "El modelo no respondió a tiempo";
     if (detail === "provider_unavailable") return "Fallaron el modelo principal y el de respaldo";
     if (detail?.startsWith("output_")) return "La respuesta del agente no paso la validacion";
     return "El agente no pudo redactar una respuesta";

@@ -296,7 +296,7 @@ function GuardrailsSection({ form, set }: SectionProps) {
       </div>
 
       <div className="space-y-3 rounded-lg border border-border p-4">
-        <p className="text-sm font-medium">Guardarrailes de salida</p>
+        <p className="text-sm font-medium">Guardarraíles de salida</p>
         <p className="text-xs text-muted-foreground">
           Se revisan sobre el mensaje ya generado, antes de enviarlo o de guardar el borrador. En envío directo, si algo no
           pasa no se manda nada al lead y te avisamos; en modo borrador queda marcado para que lo edites.

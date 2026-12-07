@@ -214,7 +214,7 @@ export async function completeOAuth(input: CompleteInput): Promise<CompleteResul
       fetchImpl: input.fetchImpl,
     });
   } catch (err) {
-    console.error(`[oauth] ${adapter.provider}: fallo el intercambio del codigo`, describe(err));
+    console.error(`[oauth] ${adapter.provider}: fallo el intercambio del código`, describe(err));
     return { ok: false, error: "exchange_failed", redirectTo };
   }
 
@@ -302,7 +302,7 @@ export async function saveConnection(params: {
       : existingQuery.is("user_id", null);
   const { data: existing, error: lookupError } = await existingQuery.maybeSingle();
   if (lookupError) {
-    console.error(`[oauth] ${adapter.provider}: no pude buscar la conexion`, lookupError.message);
+    console.error(`[oauth] ${adapter.provider}: no pude buscar la conexión`, lookupError.message);
     return { ok: false };
   }
 
@@ -371,7 +371,7 @@ export async function saveConnection(params: {
   const { data, error } = await write;
 
   if (error || !data) {
-    console.error(`[oauth] ${adapter.provider}: no pude guardar la conexion`, error?.message);
+    console.error(`[oauth] ${adapter.provider}: no pude guardar la conexión`, error?.message);
     return { ok: false };
   }
 
@@ -380,11 +380,11 @@ export async function saveConnection(params: {
 
 /** Mensajes para la pantalla, en palabras y sin detalles que no ayudan. */
 export const OAUTH_ERROR_MESSAGES: Record<OAuthErrorCode, string> = {
-  invalid_state: "El pedido de conexion no era valido o tardo demasiado. Probá de nuevo.",
-  cancelled: "No se conecto: cancelaste el permiso.",
-  missing_code: "El proveedor no devolvio el codigo de autorizacion. Probá de nuevo.",
+  invalid_state: "El pedido de conexión no era válido o tardo demasiado. Probá de nuevo.",
+  cancelled: "No se conectó: cancelaste el permiso.",
+  missing_code: "El proveedor no devolvió el código de autorizacion. Probá de nuevo.",
   missing_client: "Faltan el Client ID o el Client Secret. Cargalos en Integraciones.",
-  exchange_failed: "El proveedor rechazo la conexion. Revisá que el cliente OAuth sea el correcto.",
-  identity_failed: "Se conecto, pero no pude leer la cuenta. Probá de nuevo.",
-  save_failed: "No pude guardar la conexion. Probá de nuevo.",
+  exchange_failed: "El proveedor rechazo la conexión. Revisá que el cliente OAuth sea el correcto.",
+  identity_failed: "Se conectó, pero no pude leer la cuenta. Probá de nuevo.",
+  save_failed: "No pude guardar la conexión. Probá de nuevo.",
 };

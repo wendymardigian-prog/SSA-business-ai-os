@@ -683,12 +683,12 @@ export function TriggerPanel({ data: rawData, onChange, flowId, sendsMessages, o
           <InactivityChannelPick value={typeof data.channelId === "string" ? data.channelId : ""} onChange={(channelId) => onChange({ ...data, channelId: channelId || undefined })} />
           <p className="mt-1.5 text-[11px] text-muted-foreground">
             Se cuenta desde la ultima vez que el lead interactuo. Dispara una
-            sola vez por conversacion y por ventana, aunque el chequeo corra
+            sola vez por conversación y por ventana, aunque el chequeo corra
             cada quince minutos.
           </p>
           <p className="mt-2 rounded-md bg-muted px-2.5 py-2 text-[11px] text-muted-foreground">
-            Solo aplica a canales donde se puede saber si el lead contesto:
-            Instagram hoy, WhatsApp cuando se conecte el numero.
+            Solo aplica a canales donde se puede saber si el lead contestó:
+            Instagram hoy, WhatsApp cuando se conecte el número.
           </p>
         </div>
       )}

@@ -110,7 +110,7 @@ describe("etiquetar: solo la lista blanca, nunca crea", () => {
     const db = world({ contact_tags: [{ contact_id: "c-1", tag_id: "t-cliente" }] });
     const r = await applyTags(ctxFor(db), { allowedTagIds: ["t-cliente"], canRemove: false }, { add: [], remove: ["Cliente"] });
     expect(r.ok).toBe(false);
-    expect(r.message).toContain("no tenes permitido quitar");
+    expect(r.message).toContain("no tenés permitido quitar");
     expect(db.rows("contact_tags")).toHaveLength(1);
   });
 

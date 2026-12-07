@@ -58,7 +58,7 @@ export function WhatsAppConnectModal({
       const data: QrResponse = await res.json();
 
       if (!res.ok || data.error) {
-        setError(data.error ?? "No pude traer el codigo QR");
+        setError(data.error ?? "No pude traer el código QR");
         return;
       }
 
@@ -95,7 +95,7 @@ export function WhatsAppConnectModal({
         });
       }
     } catch {
-      setError("No pude contactar al servidor. Revisa tu conexion.");
+      setError("No pude contactar al servidor. Revisá tu conexión.");
     } finally {
       setLoading(false);
     }
@@ -133,7 +133,7 @@ export function WhatsAppConnectModal({
       setLoading(true);
       await poll();
     } catch {
-      setError("No pude contactar al servidor. Revisa tu conexion.");
+      setError("No pude contactar al servidor. Revisá tu conexión.");
     } finally {
       setRegenerating(false);
     }
@@ -166,8 +166,8 @@ export function WhatsAppConnectModal({
             )}
             <p className="mt-1 text-xs text-muted-foreground">
               {connected
-                ? "Listo, tu WhatsApp quedo vinculado."
-                : "Escanea el codigo con el telefono que va a atender los mensajes."}
+                ? "Listo, tu WhatsApp quedó vinculado."
+                : "Escaneá el código con el teléfono que va a atender los mensajes."}
             </p>
           </div>
           <button
@@ -233,12 +233,12 @@ export function WhatsAppConnectModal({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={qr.base64}
-                alt="Codigo QR para vincular WhatsApp"
+                alt="Código QR para vincular WhatsApp"
                 className="h-56 w-56 rounded-lg border border-border bg-white p-2"
               />
               {qr.pairingCode && (
                 <p className="mt-3 text-center text-xs text-muted-foreground">
-                  O vincula por codigo:{" "}
+                  O vinculá con el código:{" "}
                   <span className="font-mono font-semibold text-foreground">
                     {qr.pairingCode}
                   </span>
@@ -249,7 +249,7 @@ export function WhatsAppConnectModal({
             <div className="flex flex-col items-center gap-3 text-center">
               <Smartphone className="h-10 w-10 text-muted-foreground" />
               <p className="text-xs text-muted-foreground">
-                Generando el codigo...
+                Generando el código...
               </p>
             </div>
           )}
@@ -257,16 +257,16 @@ export function WhatsAppConnectModal({
 
         {!connected && (
           <ol className="mt-5 space-y-1.5 rounded-lg bg-muted/50 p-3 text-[11px] text-muted-foreground">
-            <li>1. Abri WhatsApp en el telefono</li>
-            <li>2. Menu (o Ajustes) → Dispositivos vinculados</li>
+            <li>1. Abrí WhatsApp en el teléfono</li>
+            <li>2. Menú (o Ajustes) → Dispositivos vinculados</li>
             <li>3. Vincular un dispositivo</li>
-            <li>4. Apunta la camara a este codigo</li>
+            <li>4. Apuntá la cámara a este código</li>
           </ol>
         )}
 
         {!connected && (
           <p className="mt-3 text-center text-[10px] text-muted-foreground">
-            El codigo se renueva solo cada pocos segundos. Deja esta ventana abierta.
+            El código se renueva solo cada pocos segundos. Dejá esta ventana abierta.
           </p>
         )}
       </div>

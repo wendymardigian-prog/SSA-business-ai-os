@@ -33,17 +33,17 @@ export type AgentErrorKind = "turn_error" | "job_expired" | "provider_unavailabl
 
 const TITLES: Record<AgentErrorKind, string> = {
   turn_error: "El agente no pudo responder",
-  job_expired: "Un turno del agente quedo sin responder",
-  provider_unavailable: "El proveedor de IA no respondio",
-  model_timeout: "El agente tardo demasiado y no respondio",
+  job_expired: "Un turno del agente quedó sin responder",
+  provider_unavailable: "El proveedor de IA no respondió",
+  model_timeout: "El agente tardo demasiado y no respondió",
 };
 
 const BODIES: Record<AgentErrorKind, string> = {
-  turn_error: "Hubo un error al generar la respuesta. Revisa la conversacion: el lead puede estar esperando.",
-  job_expired: "El turno se descarto porque paso demasiado tiempo. Revisa la conversacion: el lead puede estar esperando.",
+  turn_error: "Hubo un error al generar la respuesta. Revisá la conversación: el lead puede estar esperando.",
+  job_expired: "El turno se descartó porque paso demasiado tiempo. Revisá la conversación: el lead puede estar esperando.",
   provider_unavailable:
-    "Fallaron el modelo principal y el de respaldo. La conversacion se derivo a una persona. Conviene revisar la API key del proveedor.",
-  model_timeout: "El modelo no respondio a tiempo. Revisa la conversacion: el lead puede estar esperando.",
+    "Fallaron el modelo principal y el de respaldo. La conversación se derivó a una persona. Conviene revisar la API key del proveedor.",
+  model_timeout: "El modelo no respondió a tiempo. Revisá la conversación: el lead puede estar esperando.",
 };
 
 export async function markAgentError(
@@ -62,7 +62,7 @@ export async function markAgentError(
     .from("conversations")
     .update({ last_agent_error_at: now.toISOString(), last_agent_error_run_id: args.runId })
     .eq("id", args.conversationId);
-  if (error) console.error("[agent-error] no pude marcar la conversacion:", error.message);
+  if (error) console.error("[agent-error] no pude marcar la conversación:", error.message);
 
   await createNotificationOnce({
     supabase,
@@ -120,7 +120,7 @@ export async function notifyProviderAuthFailure(
       providerLabel: label,
       cause: "revoked",
       detail:
-        `${label} rechazo la API key (HTTP ${failure.status}). El agente no puede responder hasta que la reemplaces en ` +
+        `${label} rechazó la API key (HTTP ${failure.status}). El agente no puede responder hasta que la reemplaces en ` +
         "Ajustes > Integraciones. Las conversaciones se estan derivando a una persona.",
     });
   }

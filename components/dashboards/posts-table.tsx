@@ -136,7 +136,7 @@ export function PostsTable({
           <thead>
             <tr className="border-b border-border text-left text-xs text-muted-foreground">
               <th scope="col" className="p-2 font-medium">
-                Publicacion
+                Publicación
               </th>
               {COLUMNS.map((column) => (
                 <th

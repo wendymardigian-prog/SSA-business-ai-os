@@ -20,7 +20,7 @@ export const CONFIG_SECTIONS: ConfigSection[] = [
   { key: "sin-evento", label: "Reuniones sin evento", href: `${CONFIG_BASE}/sin-evento`, primaryAction: null, editPermission: "settings.general" },
   { key: "disponibilidad", label: "Disponibilidad", href: `${CONFIG_BASE}/disponibilidad`, primaryAction: { id: "new_schedule", label: "+ Nuevo horario" } },
   { key: "calendarios", label: "Calendarios de Google", href: `${CONFIG_BASE}/calendarios`, primaryAction: { id: "connect_google", label: "+ Conectar cuenta de Google" } },
-  { key: "categorias", label: "Categorías", href: `${CONFIG_BASE}/categorias`, primaryAction: { id: "new_category", label: "+ Nuevo tipo" }, editPermission: "scheduling.manage_categories" },
+  { key: "categorias", label: "Categorías", href: `${CONFIG_BASE}/categorias`, primaryAction: { id: "new_category", label: "+ Nueva área" }, editPermission: "scheduling.manage_categories" },
   { key: "ajustes", label: "Ajustes", href: `${CONFIG_BASE}/ajustes`, primaryAction: { id: "save", label: "Guardar cambios" } },
 ];
 

@@ -51,7 +51,7 @@ En «Ajustes» → «Asignación» configurás, por separado, cómo se elige el 
 1. En «Ventas», tocá «Nueva venta» (también se puede desde la ficha del contacto).
 2. Paso «Contacto»: buscá al contacto, revisá setter, vendedor, afiliado y la atribución, y la fecha de la venta.
 3. Paso «Producto y precio»: elegí producto y variante; si corresponde, cargá un descuento en monto o en porcentaje.
-4. Paso «Financiamiento»: elegí el tipo («Pago completo», «Reserva + saldo», «Cuotas», «Reserva + cuotas» o «Suscripción»), el primer pago (si ya se cobró, con su método) y la frecuencia de las cuotas. El «Plan de pagos» se arma solo y «Qué va a pasar» te resume lo que se va a crear, incluido si algún pago ya nace vencido.
+4. Paso «Financiamiento»: elegí el tipo («Pago completo», «Reserva + saldo», «Cuotas», «Reserva + cuotas» o «Suscripción»), el primer pago (si ya se cobró, con su método) y la frecuencia de las cuotas. El «Plan de pagos» se arma solo y «Qué va a pasar» te resume lo que se va a crear, incluido si algún pago ya nace vencido y qué automatizaciones de «Venta creada» van a correr (las que dependen de la atribución o de un «Solo si…» salen con «si se cumplen sus condiciones»).
 5. Si el contacto ya tiene una venta activa del mismo producto, el sistema te avisa; si es otra compra de verdad, elegí «Es otra venta, quiero cargarla igual».
 
 ### Cobrar y manejar pagos
@@ -101,6 +101,7 @@ Un pago incobrable no baja el saldo: una venta con un incobrable nunca llega a �
 - Al revertir un cobro, el pago vuelve a moroso si su vencimiento ya pasó (contando los días de gracia) o a programado si no, y se borra todo lo del cobro: fecha, método y comisión.
 - Un reembolso no puede superar lo cobrado neto de la venta. Se guarda como un pago nuevo, negativo y cobrado (no se toca el cobro original). Si devuelve todo lo cobrado, la venta pasa a «Reembolsada» y los pagos pendientes se anulan.
 - Cancelar una venta anula los pagos programados y morosos; lo ya cobrado queda como estaba.
+- Dar de baja una suscripción anula los cobros programados que faltaban. Los que ya estaban vencidos quedan, para decidir si se cobran o se marcan incobrables; lo cobrado queda como estaba.
 
 ### El plan de pagos
 

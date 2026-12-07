@@ -151,7 +151,7 @@ export async function updateSequence(
     .eq("workspace_id", workspace.id);
 
   if (error) {
-    console.error("[sequences] edicion fallida:", error.message);
+    console.error("[sequences] edición fallida:", error.message);
     return { ok: false, error: `No pude guardar los cambios: ${error.message}` };
   }
 
@@ -468,7 +468,7 @@ export async function enrollContact(
       supabase: service,
       workspaceId: workspace.id,
       type: "sequence_collision",
-      title: "Un contacto quedo en mas de una secuencia",
+      title: "Un contacto quedó en mas de una secuencia",
       body: `Se inscribio en "${sequence.name}" por el mismo canal en el que ya tenia ${collision.snapshot
         .map((c) => c.sequence_name)
         .join(", ")}. Van a escribirle en paralelo hasta que decidas cual dejar.`,

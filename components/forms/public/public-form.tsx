@@ -849,7 +849,7 @@ export function PublicForm({ form, params, mode, explicitPrefill, preview = fals
         {submitting ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Enviando...
+            Enviando…
           </>
         ) : contractMode && step === 1 ? (
           "Continuar"

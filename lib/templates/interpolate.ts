@@ -35,7 +35,7 @@ export interface TemplateVariable {
 export const TEMPLATE_VARIABLES: TemplateVariable[] = [
   { key: "contact.display_name", label: "Nombre del contacto" },
   { key: "contact.email", label: "Email del contacto" },
-  { key: "contact.phone", label: "Telefono del contacto" },
+  { key: "contact.phone", label: "Teléfono del contacto" },
   { key: "workspace.name", label: "Nombre del negocio" },
 ];
 
@@ -91,7 +91,7 @@ export function usedVariables(content: string): { known: string[]; unknown: stri
 /** Datos de ejemplo para la vista previa del formulario. */
 export const PREVIEW_CONTEXT: TemplateContext = {
   contact: {
-    display_name: "Ana Gomez",
+    display_name: "Ana Gómez",
     email: "ana@ejemplo.com",
     phone: "+5491122334455",
   },

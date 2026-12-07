@@ -33,8 +33,8 @@ export type BoardColumn = (typeof BOARD_COLUMNS)[number];
 export const COLUMN_LABELS: Record<BoardColumn, string> = {
   ideas: "Ideas",
   draft: "Borrador",
-  in_production: "En produccion",
-  in_review: "En revision",
+  in_production: "En producción",
+  in_review: "En revisión",
   approved: "Aprobado",
   scheduled: "Programado",
   published: "Publicado",
@@ -42,14 +42,14 @@ export const COLUMN_LABELS: Record<BoardColumn, string> = {
 
 export const STATUS_LABELS: Record<ContentPostStatus, string> = {
   draft: "Borrador",
-  in_production: "En produccion",
-  in_review: "En revision",
+  in_production: "En producción",
+  in_review: "En revisión",
   approved: "Aprobado",
   scheduled: "Programado",
   publishing: "Publicando",
   published: "Publicado",
   partially_published: "Publicado en parte",
-  failed: "Fallo",
+  failed: "Falló",
 };
 
 /**
@@ -110,7 +110,7 @@ export function canTransition(
     return { ok: false, reason: "Ese estado lo pone el sistema cuando se publica, no se mueve a mano." };
   }
   if (derived.includes(from) && to !== "approved") {
-    return { ok: false, reason: "Una pieza publicada no vuelve atras. Podes archivarla." };
+    return { ok: false, reason: "Una pieza publicada no vuelve atras. Podés archivarla." };
   }
 
   if (to === "scheduled" || from === "scheduled") {
@@ -141,7 +141,7 @@ export function canTransition(
     return { ok: true };
   }
 
-  return { ok: false, reason: "Ese movimiento no esta permitido." };
+  return { ok: false, reason: "Ese movimiento no está permitido." };
 }
 
 /**

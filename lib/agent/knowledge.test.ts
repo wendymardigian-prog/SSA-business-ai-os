@@ -147,7 +147,7 @@ describe("la herramienta de buscar en el turno", () => {
       { consulta: "algo" },
       { toolCallId: "t", messages: [] },
     );
-    expect(out).toContain("No encontre nada");
+    expect(out).toContain("No encontré nada");
     expect(state.escalated).toBe(false);
   });
 

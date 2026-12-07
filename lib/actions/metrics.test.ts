@@ -69,7 +69,7 @@ describe("refreshMetricsNow por red", () => {
     const result = await refreshMetricsNow("instagram");
 
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toBe("Instagram se actualizo hace poco. Proba de nuevo en 14 minutos.");
+    if (!result.ok) expect(result.error).toBe("Instagram se actualizo hace poco. Probá de nuevo en 14 minutos.");
     expect(queuedFor(db)).toEqual([]);
   });
 

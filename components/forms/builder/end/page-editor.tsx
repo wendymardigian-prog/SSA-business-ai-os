@@ -60,7 +60,7 @@ export function PageEditor({
   const example = buildPageUrl(
     base,
     value.params,
-    { formName: "Formulario", answers: sampleAnswers(fields), number: 1043, submissionId: "00000000-0000-0000-0000-000000000000", contact: { name: "Laura Gómez", email: "laura@ejemplo.es", phone: "+34600123456" }, attribution: { utm_source: "meta" } },
+    { formName: "Formulario", answers: sampleAnswers(fields), number: 1043, submissionId: "00000000-0000-0000-0000-000000000000", contact: { name: "Laura Gómez", email: "laura@ejemplo.com", phone: "+5491122334455" }, attribution: { utm_source: "meta" } },
     { isEvent, rid: "1043" },
   );
   const eventKeys = event?.questionKeys ?? [];
@@ -84,7 +84,7 @@ export function PageEditor({
           {(id) => (
             <>
               <select id={id} className={inputClass} disabled={disabled || !events.events} value={value.eventTypeId} onChange={(e) => chooseEvent(e.target.value)}>
-                <option value="">{events.events ? "Elige un evento" : events.error ? "No se pudieron cargar los eventos" : "Cargando eventos…"}</option>
+                <option value="">{events.events ? "Elegí un evento" : events.error ? "No se pudieron cargar los eventos" : "Cargando eventos…"}</option>
                 {broken && <option value={value.eventTypeId}>Evento apagado o borrado</option>}
                 {(events.events ?? []).map((e) => (
                   <option key={e.id} value={e.id}>
@@ -128,7 +128,7 @@ export function PageEditor({
               )
             </>
           ) : null}
-          . Cambia la clave si quieres que llegue a otra pregunta.
+          . Cambiá la clave si querés que llegue a otra pregunta.
         </p>
       )}
 
@@ -199,7 +199,7 @@ function ParamsTable({
           onClick={() => onChange([...params, { key: "", value: { kind: "var", path: "" } }])}
           className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary-ink hover:underline"
         >
-          <Plus className="h-3.5 w-3.5" aria-hidden /> Añadir parámetro
+          <Plus className="h-3.5 w-3.5" aria-hidden /> Sumar parámetro
         </button>
       )}
     </div>
@@ -265,7 +265,7 @@ function ParamRow({
             <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs", param.value.path ? "bg-primary/10 text-primary-ink" : "bg-muted text-muted-foreground")}>
               {param.value.path ? endVariableLabel(param.value.path, fields) : "Sin elegir"}
             </span>
-            {!disabled && <EndVariableButton fields={fields} hasScore={hasScore} hint="Elige el valor del parámetro." onInsert={(_token, path) => setValue({ kind: "var", path })} />}
+            {!disabled && <EndVariableButton fields={fields} hasScore={hasScore} hint="Elegí el valor del parámetro." onInsert={(_token, path) => setValue({ kind: "var", path })} />}
           </>
         )}
       </div>

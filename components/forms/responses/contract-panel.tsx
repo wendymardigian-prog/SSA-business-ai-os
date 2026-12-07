@@ -150,7 +150,7 @@ export function ContractPanel({ submissionId, contract, canManage, timeZone }: {
             <Pill tone={emailTone(contract.emailStatus)}>{EMAIL_STATUS_LABELS[contract.emailStatus]}</Pill>
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            {contract.emailStatus === "sent" && contract.emailSentAt ? `Enviada el ${formatInZone(contract.emailSentAt, timeZone)}` : null}
+            {contract.emailStatus === "sent" && contract.emailSentAt ? `Enviado el ${formatInZone(contract.emailSentAt, timeZone)}` : null}
             {contract.emailStatus === "retrying" && contract.emailNextRetryAt ? `Próximo intento: ${formatInZone(contract.emailNextRetryAt, timeZone)}` : null}
             {contract.emailStatus === "not_sent" && contract.emailLastError ? contract.emailLastError : null}
           </p>

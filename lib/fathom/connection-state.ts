@@ -94,7 +94,7 @@ export function fathomCardView(input: FathomCardInput): FathomCardView {
   }
   return {
     ...base, state: "not_connected", title: "Conectá tu Fathom",
-    message: "Así tus llamadas de venta entran solas al sistema, vinculadas a tu lead y a tu agenda.",
+    message: "Así tus reuniones grabadas entran solas al sistema, vinculadas a tu lead y a tu agenda.",
     actions: { connect: true, reconnect: false, syncNow: false, disconnect: false },
   };
 }

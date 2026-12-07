@@ -262,7 +262,7 @@ describe("programar con varias cuentas de la red (00236)", () => {
 
   it("una cuenta elegida que ya no esta conectada no se programa, y lo dice", () => {
     const result = canScheduleNetwork(withAccount("borrada"), context({ accounts }));
-    expect(result).toEqual({ ok: false, error: expect.stringMatching(/ya no esta conectada/) });
+    expect(result).toEqual({ ok: false, error: expect.stringMatching(/ya no está conectada/) });
   });
 
   it("una cuenta elegida sin publicador no cae al publicador de otra cuenta", () => {

@@ -46,11 +46,11 @@ export interface PageMeta {
 export const PAGE_META: Record<string, PageMeta> = {
   "/dashboard/dashboards/chat": {
     title: "Dashboards",
-    tooltip: "Como viene la operacion de chat: cuanto se responde, que tan rapido y quien.",
+    tooltip: "Cómo viene la operación de chat: cuánto se responde, qué tan rápido y quién.",
   },
   "/dashboard/dashboards/ads": {
     title: "Dashboards",
-    tooltip: "Como rinden tus anuncios de Meta: gasto, clics, leads y que campaña los trae.",
+    tooltip: "Cómo rinden tus anuncios de Meta: gasto, clics, leads y qué campaña los trae.",
   },
   "/dashboard/anuncios": {
     title: "Anuncios",
@@ -68,7 +68,7 @@ export const PAGE_META: Record<string, PageMeta> = {
   },
   "/dashboard/dashboards/unified": {
     title: "Dashboards",
-    tooltip: "Lo organico y lo pago del mismo periodo, uno al lado del otro.",
+    tooltip: "Lo orgánico y lo pago del mismo periodo, uno al lado del otro.",
   },
   "/dashboard/dashboards/ads/sin-vincular": {
     title: "Sin vincular",
@@ -76,15 +76,15 @@ export const PAGE_META: Record<string, PageMeta> = {
   },
   "/dashboard/dashboards/ads/campaigns/[id]": {
     title: "Campaña",
-    tooltip: "Como rinde esta campaña, con sus conjuntos y sus anuncios.",
+    tooltip: "Cómo rinde esta campaña, con sus conjuntos y sus anuncios.",
   },
   "/dashboard/dashboards/ads/adsets/[id]": {
     title: "Conjunto de anuncios",
-    tooltip: "Como rinde este conjunto y cada uno de sus anuncios.",
+    tooltip: "Cómo rinde este conjunto y cada uno de sus anuncios.",
   },
   "/dashboard/dashboards/ads/ads/[id]": {
     title: "Anuncio",
-    tooltip: "Como rinde este anuncio, con su creativo y sus rankings.",
+    tooltip: "Cómo rinde este anuncio, con su creativo y sus rankings.",
   },
   "/dashboard/dashboards/content": {
     title: "Dashboards",
@@ -123,11 +123,11 @@ export const PAGE_META: Record<string, PageMeta> = {
   },
   "/dashboard/sequences": {
     title: "Secuencias",
-    tooltip: "Seguimientos automaticos que se pausan solos cuando el contacto contesta.",
+    tooltip: "Seguimientos automáticos que se pausan solos cuando el contacto contesta.",
   },
   "/dashboard/sequences/[sequenceId]": {
     title: "Secuencia",
-    tooltip: "Los pasos del seguimiento y quienes estan inscriptos.",
+    tooltip: "Los pasos del seguimiento y quiénes están inscriptos.",
   },
   "/dashboard/comentarios": {
     title: "Comentarios",
@@ -136,7 +136,7 @@ export const PAGE_META: Record<string, PageMeta> = {
   "/dashboard/content": {
     title: "Contenido",
     tooltip:
-      "De la idea a la publicacion: el guion, el caption, la media y en que redes sale cada pieza.",
+      "De la idea a la publicación: el guion, el caption, la media y en que redes sale cada pieza.",
   },
   "/dashboard/content/ideas": {
     title: "Ideas",
@@ -144,19 +144,19 @@ export const PAGE_META: Record<string, PageMeta> = {
   },
   "/dashboard/social": {
     title: "Social",
-    tooltip: "Tu perfil de cada red y sus publicaciones, con las metricas que la red no muestra.",
+    tooltip: "Tu perfil de cada red y sus publicaciones, con las métricas que la red no muestra.",
   },
   "/dashboard/settings/roles": {
     title: "Roles",
-    tooltip: "Que puede hacer cada persona del equipo, y que leads ve.",
+    tooltip: "Qué puede hacer cada persona del equipo, y qué leads ve.",
   },
   "/dashboard/contacts": {
     title: "Contactos",
-    tooltip: "El CRM: cada persona con su historial, sus etiquetas y quien la atiende.",
+    tooltip: "El CRM: cada persona con su historial, sus etiquetas y quién la atiende.",
   },
   "/dashboard/contacts/[contactId]": {
     title: "Contacto",
-    tooltip: "Todo lo que sabemos de esta persona y todo lo que paso con ella.",
+    tooltip: "Todo lo que sabemos de esta persona y todo lo que pasó con ella.",
   },
   // @plantilla-desde(formularios)
   "/dashboard/contacts/[contactId]/formularios": {
@@ -170,11 +170,11 @@ export const PAGE_META: Record<string, PageMeta> = {
   },
   "/dashboard/contacts/import": {
     title: "Importar contactos",
-    tooltip: "Subir un CSV. Los repetidos se unen por telefono o email, nunca por nombre.",
+    tooltip: "Subir un CSV. Los repetidos se unen por teléfono o email, nunca por nombre.",
   },
   "/dashboard/drafts": {
     title: "Borradores",
-    tooltip: "Respuestas que escribio el agente y esperan que alguien las apruebe.",
+    tooltip: "Respuestas que escribió el agente y esperan que alguien las apruebe.",
   },
   "/dashboard/channels": {
     title: "Canales",
@@ -182,11 +182,11 @@ export const PAGE_META: Record<string, PageMeta> = {
   },
   "/dashboard/agents": {
     title: "Agentes IA",
-    tooltip: "Los agentes y las tareas de IA del negocio: que saben, que pueden hacer y que hicieron.",
+    tooltip: "Los agentes y las tareas de IA del negocio: qué saben, qué pueden hacer y qué hicieron.",
   },
   "/dashboard/agents/[agentId]": {
     title: "Agente",
-    tooltip: "Configuracion, herramientas, historial y costos de este agente.",
+    tooltip: "Configuración, herramientas, historial y costos de este agente.",
   },
   "/dashboard/agents/tareas/[task]": {
     title: "Tarea de IA",
@@ -218,21 +218,21 @@ export const PAGE_META: Record<string, PageMeta> = {
   },
   "/dashboard/knowledge/[documentId]": {
     title: "Documento",
-    tooltip: "Como quedo partido este documento para que el agente lo busque.",
+    tooltip: "Cómo quedó partido este documento para que el agente lo busque.",
   },
   "/dashboard/settings": {
     title: "Ajustes",
-    tooltip: "Configuracion del negocio: equipo, integraciones, campos y recursos.",
+    tooltip: "Configuración del negocio: equipo, integraciones, campos y recursos.",
   },
   "/dashboard/settings/team": {
     title: "Equipo",
-    tooltip: "Quienes tienen acceso y con que permisos.",
+    tooltip: "Quiénes tienen acceso y con qué permisos.",
   },
   // ── Llamadas (Fathom + analizador) ──────────────────────────────────── // @plantilla-quitar(llamadas)
   // @plantilla-desde(llamadas)
   "/dashboard/llamadas": {
     title: "Grabaciones de llamadas",
-    tooltip: "Las grabaciones de llamadas de venta que entran desde Fathom, con su tipo, su análisis y su puntaje. Se consulta Fathom cada 10 minutos.",
+    tooltip: "Las reuniones grabadas que entran desde Fathom, con su tipo, su análisis y su puntaje. Se consulta Fathom cada 10 minutos.",
   },
   // @plantilla-hasta(llamadas)
   // @plantilla-desde(llamadas)
@@ -244,7 +244,7 @@ export const PAGE_META: Record<string, PageMeta> = {
   // @plantilla-desde(llamadas)
   "/dashboard/llamadas/mi-fathom": {
     title: "Mi Fathom",
-    tooltip: "Conectá tu cuenta de Fathom para que tus llamadas de venta entren solas al sistema.",
+    tooltip: "Conectá tu cuenta de Fathom para que tus reuniones grabadas entren solas al sistema.",
   },
   // @plantilla-hasta(llamadas)
   // @plantilla-desde(llamadas)
@@ -343,7 +343,7 @@ export const PAGE_META: Record<string, PageMeta> = {
   // ── Agenda (Etapa 4) ──────────────────────────────────────────────────
   "/dashboard/agenda": {
     title: "Agenda",
-    tooltip: "Las llamadas agendadas por tus leads y clientes: en lista, kanban o calendario. La configuracion esta en el engranaje.",
+    tooltip: "Las llamadas agendadas por tus leads y clientes: en lista, kanban o calendario. La configuración está en el engranaje.",
   },
   "/dashboard/agenda/configuracion/eventos": {
     title: "Eventos",
@@ -351,11 +351,11 @@ export const PAGE_META: Record<string, PageMeta> = {
   },
   "/dashboard/agenda/configuracion/eventos/[id]": {
     title: "Evento",
-    tooltip: "Todo lo que define este evento: detalles, disponibilidad, formulario, limites, mensajes y flujos.",
+    tooltip: "Todo lo que define este evento: detalles, disponibilidad, formulario, límites, mensajes y flujos.",
   },
   "/dashboard/agenda/configuracion/eventos/[id]/flujos/[flowId]": {
     title: "Flujo del evento",
-    tooltip: "Un flujo lineal: cuando se dispara, condiciones y los mensajes que envia. Se guarda como un flow mas y se puede abrir en el canvas.",
+    tooltip: "Un flujo lineal: cuándo se dispara, condiciones y los mensajes que envía. Se guarda como un flujo más y se puede abrir en el canvas.",
   },
   "/dashboard/agenda/configuracion/sin-evento": {
     title: "Reuniones sin evento",
@@ -371,11 +371,11 @@ export const PAGE_META: Record<string, PageMeta> = {
   },
   "/dashboard/agenda/configuracion/calendarios": {
     title: "Calendarios de Google",
-    tooltip: "Tus cuentas de Google conectadas: en cuales se revisan conflictos y en cual se crean las agendas.",
+    tooltip: "Tus cuentas de Google conectadas: en cuáles se revisan conflictos y en cuál se crean las agendas.",
   },
   "/dashboard/agenda/configuracion/categorias": {
-    title: "Categorias",
-    tooltip: "Areas y tipos con los que se clasifican los eventos y las agendas.",
+    title: "Categorías",
+    tooltip: "Áreas y tipos con los que se clasifican los eventos y las agendas.",
   },
   "/dashboard/agenda/configuracion/ajustes": {
     title: "Ajustes",
@@ -387,8 +387,8 @@ export const PAGE_META: Record<string, PageMeta> = {
       "Todo lo que este sistema conecta con afuera: canales, redes, email e IA. Las claves se guardan encriptadas y nunca se muestran.",
   },
   "/dashboard/settings/integrations/[providerId]": {
-    title: "Integracion",
-    tooltip: "Credenciales, cuentas conectadas y actividad de esta integracion.",
+    title: "Integración",
+    tooltip: "Credenciales, cuentas conectadas y actividad de esta integración.",
   },
   // @plantilla-desde(formularios)
   "/dashboard/settings/integrations/sitio-web": {
@@ -429,8 +429,8 @@ export const PAGE_META: Record<string, PageMeta> = {
   },
   "/dashboard/settings/productos": {
     title: "Productos",
-    tooltip: "Lo que vendes, con sus variantes y su precio en dolares. Se usan para cargar ventas y para clasificar tus ideas y piezas. Uno vendido no se borra: se pone inactivo o discontinuado. Uno sin ventas se puede eliminar.", // @plantilla-quitar(ventas)
-    // @plantilla-sin(ventas): tooltip: "Lo que vendes, con sus variantes y su precio en dolares. Se usan para clasificar tus ideas y piezas. No se borran: se ponen inactivos o discontinuados.",
+    tooltip: "Lo que vendés, con sus variantes y su precio en dólares. Se usan para cargar ventas y para clasificar tus ideas y piezas. Uno vendido no se borra: se pone inactivo o discontinuado. Uno sin ventas se puede eliminar.", // @plantilla-quitar(ventas)
+    // @plantilla-sin(ventas): tooltip: "Lo que vendés, con sus variantes y su precio en dólares. Se usan para clasificar tus ideas y piezas. No se borran: se ponen inactivos o discontinuados.",
   },
   "/dashboard/settings/productos/[id]": {
     title: "Producto",
@@ -573,11 +573,11 @@ export const PAGES_WITHOUT_HEADER: Record<string, string> = {
   "/dashboard/growth":
     "Growth paso a llamarse Comentarios: solo redirige a /dashboard/comentarios; nunca se dibuja.",
   "/dashboard/agenda/configuracion":
-    "Solo redirige a la seccion por defecto (Eventos); nunca se dibuja.",
+    "Solo redirige a la sección por defecto (Eventos); nunca se dibuja.",
   "/dashboard":
     "Redirige a /dashboard/dashboards: no llega a dibujarse.",
   "/dashboard/dashboards":
-    "Solo redirige al dashboard por defecto (Meta Ads si esta conectado, si no Chat); nunca se dibuja.",
+    "Solo redirige al dashboard por defecto (Meta Ads si está conectado, si no Chat); nunca se dibuja.",
   "/dashboard/flows/[flowId]":
     "El editor de automatizaciones es un lienzo a pantalla completa con su propia barra.",
   // @plantilla-desde(disenador)
@@ -593,7 +593,7 @@ export const PAGES_WITHOUT_HEADER: Record<string, string> = {
   "/dashboard/settings/audios":
     "Solo redirige a la banca de recursos unificada (/dashboard/settings/recursos); nunca se dibuja.",
   "/dashboard/settings/contenido":
-    "Solo redirige a Productos (/dashboard/settings/productos); los pilares se mudaron a la pagina de Contenido.",
+    "Solo redirige a Productos (/dashboard/settings/productos); los pilares se mudaron a la página de Contenido.",
   "/dashboard/settings/background":
     "Solo redirige a Agentes IA (/dashboard/agents); las tareas de IA se mudaron ahi.",
   "/dashboard/content/[postId]":
@@ -666,7 +666,7 @@ const ACTIONS: Record<string, (state: PageActionState) => PageAction[]> = {
     { id: "knowledge", label: "Conocimiento", kind: "secondary", href: "/dashboard/knowledge", permission: "knowledge.view" },
   ],
   "/dashboard/settings/integrations": () => [
-    { id: "attention", label: "Requiere atencion", kind: "toggle", permissions: ["integrations.view", "integrations.manage", "channels.manage"] },
+    { id: "attention", label: "Requiere atención", kind: "toggle", permissions: ["integrations.view", "integrations.manage", "channels.manage"] },
   ],
   "/dashboard/settings/team": () => [
     { id: "invite", label: "Invitar", kind: "primary", permission: "team.invite" },

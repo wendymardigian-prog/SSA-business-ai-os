@@ -12,7 +12,7 @@ import type { AgentConfig } from "../config";
  */
 
 const inputSchema = z.object({
-  motivo: z.string().min(3).max(200).describe("Por que conviene que una persona tome esta conversacion."),
+  motivo: z.string().min(3).max(200).describe("Por que conviene que una persona tome esta conversación."),
 });
 
 const configSchema = z
@@ -35,9 +35,9 @@ function configOf(agent: AgentConfig): Config {
 
 export const assignConversationTool: AgentToolDefinition<z.infer<typeof inputSchema>, Config> = {
   name: "asignar_conversacion",
-  label: "Asignar conversacion",
+  label: "Asignar conversación",
   description:
-    "Asigna la conversacion a una persona del equipo para que la siga (sin derivar: vos segui respondiendo salvo que tambien derives). El sistema elige a quien segun la configuracion. No le avises al lead.",
+    "Asigna la conversación a una persona del equipo para que la siga (sin derivar: vos segui respondiendo salvo que también derives). El sistema elige a quien según la configuración. No le avises al lead.",
   inputSchema,
   configSchema,
   configFields: [

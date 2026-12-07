@@ -71,8 +71,8 @@ describe("linkContacts: lo que no cambia", () => {
 
   it("si falta alguno de los dos (o ya esta borrado) lo dice", async () => {
     db.rows("contacts")[1].deleted_at = "2026-10-01T00:00:00Z";
-    expect(await linkContacts(DUP, MAIN)).toEqual({ ok: false, error: "No encontre alguno de los dos contactos" });
-    expect(await linkContacts("00000000-0000-4000-8000-0000000000cc", MAIN)).toEqual({ ok: false, error: "No encontre alguno de los dos contactos" });
+    expect(await linkContacts(DUP, MAIN)).toEqual({ ok: false, error: "No encontré alguno de los dos contactos" });
+    expect(await linkContacts("00000000-0000-4000-8000-0000000000cc", MAIN)).toEqual({ ok: false, error: "No encontré alguno de los dos contactos" });
   });
 
   it("devuelve el contacto principal", async () => {

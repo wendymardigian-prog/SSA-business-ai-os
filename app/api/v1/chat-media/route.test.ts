@@ -83,6 +83,6 @@ describe("GET /api/v1/chat-media (F2)", () => {
     const response = await call("?path=ws-9%2Fcv-9%2Fm-9-0.ogg");
 
     expect(response.status).toBe(404);
-    await expect(response.json()).resolves.toEqual({ error: "No encontre ese adjunto" });
+    await expect(response.json()).resolves.toEqual({ error: "No encontré ese adjunto" });
   });
 });

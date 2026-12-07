@@ -131,7 +131,7 @@ export function ContactActions({
       <ConfirmDialog
         open={confirmDelete}
         title="Eliminar contacto"
-        message="El contacto y sus conversaciones dejan de aparecer en los listados. Se pueden restaurar durante 30 dias; despues se borran para siempre."
+        message="El contacto y sus conversaciones dejan de aparecer en los listados. Se pueden restaurar durante 30 días; después se borran para siempre."
         confirmLabel="Eliminar"
         destructive
         onConfirm={remove}

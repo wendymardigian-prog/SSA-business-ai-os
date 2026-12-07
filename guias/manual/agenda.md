@@ -42,7 +42,7 @@ Desde la pantalla «Agenda», el engranaje abre la «Configuración», con estas
 ### Crear y activar un evento
 
 1. «Eventos» → «+ Nuevo evento».
-2. El editor tiene siete secciones: «Detalles» (nombre, duración, link, ubicación, anfitrión), «Disponibilidad y calendarios», «Formulario» (las preguntas que se le hacen a quien agenda), «Límites y buffers» (aviso mínimo, tiempo libre antes y después, máximo por día o por semana, hasta cuántos días adelante se puede agendar), «Si no se puede agendar», «Flujos» (los mensajes automáticos de ese evento) y «Compartir y embed».
+2. El editor tiene siete secciones: «Detalles» (nombre, descripción, duración, link, ubicación, anfitrión; la descripción admite negrita, cursiva, listas y links, y así se ve en la página de reserva), «Disponibilidad y calendarios», «Formulario» (las preguntas que se le hacen a quien agenda), «Límites y buffers» (aviso mínimo, tiempo libre antes y después, máximo por día o por semana, hasta cuántos días adelante se puede agendar), «Si no se puede agendar», «Flujos» (los mensajes automáticos de ese evento) y «Compartir y embed».
 3. El chequeo «Listo para activar» te dice qué falta. Cuando está todo, lo activás y el link empieza a ofrecer horarios.
 
 ### Crear un evento rotatorio

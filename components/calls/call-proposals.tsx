@@ -222,7 +222,7 @@ function ProposalCard({ callId, proposal, canEdit, permissions, viewer, stepName
               )}
               {proposal.type === "tarea" && (
                 <p className="text-xs text-muted-foreground">
-                  {initial.vence_en_dias === null || initial.vence_en_dias === undefined ? "Sin vencimiento" : `Vence en ${initial.vence_en_dias} día(s)`} ·{" "}
+                  {initial.vence_en_dias === null || initial.vence_en_dias === undefined ? "Sin vencimiento" : `Vence en ${initial.vence_en_dias} ${initial.vence_en_dias === 1 ? "día" : "días"}`} ·{" "}
                   {initial.responsable === "servicio" ? "El responsable del servicio" : initial.responsable === "grabo" ? "Quien grabó" : "Sin responsable"}
                 </p>
               )}

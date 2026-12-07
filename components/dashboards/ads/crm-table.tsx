@@ -45,7 +45,7 @@ import { StatusDot } from "./status-dot";
  * - Alcance y Frec. se le piden a Meta recien cuando estan a la vista. Lo que Meta no dio es la suma de los dias y se ve con «≈».
  */
 
-export const FIRST_LABEL: Record<CrmLevel, string> = { campaign: "Campaña", adset: "Ad Set", ad: "Anuncio" };
+export const FIRST_LABEL: Record<CrmLevel, string> = { campaign: "Campaña", adset: "AdSet", ad: "Anuncio" };
 const EMPTY_LABEL: Record<CrmLevel, string> = {
   campaign: "Sin campañas en este período",
   adset: "Sin ad sets en este período",

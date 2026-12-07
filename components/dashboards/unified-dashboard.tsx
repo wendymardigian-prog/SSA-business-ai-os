@@ -34,7 +34,7 @@ export function UnifiedDashboard({
   const bars: ChartSeries[] = [
     {
       key: "organic",
-      label: "Alcance organico",
+      label: "Alcance orgánico",
       color: "#10b981",
       points: view.daily.map((d) => ({ bucket: d.date, value: d.organicReach })),
     },
@@ -84,7 +84,7 @@ export function UnifiedDashboard({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th scope="col" className="p-2 font-medium">Metrica</th>
+                <th scope="col" className="p-2 font-medium">Métrica</th>
                 <th scope="col" className="p-2 text-right font-medium">Organico</th>
                 <th scope="col" className="p-2 text-right font-medium">Pago</th>
               </tr>
@@ -112,17 +112,17 @@ export function UnifiedDashboard({
 
         {view.costPerLead !== null && (
           <p className="mt-3 text-sm">
-            Cada lead pago costo{" "}
+            Cada lead pago costó{" "}
             <span className="font-semibold">{money(view.costPerLead, currency)}</span>.
           </p>
         )}
 
         <section className="mt-6">
-          <h2 className="mb-2 text-sm font-semibold">Dia a dia</h2>
+          <h2 className="mb-2 text-sm font-semibold">Día a día</h2>
           <DualAxisChart
             bars={bars}
             lines={lines}
-            emptyMessage="Todavia no hay datos de ninguna de las dos fuentes en este periodo."
+            emptyMessage="Todavía no hay datos de ninguna de las dos fuentes en este periodo."
           />
         </section>
       </div>

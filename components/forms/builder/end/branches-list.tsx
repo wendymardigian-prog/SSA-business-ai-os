@@ -170,7 +170,7 @@ export function BranchesList({
       <div className="flex flex-wrap items-center gap-2">
         {!disabled && success.branches.length < 20 && (
           <button type="button" onClick={add} className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-accent">
-            <Plus className="h-3.5 w-3.5" aria-hidden /> Añadir camino
+            <Plus className="h-3.5 w-3.5" aria-hidden /> Sumar camino
           </button>
         )}
         <span className="flex-1" />

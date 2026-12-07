@@ -79,7 +79,7 @@ describe("estado de una integracion (F2)", () => {
     });
 
     expect(result.status).toBe("attention");
-    expect(result.reasons[0]).toContain("vence en 6 dias");
+    expect(result.reasons[0]).toContain("vence en 6 días");
   });
 
   it("un token que vence dentro de dos meses no molesta", () => {

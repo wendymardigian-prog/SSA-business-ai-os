@@ -24,7 +24,7 @@ describe("armar el pedido (F29)", () => {
       brand: { voice: "Directa, sin vueltas", audience: "Duenas de agencia" },
     });
 
-    expect(prompt.indexOf("Voz de marca")).toBeLessThan(prompt.indexOf("Titulo de la pieza"));
+    expect(prompt.indexOf("Voz de marca")).toBeLessThan(prompt.indexOf("Título de la pieza"));
     expect(prompt).toContain("Duenas de agencia");
   });
 
@@ -47,7 +47,7 @@ describe("armar el pedido (F29)", () => {
   });
 
   it("con YouTube pide ademas el titulo", () => {
-    expect(buildPrompt({ title: "x", platforms: ["youtube"] })).toContain("titulo para YouTube");
+    expect(buildPrompt({ title: "x", platforms: ["youtube"] })).toContain("título para YouTube");
   });
 
   it("al regenerar, manda lo que ya hay para mejorarlo", () => {
@@ -170,7 +170,7 @@ describe("validar lo que devolvio el modelo", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.output.captions.threads).toHaveLength(500);
-    expect(result.warnings[0]).toContain("recorto");
+    expect(result.warnings[0]).toContain("recortó");
   });
 
   it("una red sin caption propio usa el base, sin avisar nada", () => {
@@ -189,7 +189,7 @@ describe("validar lo que devolvio el modelo", () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.warnings[0]).toContain("No escribio un caption");
+    expect(result.warnings[0]).toContain("No escribió un caption");
   });
 
   it("el titulo de YouTube tambien se recorta", () => {
