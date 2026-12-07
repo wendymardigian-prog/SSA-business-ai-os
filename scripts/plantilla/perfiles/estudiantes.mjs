@@ -96,6 +96,8 @@ export const MODULES = {
       "components/forms",
       "components/eod",
       "components/contacts/forms-section.tsx",
+      // «No avisarme más de este formulario» desde Notificaciones.
+      "components/notifications/mute-form-button.tsx",
       "lib/contacts/related/forms.ts",
       "lib/contacts/related/forms.test.ts",
       "components/contacts/form-pdf-button.tsx",
@@ -306,6 +308,9 @@ export const MODULES = {
       "lib/actions/portal-admin.ts",
       "lib/actions/program.ts",
       "lib/actions/live-sessions.ts",
+      // Confirmar o rechazar un pedido de asistencia desde Notificaciones.
+      "lib/actions/attendance-requests.ts",
+      "components/notifications/attendance-buttons.tsx",
       "lib/actions/service-certificates.ts",
       "lib/actions/community.ts",
       // La invitación para pasarse (00404).

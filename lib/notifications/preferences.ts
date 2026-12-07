@@ -333,6 +333,16 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
     audience: ALL,
     defaults: BELL,
   },
+  // 00552: el pedido de asistencia del portal, apenas el alumno lo hace (se confirma o rechaza desde Notificaciones).
+  {
+    key: "attendance_requested",
+    section: "servicios",
+    label: "Un alumno pidió asistencia",
+    description: "Pidió que le marquen la asistencia a una clase que ya pasó. Se confirma o se rechaza desde el aviso.",
+    types: ["attendance_requested"],
+    audience: ALL,
+    defaults: BELL,
+  },
   // @plantilla-hasta(servicios)
   // @plantilla-desde(finanzas)
   {

@@ -6,7 +6,8 @@ import { getMyNotificationPrefs } from "@/lib/account/notification-prefs";
 import { mutedBellTypes } from "@/lib/notifications/preferences";
 import { bellRecipientFilter, mutedTypesList } from "@/lib/notifications/bell-filter";
 import { BELL_COUNT_CAP } from "@/lib/notifications/bell-count";
-import { NOTIFICATIONS_PAGE_SIZE, type NotificationView } from "@/lib/notifications/page-view";
+import { NOTIFICATIONS_PAGE_SIZE, paginationInfo, typesForSection, type NotificationView } from "@/lib/notifications/page-view";
+import { NOTIFICATION_SECTIONS, type NotificationSectionKey } from "@/lib/notifications/preferences";
 
 /**
  * Server Actions del centro de notificaciones (F18).
@@ -30,6 +31,15 @@ async function bellScope() {
 }
 
 export type NotificationActionResult = { ok: true; updated: number } | { ok: false; error: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Los tipos de una categoría que llega del navegador; una que no existe es «todas» (null). */
+function categoryTypes(category: string | null | undefined): string | null {
+  if (!category || !(NOTIFICATION_SECTIONS as readonly { key: string }[]).some((s) => s.key === category)) return null;
+  const types = typesForSection(category as NotificationSectionKey).filter((t) => /^[a-z0-9_]+$/.test(t));
+  return types.length > 0 ? `(${types.join(",")})` : null;
+}
 
 /** Marca una notificacion como leida. */
 export async function markNotificationRead(
@@ -59,8 +69,9 @@ export async function markNotificationRead(
  * las generales (no las personales de otros, aunque la RLS se las deje ver a
  * un Owner/Admin), y no las que silencio.
  */
-export async function markAllNotificationsRead(): Promise<NotificationActionResult> {
+export async function markAllNotificationsRead(category?: string | null): Promise<NotificationActionResult> {
   const { supabase, workspace, recipients, muted } = await bellScope();
+  const types = categoryTypes(category);
 
   let query = supabase
     .from("notifications")
@@ -69,11 +80,40 @@ export async function markAllNotificationsRead(): Promise<NotificationActionResu
     .is("read_at", null)
     .or(recipients);
   if (muted) query = query.not("type", "in", muted);
+  // Con una categoría elegida, solo las de esa categoría (lo mismo que se está viendo).
+  if (types) query = query.filter("type", "in", types);
   const { data, error } = await query.select("id");
 
   if (error) {
     console.error("[notificaciones] no pude marcar todas como leidas:", error.message);
     return { ok: false, error: "No se pudieron marcar como leidas." };
+  }
+
+  revalidatePath("/dashboard");
+  return { ok: true, updated: data?.length ?? 0 };
+}
+
+/**
+ * Marca como leídas las de UNA página (las que la persona está viendo): mismo alcance que la campana y, encima, solo
+ * esos ids (hasta una página; los que no son un uuid se descartan).
+ */
+export async function markNotificationsRead(ids: readonly string[]): Promise<NotificationActionResult> {
+  const clean = [...new Set(ids)].filter((id) => typeof id === "string" && UUID.test(id)).slice(0, NOTIFICATIONS_PAGE_SIZE);
+  if (clean.length === 0) return { ok: true, updated: 0 };
+  const { supabase, workspace, recipients } = await bellScope();
+
+  const { data, error } = await supabase
+    .from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("workspace_id", workspace.id)
+    .is("read_at", null)
+    .or(recipients)
+    .in("id", clean)
+    .select("id");
+
+  if (error) {
+    console.error("[notificaciones] no pude marcar la pagina como leida:", error.message);
+    return { ok: false, error: "No se pudieron marcar como leídas." };
   }
 
   revalidatePath("/dashboard");
@@ -130,19 +170,29 @@ export async function listNotifications(limit = 20): Promise<NotificationItem[]>
 export interface NotificationsPageData {
   items: NotificationItem[];
   counts: { unread: number; all: number; read: number };
+  /** La página que se muestra: la pedida o, si se pasó, la última. */
+  page: number;
+  /** Cuántos avisos hay en la vista elegida (con la categoría), para la paginación. */
+  total: number;
   /** Hay otra página detrás de esta. */
   hasMore: boolean;
 }
 
+type PageRow = {
+  id: string; type: string; title: string; body: string | null; entity_type: string | null;
+  entity_id: string | null; metadata: unknown; read_at: string | null; created_at: string;
+};
+
 /**
- * Una página de la pantalla completa de notificaciones (`/dashboard/notificaciones`): la vista elegida, 50 por
- * página, y los contadores de las pestañas. Mismo alcance que la campana (`bellScope`). Acá sí se cuenta exacto:
- * es una pantalla que se abre a propósito, no cada carga de página como el numerito de la campana.
+ * Una página de la pantalla completa de notificaciones (`/dashboard/notificaciones`): la vista elegida, la categoría
+ * (si hay), 50 por página, y los contadores de las pestañas (de esa categoría). Mismo alcance que la campana
+ * (`bellScope`). Acá sí se cuenta exacto: es una pantalla que se abre a propósito, no cada carga de página como el
+ * numerito de la campana. Una página que se pasó (por ejemplo, después de marcar leídas) se lleva a la última.
  */
-export async function listNotificationsPage(view: NotificationView, page: number): Promise<NotificationsPageData> {
+export async function listNotificationsPage(view: NotificationView, page: number, category?: string | null): Promise<NotificationsPageData> {
   const { supabase, workspace, recipients, muted } = await bellScope();
   const size = NOTIFICATIONS_PAGE_SIZE;
-  const from = (Math.max(page, 1) - 1) * size;
+  const types = categoryTypes(category);
 
   const base = (select: string, head = false) => {
     let q = supabase
@@ -151,29 +201,34 @@ export async function listNotificationsPage(view: NotificationView, page: number
       .eq("workspace_id", workspace.id)
       .or(recipients);
     if (muted) q = q.not("type", "in", muted);
+    if (types) q = q.filter("type", "in", types);
     return q;
   };
 
-  let list = base("id, type, title, body, entity_type, entity_id, metadata, read_at, created_at");
-  if (view === "no-leidas") list = list.is("read_at", null);
-  if (view === "leidas") list = list.not("read_at", "is", null);
-
-  const [rows, all, unread] = await Promise.all([
+  const listAt = (p: number) => {
+    const from = (Math.max(p, 1) - 1) * size;
+    let list = base("id, type, title, body, entity_type, entity_id, metadata, read_at, created_at");
+    if (view === "no-leidas") list = list.is("read_at", null);
+    if (view === "leidas") list = list.not("read_at", "is", null);
     // Una fila de más para saber si hay otra página.
-    list.order("created_at", { ascending: false }).range(from, from + size),
-    base("id", true),
-    base("id", true).is("read_at", null),
-  ]);
+    return list.order("created_at", { ascending: false }).range(from, from + size);
+  };
+
+  const [firstRows, all, unread] = await Promise.all([listAt(page), base("id", true), base("id", true).is("read_at", null)]);
+
+  const allCount = all.count ?? 0;
+  const unreadCount = unread.count ?? 0;
+  const readCount = Math.max(0, allCount - unreadCount);
+  const total = view === "no-leidas" ? unreadCount : view === "leidas" ? readCount : allCount;
+  const info = paginationInfo(total, page, size);
+
+  // Se pidió una página que ya no existe: la última, que sí tiene avisos.
+  const rows = info.page !== Math.max(page, 1) && !all.error && !unread.error ? await listAt(info.page) : firstRows;
 
   const failed = rows.error ?? all.error ?? unread.error;
   if (failed) console.error("[notificaciones] pantalla completa fallida:", failed.message);
 
-  const data = (rows.data ?? []) as unknown as Array<{
-    id: string; type: string; title: string; body: string | null; entity_type: string | null;
-    entity_id: string | null; metadata: unknown; read_at: string | null; created_at: string;
-  }>;
-  const allCount = all.count ?? 0;
-  const unreadCount = unread.count ?? 0;
+  const data = (rows.data ?? []) as unknown as PageRow[];
 
   return {
     items: data.slice(0, size).map((row) => ({
@@ -187,7 +242,9 @@ export async function listNotificationsPage(view: NotificationView, page: number
       readAt: row.read_at,
       createdAt: row.created_at,
     })),
-    counts: { unread: unreadCount, all: allCount, read: Math.max(0, allCount - unreadCount) },
+    counts: { unread: unreadCount, all: allCount, read: readCount },
+    page: info.page,
+    total,
     hasMore: data.length > size,
   };
 }

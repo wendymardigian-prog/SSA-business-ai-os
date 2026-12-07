@@ -184,6 +184,8 @@ export const NOTIFICATION_TYPES = [
   "svc_capacity_full",
   /** Un estudiante tocó el botón de la invitación para pasarse (00404). Va a quien elige la variante. */
   "svc_upgrade_interest",
+  /** Un alumno pidió asistencia a una clase desde el portal (00552, trigger sobre la tarea). Va a quien tiene la tarea. */
+  "attendance_requested",
   // @plantilla-hasta(servicios)
   // Comentarios (Servicios A4, F132): te mencionaron en una tarea o una reunión. Va a la persona mencionada.
   "mentioned",
@@ -568,6 +570,7 @@ export const NOTIFICATION_DEFINITIONS: Record<NotificationType, NotificationDefi
   call_note: { type: "call_note", label: "Aviso de una reunión", tone: "info", entity: "call" },
   svc_capacity_full: { type: "svc_capacity_full", label: "Nadie del reparto tenía lugar", tone: "warning", entity: "service" },
   svc_upgrade_interest: { type: "svc_upgrade_interest", label: "Quiere pasarse al programa completo", tone: "success", entity: "service" },
+  attendance_requested: { type: "attendance_requested", label: "Un alumno pidió asistencia a una clase", tone: "info", entity: "task" },
   // @plantilla-hasta(servicios)
   mentioned: { type: "mentioned", label: "Te mencionaron", tone: "info" },
   // @plantilla-desde(webhooks)
