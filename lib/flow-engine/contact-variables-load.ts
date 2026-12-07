@@ -8,6 +8,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database";
+import { appUrl } from "@/lib/app-url";
 import { buildContactVariables, type BuiltContactVariables, type ContactVariableSources } from "./contact-variables";
 
 type Db = SupabaseClient<Database>;
@@ -81,6 +82,7 @@ export async function loadContactVariableSources(
       statusSettings: workspace?.contact_status_settings,
       qualificationSettings: workspace?.qualification_settings,
       memberNames,
+      appBaseUrl: appUrl(),
     };
     return { sources, workspaceName: workspace?.name ?? null };
   } catch (error) {

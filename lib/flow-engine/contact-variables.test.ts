@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildContactVariables, CONTACT_DB_KEYS, seedBuiltContactVariables, type ContactVariableSources } from "./contact-variables";
+import { buildContactVariables, CONTACT_DB_KEYS, inboxLinkFor, seedBuiltContactVariables, type ContactVariableSources } from "./contact-variables";
 import { interpolateVariables } from "./interpolate";
 
 const base: ContactVariableSources = {
@@ -69,6 +69,14 @@ describe("buildContactVariables", () => {
     expect(onlyPhone.contact.whatsapp_link).toBe("https://wa.me/50688887777");
     const lid = buildContactVariables({ contact: { id: "c-4", display_name: "Ana", email: null, phone: null, whatsapp_phone: "123456789012345@lid" } });
     expect(lid.contact.whatsapp_link).toBe("");
+  });
+
+  it("el link a su chat en la bandeja: la dirección de la app + el contacto, y vacío sin dirección", () => {
+    const withBase = buildContactVariables({ ...base, appBaseUrl: "https://app.ejemplo.com/" });
+    expect(withBase.contact.inbox_link).toBe(`https://app.ejemplo.com/dashboard/inbox/abrir/${base.contact.id}`);
+    expect(buildContactVariables(base).contact.inbox_link).toBe("");
+    expect(inboxLinkFor("no-es-una-url", "c-1")).toBe("");
+    expect(inboxLinkFor("https://app.ejemplo.com", "")).toBe("");
   });
 
   it("un nombre de relleno no se usa para saludar", () => {
