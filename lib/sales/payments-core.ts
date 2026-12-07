@@ -149,8 +149,10 @@ export async function cancelSaleAsSystem(c: Omit<CoreContext, "payment" | "actor
   if (error || (data ?? []).length === 0) return fail("La venta cambió mientras tanto");
 
   let cancelled = 0;
-  if (input.to === "cancelled") {
-    const { data: payments } = await c.service.from("payments").update({ status: "cancelled" } as never).eq("sale_id", c.sale.id).in("status", ["scheduled", "overdue"]).select("id");
+  {
+    // Cancelar anula lo programado y lo moroso; dar de baja una suscripción, solo los ciclos futuros (lo vencido lo decide una persona).
+    const open = input.to === "cancelled" ? ["scheduled", "overdue"] : ["scheduled"];
+    const { data: payments } = await c.service.from("payments").update({ status: "cancelled" } as never).eq("sale_id", c.sale.id).in("status", open).select("id");
     cancelled = (payments ?? []).length;
   }
   await syncPaymentRelativeJobs(c.service, { saleId: c.sale.id });

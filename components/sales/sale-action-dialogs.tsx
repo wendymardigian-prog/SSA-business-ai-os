@@ -58,7 +58,7 @@ export function CancelDialog({ saleId, kind, hasCollected, onClose }: { saleId: 
           <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">
             {isSale
               ? "Cancelar es definitivo: la venta no vuelve a estar activa. Los pagos programados y morosos se anulan y lo ya cobrado se conserva."
-              : "La suscripción pasa a «baja» y no se vuelve a activar."}
+              : "La suscripción pasa a «baja» y no se vuelve a activar. Los cobros programados se anulan; los vencidos quedan para que decidas si cobrarlos o marcarlos incobrables. Lo cobrado se conserva."}
             {isSale && hasCollected && " Como hubo cobros, después registrá el reembolso si corresponde."}
           </p>
           <DialogField label="Motivo">

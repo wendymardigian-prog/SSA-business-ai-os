@@ -460,7 +460,17 @@ export async function cancelSubscription(input: { saleId: string; reason: string
     console.error("[sales] no pude cancelar la suscripción:", error.message);
     return fail2("server", "No pude dar de baja la suscripción");
   }
-  await logAudit({ supabase, workspaceId: workspace.id, entityType: "sale", entityId: sale.id, action: "sale.subscription_cancelled", changes: { status: { old: sale.status, new: "subscription_cancelled" } }, metadata: { reason }, performedBy: user.id });
+  // Los cobros futuros ya programados se anulan; los vencidos quedan para que una persona decida (cobrar o incobrable).
+  const { data: voided, error: voidError } = await service
+    .from("payments")
+    .update({ status: "cancelled", updated_by: user.id } as never)
+    .eq("sale_id", sale.id)
+    .eq("workspace_id", workspace.id)
+    .eq("status", "scheduled")
+    .select("id");
+  if (voidError) console.error("[sales] no pude anular los ciclos programados:", voidError.message);
+  await syncPaymentRelativeJobs(service, { saleId: sale.id });
+  await logAudit({ supabase, workspaceId: workspace.id, entityType: "sale", entityId: sale.id, action: "sale.subscription_cancelled", changes: { status: { old: sale.status, new: "subscription_cancelled" } }, metadata: { reason, payments_cancelled: (voided ?? []).length }, performedBy: user.id });
   revalidatePath(`/dashboard/ventas/${sale.id}`);
   revalidatePath("/dashboard/ventas");
   return { ok: true };
