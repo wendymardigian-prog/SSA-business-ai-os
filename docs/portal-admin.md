@@ -115,7 +115,8 @@ sin contestar).
   se repiten en «Tareas» del drawer. «Marcar asistió» en la lista cierra el pedido abierto de ese alumno
   (`completeTasksFromAutomation` con `contactId`, con los avisos y el `task_completed` de siempre); una asistencia que
   entra por el portal (clic o propia) no lo cierra. La 00553 vincula cada pedido a su clase (`live_session_id/on`,
-  trigger BEFORE INSERT que nunca tumba el alta, solo si la sesión es del mismo negocio) y completó los que ya existían.
+  trigger BEFORE INSERT que nunca tumba el alta, solo si la sesión es del mismo negocio) y completó los que ya existían. Aplicada y
+  registrada el 7/12/2026 UTC (versión `20261207015840`).
 - **Próxima o pasada se decide por la HORA, no por la fecha (27/11/2026)**: una clase está en Próximas hasta que
   termina (`ends_at > ahora`, con la marca «En curso» mientras dura) y recién ahí pasa a Pasadas
   (`lib/program/occurrence-time.ts`). Antes se cortaba por la fecha en UTC y, de noche en América, la clase de hoy
