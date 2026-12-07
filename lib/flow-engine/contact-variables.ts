@@ -49,6 +49,8 @@ export interface ContactVariableSources {
   qualificationSettings?: unknown;
   /** user_id → nombre visible de las personas del equipo (solo las que hacen falta). */
   memberNames?: Readonly<Record<string, string>>;
+  /** La dirección principal de la app (`appUrl()`), para `contact.inbox_link`. Sin ella, el link queda vacío. */
+  appBaseUrl?: string | null;
 }
 
 export interface BuiltContactVariables {
@@ -66,6 +68,7 @@ export const CONTACT_DB_KEYS = [
   "secondary_email",
   "whatsapp",
   "whatsapp_link",
+  "inbox_link",
   "instagram",
   "tiktok",
   "twitter",
@@ -85,6 +88,14 @@ export const CONTACT_DB_KEYS = [
 ] as const;
 
 const s = (v: string | null | undefined): string => (v ?? "").trim();
+
+/** `https://<app>/dashboard/inbox/abrir/<contacto>`, o «» si falta la dirección o el contacto. */
+export function inboxLinkFor(appBaseUrl: string | null | undefined, contactId: string | null | undefined): string {
+  const base = s(appBaseUrl).replace(/\/+$/, "");
+  const id = s(contactId);
+  if (!/^https?:\/\//i.test(base) || !id) return "";
+  return `${base}/dashboard/inbox/abrir/${encodeURIComponent(id)}`;
+}
 
 /** El nombre de un estado tal como se ve, o «» si no tiene (un estado archivado conserva su nombre). */
 function statusText(list: Parameters<typeof findStatus>[0], key: string | null | undefined): string {
@@ -119,6 +130,10 @@ export function buildContactVariables(src: ContactVariableSources): BuiltContact
     // El link para abrir su WhatsApp (`https://wa.me/<dígitos>`): el WhatsApp guardado o, si no hay, el teléfono. Un `@lid`
     // no es un teléfono: sin link.
     whatsapp_link: getDmLink("whatsapp", s(c.whatsapp_phone) || s(c.phone) || null).url ?? "",
+    // El link para el EQUIPO al chat de WhatsApp de este contacto en la bandeja (desde el número del negocio). Apunta
+    // al contacto, no a una conversación: si todavía no hay chat, al tocarlo se abre (`/dashboard/inbox/abrir/<id>`).
+    // Es un link interno: la dirección principal, nunca el dominio de los links de un lead.
+    inbox_link: inboxLinkFor(src.appBaseUrl, c.id),
     instagram: s(c.instagram_username),
     tiktok: s(c.tiktok_username),
     twitter: s(c.twitter_username),

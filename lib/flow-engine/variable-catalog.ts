@@ -33,6 +33,7 @@ export const CONTACT_EXTRA_VARIABLES = [
   "contact.secondary_email",
   "contact.whatsapp",
   "contact.whatsapp_link",
+  "contact.inbox_link",
   "contact.instagram",
   "contact.tiktok",
   "contact.twitter",
