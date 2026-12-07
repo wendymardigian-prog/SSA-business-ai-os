@@ -22,6 +22,7 @@ const TEXT_FIELDS: Array<[string, string]> = [
   ["sale.from_status", "Estado anterior de la venta"],
   ["sale.vendedor_name", "Vendedor"],
   ["sale.setter_name", "Setter"],
+  ["sale.vendedor_whatsapp", "WhatsApp del vendedor"],
   ["sale.utm_source", "UTM source"],
   ["sale.utm_medium", "UTM medium"],
   ["sale.utm_campaign", "UTM campaign"],

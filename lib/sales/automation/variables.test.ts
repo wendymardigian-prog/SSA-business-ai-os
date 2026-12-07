@@ -56,4 +56,11 @@ describe("salesVariables", () => {
       expect(Object.keys(v[group]), key).toContain(name);
     }
   });
+
+  it("sale.vendedor_whatsapp: el número del vendedor, o vacío", () => {
+    expect(salesVariables({ sale, vendedorWhatsapp: "+50600000000" }).sale.vendedor_whatsapp).toBe("+50600000000");
+    expect(salesVariables({ sale, vendedorWhatsapp: null }).sale.vendedor_whatsapp).toBe("");
+    expect(salesVariables({ sale }).sale.vendedor_whatsapp).toBe("");
+    expect(salesVariables({ sale: { ...sale, vendedor_id: null }, vendedorWhatsapp: "+50600000000" }).sale.vendedor_whatsapp).toBe("");
+  });
 });

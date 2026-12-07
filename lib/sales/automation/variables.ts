@@ -4,6 +4,7 @@
  *   {{sale.product_name}} {{sale.variant_name}} {{sale.final_amount}} {{sale.balance}}
  *   {{sale.product_description}} {{sale.variant_description}}   (la descripción de HOY, 00549)
  *   {{sale.status}} {{sale.from_status}} {{sale.vendedor_name}} {{sale.setter_name}}
+ *   {{sale.vendedor_whatsapp}}   (el WhatsApp que el vendedor cargó en Mi cuenta → Perfil, o vacío)
  *   {{sale.utm_source}} {{sale.utm_medium}} {{sale.utm_campaign}} {{sale.utm_content}} {{sale.utm_term}}
  *   {{sale.attribution_type}} {{sale.financing_type}}
  *   {{payment.amount}} {{payment.due_date}} {{payment.days_overdue}} {{payment.delay_days}}
@@ -39,6 +40,7 @@ export const SALES_VARIABLE_KEYS = [
   "sale.financing_type",
   "sale.vendedor_name",
   "sale.setter_name",
+  "sale.vendedor_whatsapp",
   "payment.amount",
   "payment.due_date",
   "payment.days_overdue",
@@ -71,6 +73,8 @@ export interface SalesVariablesInput {
   event?: Record<string, unknown>;
   /** Nombres de las personas del equipo, por id. */
   names?: Record<string, string>;
+  /** El WhatsApp del vendedor de la venta (`profileWhatsapp`, `lib/account/whatsapp.ts`), o null si no lo cargó. */
+  vendedorWhatsapp?: string | null;
   /** El contacto de la venta (para `{{contact.first_name}}` y `{{contact.display_name}}`). */
   contact?: { display_name?: string | null } | null;
   /** La descripción de HOY del producto y de la variante (00549). Sin leerla, vacías. */
@@ -118,6 +122,7 @@ export function salesVariables(input: SalesVariablesInput): SalesVariables {
     financing_type: sale?.financing_type ? FINANCING_TYPE_LABELS[sale.financing_type as FinancingType] ?? "" : "",
     vendedor_name: sale?.vendedor_id ? names[sale.vendedor_id] ?? "" : "",
     setter_name: sale?.setter_id ? names[sale.setter_id] ?? "" : "",
+    vendedor_whatsapp: sale?.vendedor_id ? input.vendedorWhatsapp ?? "" : "",
   };
 
   const paymentVars: Record<string, string> = {
