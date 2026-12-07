@@ -1,5 +1,6 @@
 import type { WizardProduct } from "@/lib/sales/wizard/catalog";
 import type { PaymentMethodDef } from "@/lib/sales/payment-methods";
+import type { SaleCreatedFlow } from "@/lib/sales/wizard/matching-flows";
 
 export interface WizardMember {
   id: string;
@@ -23,6 +24,8 @@ export interface WizardConfig {
   canManageCatalog: boolean;
   /** F74: puede cambiar el afiliado de la venta en el paso 1 (si no, lo ve de solo lectura). */
   canAssignAffiliate?: boolean;
+  /** Los disparadores «Venta creada» publicados (paso 3, «Qué va a pasar»). null = no se pudieron leer. */
+  saleCreatedFlows?: SaleCreatedFlow[] | null;
 }
 
 /** Lo que ya viene resuelto al abrir el asistente desde la ficha del contacto o de una agenda. */

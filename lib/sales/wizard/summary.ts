@@ -15,8 +15,8 @@ export interface SummaryInput {
   finalAmount: number;
   payments: readonly PlannedPayment[];
   todayLocal: string;
-  /** Los flujos publicados que se van a disparar (los calcula quien llama; hasta B4 puede ser vacío). */
-  matchingFlows?: readonly string[];
+  /** Las automatizaciones que se van a disparar (`matching-flows.ts`). null = no se pudieron revisar. */
+  matchingFlows?: readonly string[] | null;
 }
 
 export interface SaleSummary {
@@ -30,7 +30,8 @@ export interface SaleSummary {
   balanced: boolean;
   /** «Guardar» se habilita (suscripción: siempre). */
   canSave: boolean;
-  flows: string[];
+  /** null = no se pudieron revisar (el resumen no dice «ninguna»). */
+  flows: string[] | null;
 }
 
 export function buildSummary(input: SummaryInput): SaleSummary {
@@ -55,6 +56,6 @@ export function buildSummary(input: SummaryInput): SaleSummary {
     balanceLine: balanceLine(input.finalAmount, input.payments, formatMoney),
     balanced: balance.ok,
     canSave: input.payments.length > 0 && (subscription || balance.ok),
-    flows: [...(input.matchingFlows ?? [])],
+    flows: input.matchingFlows === null ? null : [...(input.matchingFlows ?? [])],
   };
 }

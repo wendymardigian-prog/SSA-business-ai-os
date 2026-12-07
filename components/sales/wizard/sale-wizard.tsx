@@ -11,6 +11,7 @@ import { Step3Financing } from "./step3-financing";
 import type { WizardConfig, WizardInitial } from "./types";
 import { activeSalesOfProduct, validateStep1 } from "@/lib/sales/wizard/step1";
 import { checkRows, defaultStep3, paymentsForServer, planFromState, type Step3State } from "@/lib/sales/wizard/step3";
+import { matchingFlowLabels, matchingSaleFlows } from "@/lib/sales/wizard/matching-flows";
 import { buildSummary } from "@/lib/sales/wizard/summary";
 import type { PlannedPayment } from "@/lib/sales/payment-plan";
 import type { WizardVariant } from "@/lib/sales/wizard/catalog";
@@ -94,10 +95,21 @@ export function SaleWizard({ config, initial, onClose }: { config: WizardConfig;
   const step2Ok = variant?.price != null && !!discount?.ok && finalAmount > 0 && (duplicates.length === 0 || duplicateOk);
 
   const check = useMemo(() => checkRows(rows, { saleDate: s1.saleDate, today: config.today, enabledMethods: config.enabledMethods, methods: config.methods }), [rows, s1.saleDate, config.today, config.enabledMethods, config.methods]);
-  const summary = useMemo(
-    () => buildSummary({ financing: s3.financing, finalAmount, payments: rows, todayLocal: config.today, matchingFlows: [] }),
-    [s3.financing, finalAmount, rows, config.today],
-  );
+  const summary = useMemo(() => {
+    const base = buildSummary({ financing: s3.financing, finalAmount, payments: rows, todayLocal: config.today });
+    const flows = config.saleCreatedFlows;
+    if (flows === null) return { ...base, flows: null };
+    const matching = matchingSaleFlows(flows ?? [], {
+      productId: product?.id ?? null,
+      variantId: variant?.id ?? null,
+      financing: s3.financing,
+      finalAmount,
+      saleStatus: base.status,
+      vendedorId: s1.vendedorId ?? null,
+      setterId: s1.setterId ?? null,
+    });
+    return { ...base, flows: matchingFlowLabels(matching) };
+  }, [s3.financing, finalAmount, rows, config.today, config.saleCreatedFlows, product?.id, variant?.id, s1.vendedorId, s1.setterId]);
   const step3Ok = summary.canSave && check.errors.length === 0 && rows.length > 0;
 
   function regenerate(state: Step3State, final = finalAmount) {
