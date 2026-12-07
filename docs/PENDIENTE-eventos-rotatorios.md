@@ -5,6 +5,7 @@ Corrida del 7/12/2026 (rama `feat/eventos-rotatorios`, migración `00557`).
 ## Para probar en vivo
 
 - **Un rotatorio con Google Meet real.** Las pruebas usan Google simulado y los verify-* no conectan Google. Hay que crear un rotatorio con dos personas que tengan Google conectado, reservar desde la página pública y mirar que la reunión y el Meet se creen en el calendario de quien la recibe.
+- **La sección «Reparto» del editor y la página pública de un rotatorio con datos.** En la revisión visual se miraron la lista de eventos, el diálogo «Nuevo evento → Rotatorio», Ajustes y la Agenda (sin errores), pero no había ningún rotatorio en la base y no se creó uno en producción sin pedirlo. La lógica que dibujan está cubierta por las pruebas de punta a punta.
 - **Reagendar con cambio de persona en Google.** Usa el job `rehost` que ya existía (reasignar con reunión nueva); conviene mirar una vez que el evento se mueva de un calendario al otro.
 
 ## Decisiones tomadas en la corrida
