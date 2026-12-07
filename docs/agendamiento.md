@@ -322,6 +322,18 @@ El modal tiene un campo **Ubicación**: un texto libre (oficina, dirección, un 
 - La ubicación elegida va por `p_location_type` / `p_location_text` de `create_booking` (sin migración, sin tocar la función). El job `booking_google_sync` crea el evento en Google con el Meet o con la ubicación escrita, como siempre, y Google manda la invitación al invitado.
 - **Ver y entrar**: después de agendar se abre el panel de la reunión, que muestra «Creando el Meet…» y pregunta cada 2 s (hasta 1 minuto, `getBookingMeetState`, con la sesión) hasta que llega el link. El panel tiene «Unirse a Meet», y el calendario (semana y día), la lista y el tablero un iconito para entrar sin abrir el panel (`MeetJoinLink`). Solo se abre un link `https` (`meetJoinHref`) y solo en una reunión activa (`canJoinMeet`). Sin Meet, las tarjetas del calendario son exactamente las de antes (`calendar-grid.characterization.test.ts`).
 
+## Editar una reunión desde el panel (7/12/2026, sin migración)
+
+Hasta ahora una reunión solo se movía arrastrándola en el calendario (escritorio, vista Calendario) y la ubicación de una reunión con Meet no se podía tocar. Desde el panel:
+
+- **«Cambiar fecha y hora»** (junto a «Cuándo», con `bookings.manage` y la reunión activa: `canEditWhen`). Día, hora y zona (arranca en la de quien mira). Llama a `rescheduleAsHost`, igual que el arrastre: queda «Reagenda», avisa al invitado, mueve el evento de Google y recalcula los recordatorios. Si el horario no está disponible ofrece los próximos libres o «Moverla igual» (`classifyRescheduleError`). La duración se conserva. Una reunión con resultado no cambia de fecha (le borraría el resultado).
+- **«Dónde»**: Google Meet automático u otro link o lugar, en los dos sentidos, en cualquier reunión que no esté cancelada (`canEditLocation`). Las reglas son puras (`lib/scheduling/booking/edit-rules.ts`, `planLocationEdit`) y las aplica `updateBookingLocation`:
+  - Pasar a un link propio le saca el Meet al evento (`conferenceData: null`); volver a Meet le pide uno nuevo (`conferenceData.createRequest`), las dos con `conferenceDataVersion=1` (`updateEvent`, `conference`).
+  - El `requestId` del Meet se arma al encolar (`meetRequestId`), no en el job: los reintentos usan el mismo y nunca se repite el de la creación.
+  - Meet solo si quien atiende puede crearlo (`canHostCreateMeet`, el panel lo sabe por `meetAvailable`). Una reunión pasada desde Google que organiza otra persona no cambia de Meet.
+  - Sin evento en Google todavía, pasar a Meet encola un `create`. El job (`location_changed`) también escribe la ubicación en una reunión pasada desde Google que organiza quien atiende; sin esa marca solo se mueve el horario, como antes.
+  - Un cambio solo del texto de un lugar sigue yendo por el autoguardado (`updateBookingDetails`).
+
 ## Eventos sin calendario ("solo en el sistema", 20/10/2026)
 
 Un evento se puede **activar sin calendario**. Funciona solo dentro del
