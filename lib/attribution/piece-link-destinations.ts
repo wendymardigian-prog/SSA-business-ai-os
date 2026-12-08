@@ -20,6 +20,8 @@ export interface PieceLinkDestination {
   url: string;
   /** Un formulario que no vincula las respuestas con contactos: sin contacto no hay toque y no suma a la pieza. */
   noContact?: boolean;
+  /** El tipo de un formulario (`custom`, `survey`, `contract`): «Elegir del sistema» lo muestra al lado del nombre. */
+  formType?: string;
 }
 
 export interface PieceLinkDestinations {

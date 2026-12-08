@@ -9,8 +9,18 @@ import { VariableMenu, variableName, type VariableOption } from "./variable-menu
 import { bodyToEditorHtml, editorHtmlToBody, normalizeLink } from "@/lib/editor/email-body";
 import { appendQueryParam, cleanParamName, insertAt } from "@/lib/editor/link-params";
 import { Tip } from "@/components/ui/tooltip";
-import { ensureSystemLinkTargets, knownSystemLinkTargets, SystemLinkPicker, type SystemLinkPick } from "./system-link-picker";
-import { describeSystemLink, formLinkHref, publicFormSlug, type EventPrefillField, type SystemLinkForm, type SystemLinkTargets } from "@/lib/editor/system-links";
+import { SystemLinkPicker, useSystemLinkTargets, type SystemLinkPick } from "./system-link-picker";
+import { SystemLinksSummary } from "./system-links-summary";
+import { replaceSystemLinkText, systemLinkRanges } from "./system-link-ranges";
+import {
+  describeSystemLink,
+  formLinkHref,
+  publicFormSlug,
+  systemLinksInHtml,
+  type EventPrefillField,
+  type SystemLinkForm,
+  type SystemLinkTargets,
+} from "@/lib/editor/system-links";
 
 /**
  * Editor de texto con formato para el cuerpo de un email (y, mas adelante, el
@@ -173,6 +183,11 @@ export function RichTextEditor({
     editor?.setEditable(!disabled, false);
   }, [disabled, editor]);
 
+  // «Links de este mensaje» (solo donde se ofrece «Elegir del sistema»): la lista de formularios se pide si hay links.
+  const linkTargets = useSystemLinkTargets(!!systemLinks && /href=|form_link\./.test(value));
+  // La barra deja acá cómo abrir «Elegir del sistema» sobre el link seleccionado (lo usa «Elegir otro» de la lista).
+  const toolbarControl = useRef<ToolbarControl | null>(null);
+
   if (!editor) {
     return <div className="rounded-lg border border-input bg-background" style={{ minHeight: minHeight + 40 }} aria-busy="true" />;
   }
@@ -181,9 +196,35 @@ export function RichTextEditor({
     insertText: (text) => editor.chain().focus().insertContent(text).run(),
   };
 
+  const summaryLinks = systemLinks ? systemLinksInHtml(editor.getHTML(), linkTargets) : [];
+  /** El rango en el documento del link número `index` de la lista (mismo orden y mismo filtro que `systemLinksInHtml`). */
+  const summaryRange = (index: number) => systemLinkRanges(editor, linkTargets)[index] ?? null;
+  const useCurrentName = (index: number) => {
+    const range = summaryRange(index);
+    const name = summaryLinks[index]?.description.form?.name;
+    if (!range || !name) return;
+    replaceSystemLinkText(editor, range, name);
+  };
+  const pickOther = (index: number) => {
+    const range = summaryRange(index);
+    if (!range) return;
+    editor.chain().focus().setTextSelection({ from: range.from, to: range.to }).run();
+    toolbarControl.current?.openPicker();
+  };
+
   return (
     <div className="rounded-lg border border-input bg-background focus-within:ring-2 focus-within:ring-ring">
-      <Toolbar editor={editor} variables={variables} disabled={disabled} extra={extraToolbar?.(api)} underline={underline} emoji={emoji} systemLinks={systemLinks} />
+      <Toolbar
+        editor={editor}
+        variables={variables}
+        disabled={disabled}
+        extra={extraToolbar?.(api)}
+        underline={underline}
+        emoji={emoji}
+        systemLinks={systemLinks}
+        linkTargets={linkTargets}
+        controlRef={toolbarControl}
+      />
       <div
         className={`px-3 py-2 text-sm [&_.rich-text-body_h1]:mb-2 [&_.rich-text-body_h1]:text-xl [&_.rich-text-body_h1]:font-bold [&_.rich-text-body_h2]:mb-2 [&_.rich-text-body_h2]:text-lg [&_.rich-text-body_h2]:font-bold [&_.rich-text-body_h3]:mb-1.5 [&_.rich-text-body_h3]:text-base [&_.rich-text-body_h3]:font-bold [&_.rich-text-body_p]:mb-2 [&_.rich-text-body_ul]:mb-2 [&_.rich-text-body_ul]:list-disc [&_.rich-text-body_ul]:pl-6 [&_.rich-text-body_ol]:mb-2 [&_.rich-text-body_ol]:list-decimal [&_.rich-text-body_ol]:pl-6 [&_.rich-text-body_a]:text-blue-600 [&_.rich-text-body_a]:underline [&_[data-variable]]:rounded [&_[data-variable]]:bg-muted [&_[data-variable]]:px-1 [&_[data-variable]]:font-mono [&_[data-variable]]:text-xs ${
           disabled ? "opacity-70" : ""
@@ -191,8 +232,18 @@ export function RichTextEditor({
       >
         <EditorContent editor={editor} />
       </div>
+      {summaryLinks.length > 0 && (
+        <div className="border-t border-input px-2 pb-2">
+          <SystemLinksSummary links={summaryLinks} mode="html" disabled={disabled} onUseCurrentName={useCurrentName} onPickOther={pickOther} />
+        </div>
+      )}
     </div>
   );
+}
+
+
+interface ToolbarControl {
+  openPicker: () => void;
 }
 
 function ToolButton({
@@ -236,6 +287,8 @@ function Toolbar({
   underline,
   emoji,
   systemLinks,
+  linkTargets,
+  controlRef,
 }: {
   editor: Editor;
   variables?: readonly VariableOption[];
@@ -244,6 +297,10 @@ function Toolbar({
   underline: boolean;
   emoji: boolean;
   systemLinks?: { eventFields: readonly EventPrefillField[] };
+  /** La lista de formularios y agendas, para nombrar el destino con el nombre de hoy (null mientras no está). */
+  linkTargets: SystemLinkTargets | null;
+  /** Donde la barra deja `openPicker`, para que la lista de links pida «Elegir otro». */
+  controlRef: { current: ToolbarControl | null };
 }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkValue, setLinkValue] = useState("");
@@ -322,24 +379,24 @@ function Toolbar({
     setLinkOpen(false);
   };
 
-  const linkDescription = linkOpen && linkValue ? describeSystemLink(linkValue, knownSystemLinkTargets()) : null;
+  // El destino con el nombre de HOY: la lista la pide el editor cuando el mensaje tiene links (`useSystemLinkTargets`).
+  const linkDescription = linkOpen && linkValue ? describeSystemLink(linkValue, linkTargets) : null;
 
   // Un link PÚBLICO a un formulario de este negocio pegado a mano (`…/f/<slug>`): no sabe quién es la persona. Se avisa y
-  // se ofrece cambiarlo por el link personal. La lista de formularios se pide una sola vez por página.
+  // se ofrece cambiarlo por el link personal.
   const pastedFormSlug = linkOpen && systemLinks ? publicFormSlug(linkValue) : null;
-  const [formTargets, setFormTargets] = useState<SystemLinkTargets | null>(() => knownSystemLinkTargets());
-  const needsTargets = pastedFormSlug !== null && formTargets === null;
+  const publicForm = pastedFormSlug ? (linkTargets?.forms.find((f) => f.slug.toLowerCase() === pastedFormSlug) ?? null) : null;
+
+  // «Elegir otro» desde la lista de links: abre el enlace seleccionado con el selector a la vista.
   useEffect(() => {
-    if (!needsTargets) return;
-    let alive = true;
-    void ensureSystemLinkTargets().then((targets) => {
-      if (alive && targets) setFormTargets(targets);
-    });
-    return () => {
-      alive = false;
+    controlRef.current = {
+      openPicker: () => {
+        if (!systemLinks || disabled) return;
+        openLink();
+        setPickerOpen(true);
+      },
     };
-  }, [needsTargets]);
-  const publicForm = pastedFormSlug ? (formTargets?.forms.find((f) => f.slug.toLowerCase() === pastedFormSlug) ?? null) : null;
+  });
 
   const applyPersonalLink = (form: SystemLinkForm) => {
     setLinkValue(formLinkHref(form.slug));
@@ -527,9 +584,19 @@ function Toolbar({
               </p>
             </div>
           )}
-          {linkDescription && (
+          {linkDescription && !linkDescription.missing && (
             <p className="w-full text-xs text-muted-foreground">
               Destino: <span className="font-medium text-foreground">{linkDescription.label}</span>
+            </p>
+          )}
+          {linkDescription?.missing && (
+            <p role="status" className="w-full text-xs text-destructive">
+              Destino: <span className="font-medium">{linkDescription.label}</span>. Este link no va a funcionar.{" "}
+              {systemLinks && (
+                <button type="button" onClick={() => setPickerOpen(true)} className="font-medium underline">
+                  Elegir otro
+                </button>
+              )}
             </p>
           )}
           {publicForm && (

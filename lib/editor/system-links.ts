@@ -5,6 +5,8 @@
  *
  * Módulo PURO: lo usan el editor (navegador) y la validación al publicar (servidor).
  */
+import { slugify } from "@/lib/scheduling/slug";
+
 // Las mismas reglas que `lib/forms/link-variables.ts` (no se importa: la plantilla de estudiantes no tiene Formularios).
 function formLinkVariable(slug: string): string {
   return `form_link.${slug.toLowerCase().replace(/-/g, "_")}`;
@@ -16,6 +18,27 @@ function slugFromToken(token: string): string {
 export interface SystemLinkForm {
   name: string;
   slug: string;
+  /** `forms.type` (`custom`, `survey`, `contract`). Sin él, se nombra como formulario. */
+  type?: string;
+}
+
+/** Cómo se nombra el tipo en una frase: «al contrato», «a la encuesta», «al formulario». */
+function formKindPhrase(type: string | undefined): string {
+  if (type === "contract") return "al contrato";
+  if (type === "survey") return "a la encuesta";
+  return "al formulario";
+}
+
+/** El tipo para mostrar al lado del nombre (en el selector y en la lista de links). */
+export function formKindLabel(type: string | undefined): string {
+  if (type === "contract") return "Contrato";
+  if (type === "survey") return "Encuesta";
+  return "Formulario";
+}
+
+/** «Link personal al contrato «Nombre»»: con el nombre de HOY, nunca con el código del link. */
+export function formLinkLabel(form: SystemLinkForm): string {
+  return `Link personal ${formKindPhrase(form.type)} «${form.name}»`;
 }
 
 export interface SystemLinkEvent {
@@ -58,6 +81,15 @@ const FORM_LINK_ONLY = /^\{\{\s*form_link\.([a-z0-9_]+)\s*\}\}$/i;
 export interface SystemLinkDescription {
   kind: "form" | "event";
   label: string;
+  /** El formulario o contrato de hoy (con su nombre actual), si se encontró. */
+  form?: SystemLinkForm;
+  /** El slug del link (`form_link.<slug>`), para comparar con el texto del enlace. */
+  slug?: string;
+  /**
+   * Con la lista cargada, el formulario no está entre los publicados: se despublicó, se archivó o le cambiaron el link.
+   * Sin la lista no se sabe, y queda en false.
+   */
+  missing?: boolean;
 }
 
 /** Cómo se lee un enlace del sistema en el editor, o null si es una dirección cualquiera. */
@@ -67,7 +99,11 @@ export function describeSystemLink(href: string, targets?: SystemLinkTargets | n
   if (form) {
     const slug = slugFromToken(form[1]);
     const found = targets?.forms.find((f) => f.slug.toLowerCase() === slug);
-    return { kind: "form", label: found ? `Link personal a «${found.name}»` : `Link personal al formulario «${slug}»` };
+    if (found) return { kind: "form", label: formLinkLabel(found), form: found, slug };
+    if (targets) {
+      return { kind: "form", label: `Un formulario o contrato que ya no está publicado o cambió de link («${slug}»)`, slug, missing: true };
+    }
+    return { kind: "form", label: `Link personal al formulario «${slug}»`, slug };
   }
   if (targets) {
     const base = value.split("?")[0];
@@ -75,6 +111,62 @@ export function describeSystemLink(href: string, targets?: SystemLinkTargets | n
     if (event) return { kind: "event", label: `Agenda «${event.label}»` };
   }
   return null;
+}
+
+/**
+ * ¿El texto del enlace parece el nombre que tenía el formulario cuando se armó su link? El link de un formulario sale de
+ * su nombre al crearlo (`slugFromName` + `nextSlug` en `lib/forms/list.ts`: el nombre pasado a slug, hasta 60, y quizás
+ * `-2`, `-3`…). Si el texto da ese mismo slug y no es el nombre de hoy, casi seguro es el nombre viejo.
+ */
+export function looksLikePreviousName(text: string, slug: string, currentName: string): boolean {
+  const clean = text.trim();
+  if (!clean || clean === currentName.trim()) return false;
+  const base = slugify(clean).slice(0, 60).replace(/-+$/, "");
+  if (base.length < 3) return false;
+  const target = slug.toLowerCase();
+  // Un slug solo tiene letras, números y guiones: no hace falta escapar nada para la expresión.
+  return target === base || new RegExp(`^${base}-\\d+$`).test(target);
+}
+
+export interface SystemLinkInContent {
+  /** El texto que lee la persona (en un mensaje de texto, el token mismo). */
+  text: string;
+  href: string;
+  description: SystemLinkDescription;
+  /** El texto del enlace es distinto del nombre de hoy (se ofrece «Usar el nombre actual»). */
+  differsFromName: boolean;
+  /** Y además parece el nombre que tenía antes. */
+  looksLikeOldName: boolean;
+}
+
+/** Los enlaces del sistema (formularios, contratos y agendas) de un HTML, en orden y con su destino de hoy. */
+export function systemLinksInHtml(html: string, targets?: SystemLinkTargets | null): SystemLinkInContent[] {
+  const out: SystemLinkInContent[] = [];
+  for (const match of html.matchAll(ANCHOR)) {
+    const href = decodeEntities(match[2].trim());
+    const description = describeSystemLink(href, targets);
+    if (!description) continue;
+    const text = plain(match[3]) || href;
+    const name = description.form?.name ?? null;
+    const differsFromName = name !== null && text.trim() !== name.trim();
+    const looksLikeOldName = differsFromName && description.slug !== undefined && name !== null && looksLikePreviousName(text, description.slug, name);
+    out.push({ text, href, description, differsFromName, looksLikeOldName });
+  }
+  return out;
+}
+
+/** Los links personales (`{{form_link…}}`) de un mensaje de texto, sin repetir, con su destino de hoy. */
+export function systemLinksInText(text: string, targets?: SystemLinkTargets | null): SystemLinkInContent[] {
+  const out: SystemLinkInContent[] = [];
+  const seen = new Set<string>();
+  for (const match of text.matchAll(FORM_LINK_ANYWHERE)) {
+    const token = `{{form_link.${match[1].toLowerCase()}}}`;
+    if (seen.has(token)) continue;
+    seen.add(token);
+    const description = describeSystemLink(token, targets);
+    if (description) out.push({ text: token, href: token, description, differsFromName: false, looksLikeOldName: false });
+  }
+  return out;
 }
 
 const PUBLIC_FORM_PATH = /^\/f\/([a-z0-9][a-z0-9-]*)\/?$/i;
@@ -126,7 +218,17 @@ export interface LinkProblem {
 }
 
 function plain(html: string): string {
-  return html.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+  return decodeEntities(html.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
+}
+
+function decodeEntities(value: string): string {
+  return value
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&");
 }
 
 /**

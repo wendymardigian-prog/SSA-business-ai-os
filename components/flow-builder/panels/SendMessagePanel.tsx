@@ -1,6 +1,7 @@
 "use client";
 
 import { InsertSystemLinkButton } from "@/components/editor/system-link-picker";
+import { TextSystemLinks } from "@/components/editor/system-links-summary";
 import { useCallback, useId, useRef, useState } from "react";
 import { Plus, X, GripVertical, Image, Type, MousePointer, MessageCircle, LayoutGrid, ChevronDown, ChevronRight, Link2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -486,6 +487,7 @@ function MessageEditor({
                 rows={3}
                 className="w-full resize-none rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-disabled-foreground focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
+              <TextSystemLinks text={message.text || ""} />
               {availableVariables && availableVariables.length > 0 ? (
                 <VariableChips
                   variables={availableVariables}
