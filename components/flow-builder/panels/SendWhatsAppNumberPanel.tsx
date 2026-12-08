@@ -1,6 +1,7 @@
 "use client";
 
 import { InsertSystemLinkButton } from "@/components/editor/system-link-picker";
+import { TextSystemLinks } from "@/components/editor/system-links-summary";
 import { insertAtField } from "@/lib/editor/insert-at-field";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -114,6 +115,7 @@ export function SendWhatsAppNumberPanel({
         </div>
         <textarea id="wa-text" rows={4} value={data.text ?? ""} onFocus={() => setTarget("text")} onChange={(e) => set({ text: e.target.value })} placeholder="Nuevo lead: {{webhook.payload.nombre}}" className={inputClass} /> {/* @plantilla-quitar(webhooks) */}
         {/* @plantilla-sin(webhooks): <textarea id="wa-text" rows={4} value={data.text ?? ""} onFocus={() => setTarget("text")} onChange={(e) => set({ text: e.target.value })} placeholder="Nuevo lead: {{contact.first_name}}" className={inputClass} /> */}
+        <TextSystemLinks text={data.text ?? ""} />
         <p className="mt-1.5 text-xs text-muted-foreground">Podés usar variables. Si el número es de un contacto marcado «no contactar», no se manda.</p>
       </div>
 

@@ -20,7 +20,7 @@ export async function loadSystemLinkTargets(): Promise<{ ok: true; targets: Syst
   try {
     const destinations = await loadLinkDestinations(ctx);
     const forms = destinations.forms
-      .map((f) => ({ name: f.label, slug: decodeURIComponent(f.url.split("/f/")[1]?.split(/[?#]/)[0] ?? "") }))
+      .map((f) => ({ name: f.label, slug: decodeURIComponent(f.url.split("/f/")[1]?.split(/[?#]/)[0] ?? ""), ...(f.formType ? { type: f.formType } : {}) }))
       .filter((f) => f.slug.length > 0);
     const events = destinations.events.map((e) => ({ label: e.label, url: e.url }));
     return { ok: true, targets: { forms, events } };

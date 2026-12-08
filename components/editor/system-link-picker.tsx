@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, FileText, Link2, Loader2, Search } from "lucide-react";
 import { loadSystemLinkTargets } from "@/lib/actions/system-links";
-import { eventLinkHref, formLinkHref, type EventPrefillField, type SystemLinkTargets } from "@/lib/editor/system-links";
+import { eventLinkHref, formKindLabel, formLinkHref, formLinkLabel, type EventPrefillField, type SystemLinkTargets } from "@/lib/editor/system-links";
 
 /**
  * «Elegir del sistema»: un formulario o contrato publicado (su link PERSONAL) o una agenda (su link para reservar), para
@@ -36,6 +36,25 @@ export async function ensureSystemLinkTargets(): Promise<SystemLinkTargets | nul
   if (!result.ok) return null;
   lastTargets = result.targets;
   return result.targets;
+}
+
+/**
+ * La lista de formularios, contratos y agendas para NOMBRAR los links que ya están en un mensaje (con el nombre de hoy,
+ * no el código del link). Se pide solo si `enabled`, una sola vez por página; mientras tanto (o si falla), null.
+ */
+export function useSystemLinkTargets(enabled: boolean): SystemLinkTargets | null {
+  const [targets, setTargets] = useState<SystemLinkTargets | null>(() => lastTargets);
+  useEffect(() => {
+    if (!enabled || targets) return;
+    let alive = true;
+    void ensureSystemLinkTargets().then((loaded) => {
+      if (alive && loaded) setTargets(loaded);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [enabled, targets]);
+  return targets;
 }
 
 export interface SystemLinkPick {
@@ -130,11 +149,12 @@ export function SystemLinkPicker({
                   <li key={f.slug}>
                     <button
                       type="button"
-                      onClick={() => onPick({ href: formLinkHref(f.slug), text: f.name, label: `Link personal a «${f.name}»` })}
+                      onClick={() => onPick({ href: formLinkHref(f.slug), text: f.name, label: formLinkLabel(f) })}
                       className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent"
                     >
                       <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                      <span className="min-w-0 truncate">{f.name}</span>
+                      <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                      <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{formKindLabel(f.type)}</span>
                     </button>
                   </li>
                 ))}

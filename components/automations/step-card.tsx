@@ -17,6 +17,7 @@ import { FieldEmojiButton } from "@/components/ui/emoji-picker";
 import { REQUIREMENT_INFO, missingFor, requirementsOfNode } from "@/lib/flow-engine/node-requirements";
 import { RichTextEditor } from "@/components/editor/rich-text-editor";
 import { InsertSystemLinkButton } from "@/components/editor/system-link-picker";
+import { TextSystemLinks } from "@/components/editor/system-links-summary";
 import { insertAtField } from "@/lib/editor/insert-at-field";
 import { actionProblem, describeAction, emailRecipientsFor, kindOfStep, type EmailRecipient } from "@/lib/automations/step-catalog";
 import { canDuplicate, canMove, duplicateStep, moveStep, patchStepData, removeStep } from "@/lib/automations/step-tree-edit";
@@ -237,6 +238,7 @@ function MessageEditor({ name, step, patch, disabled }: EditorProps) {
           onChange={(e) => patch({ messages: [{ ...first, text: e.target.value }, ...messages.slice(1)] })}
           className={textareaClass}
         />
+        <TextSystemLinks text={text} />
       </div>
       <label className="flex items-center gap-2 text-xs">
         <input type="checkbox" checked={d.onlyIfPhone === true} disabled={disabled} onChange={(e) => patch({ onlyIfPhone: e.target.checked })} />

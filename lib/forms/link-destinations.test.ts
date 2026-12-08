@@ -18,7 +18,7 @@ const form = (over: Record<string, unknown> = {}) => ({
 
 describe("buildFormDestinations", () => {
   it("arma el link público con el dominio del negocio", () => {
-    expect(buildFormDestinations([form()], BASE)).toEqual([{ kind: "form", id: "f-1", label: "Aplicación", url: `${BASE}/f/aplicacion` }]);
+    expect(buildFormDestinations([form()], BASE)).toEqual([{ kind: "form", id: "f-1", label: "Aplicación", url: `${BASE}/f/aplicacion`, formType: "custom" }]);
   });
 
   it("un fin de día no tiene página pública: queda afuera", () => {

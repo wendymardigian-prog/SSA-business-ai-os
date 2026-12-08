@@ -33,6 +33,7 @@ export function buildFormDestinations(rows: FormDestinationRow[], base: string):
       id: f.id,
       label: f.name?.trim() || "Formulario sin nombre",
       url: formPublicUrl(base, f.slug.trim()),
+      formType: f.type,
       ...(linksContacts(f.contact_config) ? {} : { noContact: true }),
     }));
 }
