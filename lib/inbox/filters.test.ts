@@ -46,7 +46,7 @@ describe("countActiveFilters", () => {
       search: "ana",
       platforms: ["whatsapp"],
       tagIds: ["a"],
-      assignment: ASSIGNMENT_UNASSIGNED,
+      assignment: [ASSIGNMENT_UNASSIGNED],
       datePreset: "7d",
     });
     expect(countActiveFilters(f)).toBe(5);
@@ -63,7 +63,7 @@ describe("needsServerToFilter", () => {
   });
 
   it("la asignacion tampoco: depende del setter y del vendedor", () => {
-    expect(needsServerToFilter(filtros({ assignment: ASSIGNMENT_UNASSIGNED }))).toBe(true);
+    expect(needsServerToFilter(filtros({ assignment: [ASSIGNMENT_UNASSIGNED] }))).toBe(true);
   });
 });
 

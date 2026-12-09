@@ -6,6 +6,7 @@ import { BadgeCheck, BadgeX, ExternalLink, HeartHandshake, HeartOff, Loader2, Mo
 import { cn } from "@/lib/utils";
 import type { RowAction } from "@/lib/inbox/row-actions";
 import { Tip } from "@/components/ui/tooltip";
+import { useReturnTo } from "@/components/ui/return-link";
 
 /**
  * El "⋯" de una fila de la lista de chats. Lo que va adentro lo decide
@@ -37,6 +38,8 @@ export function ConversationRowMenu({
   pending: boolean;
   onAction: (action: Exclude<RowAction, "openContact">) => void;
 }) {
+  // Lo que se abre desde acá vuelve acá (`?volver=`).
+  const withReturn = useReturnTo();
   const menuId = useId();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -113,7 +116,7 @@ export function ConversationRowMenu({
                 <Link
                   key={action}
                   role="menuitem"
-                  href={`/dashboard/contacts/${contactId}`}
+                  href={withReturn(`/dashboard/contacts/${contactId}`)}
                   onClick={() => setOpen(false)}
                   className={cn(itemClass, "border-t border-border")}
                 >

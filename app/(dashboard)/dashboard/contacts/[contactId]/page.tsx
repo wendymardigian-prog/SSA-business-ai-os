@@ -76,6 +76,7 @@ import { describePaymentHealth } from "@/lib/sales/payment-health"; // @plantill
 import { getPermissionContext } from "@/lib/auth/guards";
 import { loadContactCalls } from "@/lib/calls/contact-section"; // @plantilla-quitar(llamadas)
 import { PageHeader } from "@/components/page-header";
+import { ReturnLink } from "@/components/ui/return-link";
 import { resolveViewerTimezone } from "@/lib/user-timezone";
 import { isModuleEnabled } from "@/lib/services/module"; // @plantilla-quitar(servicios)
 import { loadContactServices } from "@/lib/services/screens/load-services"; // @plantilla-quitar(servicios)
@@ -494,13 +495,13 @@ export default async function ContactDetailPage({
         route="/dashboard/contacts/[contactId]"
         title={contact.display_name ?? "Sin nombre"}
         backHref={
-          <Link
-            href="/dashboard/contacts"
-            aria-label="Volver a contactos"
+          <ReturnLink
+            fallback="/dashboard/contacts"
+            aria-label="Volver"
             className="-ml-1 flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" />
-          </Link>
+          </ReturnLink>
         }
       />
       <header className="border-b border-border px-4 py-4 md:px-8">

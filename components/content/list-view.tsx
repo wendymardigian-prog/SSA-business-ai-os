@@ -4,7 +4,9 @@ import { useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ExpandableSearch } from "@/components/ui/expandable-search";
 import { STATUS_LABELS } from "@/lib/content/status";
-import { applyContentFilters, type ContentFilters, type FilterablePost } from "@/lib/content/filters";
+import { applyContentFilters, NO_RESPONSIBLE, type ContentFilters, type FilterablePost } from "@/lib/content/filters";
+import { MultiFilterField } from "@/components/ui/multi-filter-field";
+import { csvParamValue } from "@/lib/url-params";
 import { FilterMenu } from "@/components/ui/filter-menu";
 import type { ContentPostStatus } from "@/lib/types/database";
 import type { TaxonomyTag } from "@/lib/content/taxonomy";
@@ -212,7 +214,11 @@ export function ContentListFilters({
   }
 
   const responsible = filters.responsible ?? [];
-  const active = [filters.status, filters.author, filters.month, showPaid ? filters.paid : undefined].filter(Boolean).length + (responsible.length > 0 ? 1 : 0);
+  const active =
+    [filters.month, showPaid ? filters.paid : undefined].filter(Boolean).length +
+    (filters.statuses.length > 0 ? 1 : 0) +
+    (filters.authors.length > 0 ? 1 : 0) +
+    (responsible.length > 0 ? 1 : 0);
 
   return (
     <div className="flex shrink-0 items-center gap-2">
@@ -269,23 +275,18 @@ export function ContentListFilterFields({
   onClear: () => void;
 }) {
   const responsible = filters.responsible ?? [];
+  // Los de varias opciones se escriben con comas (`?estado=a,b`); vacio borra el filtro.
+  const setList = (key: string, values: string[]) => onSet(key, csvParamValue(values) ?? "");
+  const people = authors.map((a) => ({ value: a.id, label: a.name }));
   return (
     <div className="space-y-3 p-2">
-      <Select
+      <MultiFilterField
         label="Estado"
-        value={filters.status ?? ""}
-        onChange={(v) => onSet("estado", v)}
-        options={(Object.keys(STATUS_LABELS) as ContentPostStatus[]).map((s) => ({
-          value: s,
-          label: STATUS_LABELS[s],
-        }))}
+        options={(Object.keys(STATUS_LABELS) as ContentPostStatus[]).map((s) => ({ value: s, label: STATUS_LABELS[s] }))}
+        selected={filters.statuses}
+        onChange={(v) => setList("estado", v)}
       />
-      <Select
-        label="Autor"
-        value={filters.author ?? ""}
-        onChange={(v) => onSet("autor", v)}
-        options={authors.map((a) => ({ value: a.id, label: a.name }))}
-      />
+      <MultiFilterField label="Autor" options={people} selected={filters.authors} onChange={(v) => setList("autor", v)} />
       <Select
         label="Mes"
         value={filters.month ?? ""}
@@ -303,18 +304,13 @@ export function ContentListFilterFields({
           ]}
         />
       )}
-      <fieldset>
-        <legend className="mb-1 text-xs font-medium text-muted-foreground">Responsable</legend>
-        <div className="max-h-40 overflow-y-auto rounded-lg border border-input p-1">
-          {authors.map((a) => (
-            <label key={a.id} className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-[13px] hover:bg-accent">
-              <input type="checkbox" checked={responsible.includes(a.id)} onChange={() => onSet("responsable", (responsible.includes(a.id) ? responsible.filter((r) => r !== a.id) : [...responsible, a.id]).join(","))} />
-              <span className="truncate">{a.name}</span>
-            </label>
-          ))}
-          {authors.length === 0 && <p className="px-1.5 py-1 text-[13px] text-muted-foreground">Todavía no hay personas.</p>}
-        </div>
-      </fieldset>
+      {/* «Sin responsable» es una opción más: se combina con personas («de esta persona o sin nadie»). */}
+      <MultiFilterField
+        label="Responsable"
+        options={[{ value: NO_RESPONSIBLE, label: "Sin responsable" }, ...people]}
+        selected={responsible}
+        onChange={(v) => setList("responsable", v)}
+      />
       {active > 0 && (
         <button type="button" onClick={onClear} className="h-8 w-full rounded-lg border border-border text-sm hover:bg-accent">
           Limpiar filtros

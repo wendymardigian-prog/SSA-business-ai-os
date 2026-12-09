@@ -47,6 +47,7 @@ import type { WizardConfig, WizardInitial } from "@/components/sales/wizard/type
 import { StatusChip as SaleStatusChip } from "@/components/sales/sales-list"; // @plantilla-quitar(ventas)
 import { formatMoney } from "@/lib/shared/format";
 import { DeleteButton } from "@/components/trash/delete-dialog";
+import { useReturnTo } from "@/components/ui/return-link";
 
 export interface BookingDetailData {
   id: string;
@@ -265,6 +266,8 @@ export function BookingDetailPanel({
   hostOptions: Array<{ userId: string; label: string; hasGoogle: boolean; canRecreate: boolean }>;
   onClose: () => void;
 }) {
+  // Lo que se abre desde acá vuelve acá (`?volver=`).
+  const withReturn = useReturnTo();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [cancelFor, setCancelFor] = useState<BookingStatus | null>(null);
@@ -762,7 +765,7 @@ export function BookingDetailPanel({
               </Tip>
             )}
             <Tip content="Abre la ficha del contacto: sus datos, notas, conversaciones e historial.">
-              <Link href={`/dashboard/contacts/${booking.contactId}`} className="rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-muted">
+              <Link href={withReturn(`/dashboard/contacts/${booking.contactId}`)} className="rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-muted">
                 Ver contacto
               </Link>
             </Tip>
@@ -1026,7 +1029,7 @@ export function BookingDetailPanel({
                 <ul className="divide-y divide-border text-sm">
                   {booking.sales.map((s) => (
                     <li key={s.id}>
-                      <Link href={`/dashboard/ventas/${s.id}`} className="flex flex-wrap items-center gap-2 py-1.5 hover:underline">
+                      <Link href={withReturn(`/dashboard/ventas/${s.id}`)} className="flex flex-wrap items-center gap-2 py-1.5 hover:underline">
                         <span className="min-w-0 flex-1 truncate font-medium">{s.product}</span>
                         <span className="tabular-nums text-xs">{formatMoney(s.finalAmount)}</span>
                         <SaleStatusChip status={s.status} />

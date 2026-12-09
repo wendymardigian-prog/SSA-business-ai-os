@@ -42,6 +42,7 @@ import { accountToShow, type InboxAccountsInfo } from "@/lib/inbox/accounts";
 import { useViewerTimezone } from "@/components/dashboard-chrome";
 import type { Database, LeadTemperature, Platform } from "@/lib/types/database";
 import { Tip } from "@/components/ui/tooltip";
+import { useReturnTo } from "@/components/ui/return-link";
 
 /**
  * El panel del contacto en la bandeja (Bloque 2c, §8).
@@ -125,6 +126,8 @@ export function ContactPanel({
   /** Cambia cuando algo de afuera del panel editó el contacto (guardar un dato desde un mensaje): vuelve a leer. */
   refreshKey?: number;
 }) {
+  // Lo que se abre desde acá vuelve acá (`?volver=`).
+  const withReturn = useReturnTo();
   const [loadedDetails, setDetails] = useState<ContactDetails | null>(null);
   const [loading, setLoading] = useState(false);
   // Cargar y no encontrar no son lo mismo que fallar. Sin esto, un error de
@@ -203,7 +206,7 @@ export function ContactPanel({
           {details && (
             <Tip asChild content="Abrir la ficha completa">
               <Link
-                href={`/dashboard/contacts/${details.contact.id}`}
+                href={withReturn(`/dashboard/contacts/${details.contact.id}`)}
                 aria-label="Abrir la ficha completa"
                 className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
               >

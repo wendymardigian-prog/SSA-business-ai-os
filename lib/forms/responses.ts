@@ -9,6 +9,7 @@ import type { FormField, FormType } from "./fields";
 import { readDashboardPeriod, type PeriodFilter } from "@/lib/dashboards/period-filter";
 import type { PeriodPreset } from "@/lib/dashboards/period";
 import { RESPONSE_DIMENSIONS, NO_VALUE, type DimensionFilters, type ResponseDimension } from "./response-index";
+import { csvListParam, type SearchParamValue } from "@/lib/url-params";
 
 export type SubmissionStatus = "received" | "no_contact" | "spam";
 
@@ -129,7 +130,8 @@ export interface ResponseFilters {
   /** Días civiles de los links viejos (`desde`/`hasta`, AAAA-MM-DD). Valen solo si el período no es un rango. */
   from?: string | null;
   to?: string | null;
-  status?: SubmissionStatus | "all" | null;
+  /** Las de CUALQUIERA de estos estados (`?estado=a,b`). Vacío o ausente = todas. */
+  statuses?: SubmissionStatus[];
   contact?: "with" | "without" | "all" | null;
   /** Lo buscado. */
   q?: string;
@@ -143,7 +145,19 @@ export interface ResponseFilters {
 /** Respuestas arranca mostrando todo: un formulario de una clase vive pocas semanas, y 30 días escondería lo viejo sin avisar. */
 export const RESPONSES_DEFAULT_PERIOD: PeriodPreset = "historico";
 
-const STATUSES = new Set<string>(["received", "no_contact", "spam"]);
+/** Los estados que se filtran, en el orden del menú. */
+export const SUBMISSION_STATUSES: readonly SubmissionStatus[] = ["received", "no_contact", "spam"];
+
+/**
+ * `?estado=incompletas` no es un estado de una respuesta: abre otra lista (lo que se completó sin enviar, 00541) y no se
+ * combina con los demás. Solo vale sola; mezclada con otros, se descarta y quedan los otros.
+ */
+export const INCOMPLETE_STATUS_PARAM = "incompletas";
+
+export function isIncompleteView(value: SearchParamValue): boolean {
+  const values = csvListParam(value);
+  return values.length === 1 && values[0] === INCOMPLETE_STATUS_PARAM;
+}
 const MAX_SEARCH = 100;
 const MAX_VALUES = 30;
 const MAX_VALUE_LENGTH = 200;
@@ -177,7 +191,9 @@ export function parseResponseFilters(params: Record<string, string | string[] | 
     const v = one(k);
     return v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
   };
-  const status = one("estado");
+  // Varios estados a la vez (con comas o repetido; un link viejo con uno solo es una lista de uno). Lo inventado se descarta.
+  const estados = csvListParam(params.estado);
+  const statuses = SUBMISSION_STATUSES.filter((s) => estados.includes(s));
   const contact = one("contacto");
   // `page` es el que usa la paginación del dashboard; `pagina` queda como alias.
   const page = Number(one("page") ?? one("pagina"));
@@ -191,7 +207,7 @@ export function parseResponseFilters(params: Record<string, string | string[] | 
     period: readDashboardPeriod(params, RESPONSES_DEFAULT_PERIOD),
     from: date("desde"),
     to: date("hasta"),
-    status: status && STATUSES.has(status) ? (status as SubmissionStatus) : "all",
+    statuses,
     contact: contact === "con" ? "with" : contact === "sin" ? "without" : "all",
     q: (one("q") ?? "").trim().slice(0, MAX_SEARCH),
     dims,

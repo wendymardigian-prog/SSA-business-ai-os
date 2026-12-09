@@ -28,6 +28,7 @@ import { TaskServiceBlock } from "@/components/services/task-service-block"; // 
 import { TaskRepeatSection, TaskSeriesFixButton, seriesFixItemOf } from "./task-repeat-section"; // @plantilla-quitar(servicios)
 import { Tip } from "@/components/ui/tooltip";
 import { classHref } from "@/lib/program/class-drawer"; // @plantilla-quitar(servicios)
+import { useReturnTo } from "@/components/ui/return-link";
 
 export interface TaskDrawerProps {
   /** `view`: una tarea que existe. `create`: el formulario completo de una tarea nueva. */
@@ -85,6 +86,8 @@ function CloseButton({ onClose }: { onClose: () => void }) {
 type PickerName = "status" | "priority" | "owner" | "followers" | "project";
 
 function DrawerBody(props: TaskDrawerProps) {
+  // Lo que se abre desde acá vuelve acá (`?volver=`).
+  const withReturn = useReturnTo();
   const { mode, task, allTasks, members, memberNames, projects, today, canEdit, canDelete, actions, contactName, source, defaults, onClose, onOpenTask, onCreated, returnFocus } = props;
   const creating = mode === "create";
   const editable = creating || canEdit;
@@ -289,14 +292,14 @@ function DrawerBody(props: TaskDrawerProps) {
 
             <div className="flex flex-wrap gap-x-6 gap-y-2 border-b border-border px-4 py-3 text-sm" aria-label="Vínculos y origen">
               <Meta label="Contacto">
-                {task.contact_id ? <Link href={`/dashboard/contacts/${task.contact_id}`} className="text-primary-ink hover:underline">{contactName ?? "Ver contacto"}</Link> : <span className="text-muted-foreground">Sin contacto</span>}
+                {task.contact_id ? <Link href={withReturn(`/dashboard/contacts/${task.contact_id}`)} className="text-primary-ink hover:underline">{contactName ?? "Ver contacto"}</Link> : <span className="text-muted-foreground">Sin contacto</span>}
               </Meta>
               <Meta label="Conversación">
                 {task.conversation_id ? <Link href={`/dashboard/inbox?c=${task.conversation_id}`} className="text-primary-ink hover:underline">Abrir</Link> : <span className="text-muted-foreground">Sin conversación</span>}
               </Meta>
               {task.call_id && (
                 <Meta label="Reunión">
-                  <Link href={`/dashboard/llamadas/${task.call_id}`} className="text-primary-ink hover:underline">Abrir</Link>
+                  <Link href={withReturn(`/dashboard/llamadas/${task.call_id}`)} className="text-primary-ink hover:underline">Abrir</Link>
                 </Meta>
               )}
               {/* @plantilla-desde(servicios) */}

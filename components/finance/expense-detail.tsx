@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Copy, ExternalLink, FileImage, FileText, Loader2, Paperclip, Pencil } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { ReturnLink } from "@/components/ui/return-link";
 import { DeleteButton } from "@/components/trash/delete-dialog";
 import { Historial } from "@/components/historial/historial";
 import { DriftAdjustmentDialog, IgnoreDriftDialog } from "@/components/finance/drift-dialogs";
@@ -115,9 +116,9 @@ export function ExpenseDetail({ data, commissions }: { data: ExpenseDetailData; 
         route="/dashboard/finanzas/gastos/[id]"
         tabs={<FinanceTabs />}
         backHref={
-          <Link href="/dashboard/finanzas/gastos" aria-label="Volver a Gastos" className="-ml-1 flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground">
+          <ReturnLink fallback="/dashboard/finanzas/gastos" aria-label="Volver" className="-ml-1 flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground">
             <ArrowLeft className="h-4 w-4" aria-hidden />
-          </Link>
+          </ReturnLink>
         }
       />
 

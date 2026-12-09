@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { AlertTriangle, ArrowLeft, Calendar, ExternalLink, Pencil, User } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { ReturnLink, useReturnTo } from "@/components/ui/return-link";
 import { Historial } from "@/components/historial/historial";
 import { CancelDialog, RebuildPlanDialog } from "@/components/sales/sale-action-dialogs";
 import { SaleEditDialog, type EditableSale } from "@/components/sales/sale-edit-dialog";
@@ -92,6 +93,8 @@ function formatDate(date: string | null): string {
  */
 export function SaleDetail({ data, wizard, contracts, commissions, services, affiliate }: { data: SaleDetailData; wizard: WizardConfig; contracts?: React.ReactNode; commissions?: React.ReactNode; services?: React.ReactNode; affiliate?: { record: AffiliateOfRecord; canAssign: boolean } }) {
   const { sale, payments, numbers, contact } = data;
+  // El contacto abierto desde la venta vuelve a la venta (con su propia vuelta a la lista).
+  const withReturn = useReturnTo();
   const [dialog, setDialog] = useState<"edit" | "cancel" | "subscription" | "rebuild" | null>(null);
   // «Cambiar» en «De dónde vino» abre la edicion con la atribucion ya desplegada.
   const [editAttribution, setEditAttribution] = useState(false);
@@ -132,9 +135,9 @@ export function SaleDetail({ data, wizard, contracts, commissions, services, aff
       <PageHeader
         route="/dashboard/ventas/[id]"
         backHref={
-          <Link href="/dashboard/ventas" aria-label="Volver a Ventas" className="-ml-1 flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground">
+          <ReturnLink fallback="/dashboard/ventas" aria-label="Volver" className="-ml-1 flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground">
             <ArrowLeft className="h-4 w-4" aria-hidden />
-          </Link>
+          </ReturnLink>
         }
         right={
           canEdit || data.canDelete ? (
@@ -168,7 +171,7 @@ export function SaleDetail({ data, wizard, contracts, commissions, services, aff
                 <h1 className="truncate text-lg font-semibold">{sale.product}</h1>
                 <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
                   <User className="h-3.5 w-3.5" aria-hidden />
-                  {contact ? <Link href={`/dashboard/contacts/${contact.id}`} className="underline-offset-2 hover:underline">{contact.name}</Link> : "Contacto sin acceso"}
+                  {contact ? <Link href={withReturn(`/dashboard/contacts/${contact.id}`)} className="underline-offset-2 hover:underline">{contact.name}</Link> : "Contacto sin acceso"}
                 </p>
               </div>
               <StatusChip status={sale.status} />

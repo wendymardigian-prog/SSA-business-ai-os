@@ -4,10 +4,6 @@ import { DATE_PRESETS, type DatePreset } from "@/lib/dates";
 import {
   INBOX_STATUS_VALUES,
   DEFAULT_INBOX_STATUS,
-  ASSIGNMENT_ANY,
-  ASSIGNMENT_UNASSIGNED,
-  ASSIGNMENT_AI,
-  ASSIGNMENT_MINE,
   HIDE_KNOWN_PARAM,
   HIDE_KNOWN_VALUE,
   HIDE_CUSTOMERS_PARAM,
@@ -21,6 +17,7 @@ import {
   type InboxStatus,
 } from "@/lib/inbox/filters";
 import { NEEDS_HUMAN_PARAM } from "@/lib/inbox/needs-human";
+import { resolveAssignments } from "@/lib/inbox/assignment-filter";
 import { AWAITING_PARAM, parseAwaitingFilter } from "@/lib/inbox/awaiting";
 import { canViewChannel, channelFilterFor } from "@/lib/inbox/channel-access";
 import type { RolePermissions } from "@/lib/auth/permissions";
@@ -90,12 +87,6 @@ export function paramsFromQuery(query: string): RawParams {
   return out;
 }
 
-/** Un id de la URL solo vale si es de alguien del equipo. */
-export function resolveAssignment(raw: string, memberIds: string[]): string {
-  if (!raw) return ASSIGNMENT_ANY;
-  if (raw === ASSIGNMENT_UNASSIGNED || raw === ASSIGNMENT_AI || raw === ASSIGNMENT_MINE) return raw;
-  return memberIds.includes(raw) ? raw : ASSIGNMENT_ANY;
-}
 
 export function parseInboxListParams(params: RawParams, ctx: InboxListContext): ParsedInboxList {
   const search = sanitizeSearch(firstParam(params.q));
@@ -104,7 +95,8 @@ export function parseInboxListParams(params: RawParams, ctx: InboxListContext): 
   // `?cuenta=` solo vale con ids de cuentas que esta persona ve: uno inventado o ajeno se ignora.
   const channelIds = pickIds(params.cuenta, ctx.accountIds);
   const tagIds = pickIds(params.tag, ctx.tagIds);
-  const assignment = resolveAssignment(firstParam(params.asignado), ctx.memberIds);
+  // «Asignación» acepta varias opciones (`?asignado=mias,sin-asignar`); un id solo vale si es de alguien del equipo.
+  const assignment = resolveAssignments(params.asignado, ctx.memberIds);
   const datePreset = pickEnum<DatePreset>(params.fecha, DATE_PRESETS);
   const dateFrom = firstParam(params.desde);
   const dateTo = firstParam(params.hasta);

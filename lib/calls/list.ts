@@ -11,7 +11,7 @@
 
 import type { ColumnMeta } from "@/lib/ui/data-table/prefs";
 import { endOfDay, startOfDay } from "@/lib/dates";
-import { firstParam, pickEnum, pickPage, sanitizeSearch, type SearchParams } from "@/lib/url-params";
+import { csvListParam, csvParamValue, firstParam, pickEnum, pickEnumList, pickPage, sanitizeSearch, type SearchParams } from "@/lib/url-params";
 import type { CallAnalysisStatus } from "@/lib/types/database";
 
 export const SALE_CALL_TYPES = ["cierre", "seguimiento", "triaje"] as const;
@@ -173,15 +173,19 @@ export function callScopeLabel(scope: string, role: string): string {
 export const UNCLASSIFIED_AREA = "sin";
 
 export interface CallFilters {
-  closer: string;
+  /**
+   * Quien grabó, área, tipo, resultado y estado (8/12/2026): varios a la vez, «cualquiera de estos». En la URL van
+   * separados por comas (`?closer=a,b`); un link viejo con un solo valor es una lista de uno.
+   */
+  closers: string[];
   /** Solo las llamadas de este contacto (el "Ver todas" de la ficha del contacto). */
   contacto: string;
-  /** Un area, o "sin" para las que todavia no tienen. */
-  area: string;
-  /** Un tipo de la lista. Una clave vieja en un link de antes se ignora. */
-  tipo: string;
-  resultado: string;
-  estado: CallAnalysisStatus | "";
+  /** Áreas (ids), y/o "sin" para las que todavia no tienen. */
+  areas: string[];
+  /** Tipos de la lista (ids). Una clave vieja en un link de antes se ignora. */
+  tipos: string[];
+  resultados: string[];
+  estados: CallAnalysisStatus[];
   vinculo: (typeof LINK_FILTERS)[number] | "";
   /** Las internas (área Equipo): «ocultar» o «solo». */
   internas: (typeof INTERNAL_FILTERS)[number] | "";
@@ -205,7 +209,7 @@ export interface CallFilters {
 }
 
 export const EMPTY_FILTERS: CallFilters = {
-  closer: "", contacto: "", area: "", tipo: "", resultado: "", estado: "", vinculo: "", internas: "",
+  closers: [], contacto: "", areas: [], tipos: [], resultados: [], estados: [], vinculo: "", internas: "",
   closerMin: null, closerMax: null, leadMin: null, leadMax: null,
   desde: "", hasta: "", q: "", servicio: "", manual: false, pagina: 1,
 };
@@ -246,17 +250,14 @@ function dateParam(value: string | string[] | undefined): string {
 /** Lee los filtros de la URL. Un valor desconocido se ignora: nunca lanza. */
 export function parseCallFilters(sp: SearchParams, ctx: FilterContext): CallFilters {
   const closers = new Set(ctx.closerIds);
-  const closer = firstParam(sp.closer);
-  const tipo = firstParam(sp.tipo);
-  const area = firstParam(sp.area);
-  const resultado = firstParam(sp.resultado);
+  // Cada valor se valida por separado: lo que no pasa se descarta y el resto sigue filtrando.
   return {
-    closer: closers.has(closer) ? closer : "",
+    closers: csvListParam(sp.closer).filter((id) => closers.has(id)),
     contacto: UUID_PARAM.test(firstParam(sp.contacto)) ? firstParam(sp.contacto) : "",
-    area: area === UNCLASSIFIED_AREA || UUID_PARAM.test(area) ? area : "",
-    tipo: UUID_PARAM.test(tipo) ? tipo : "",
-    resultado: /^[a-z0-9_]{1,60}$/.test(resultado) ? resultado : "",
-    estado: pickEnum<CallAnalysisStatus, "">(sp.estado, ANALYSIS_STATUSES, ""),
+    areas: csvListParam(sp.area).filter((a) => a === UNCLASSIFIED_AREA || UUID_PARAM.test(a)),
+    tipos: csvListParam(sp.tipo).filter((t) => UUID_PARAM.test(t)),
+    resultados: csvListParam(sp.resultado).filter((r) => /^[a-z0-9_]{1,60}$/.test(r)),
+    estados: pickEnumList<CallAnalysisStatus>(sp.estado, ANALYSIS_STATUSES),
     vinculo: pickEnum<(typeof LINK_FILTERS)[number], "">(sp.vinculo, LINK_FILTERS, ""),
     internas: pickEnum<(typeof INTERNAL_FILTERS)[number], "">(sp.internas, INTERNAL_FILTERS, ""),
     closerMin: score(sp.cmin),
@@ -279,8 +280,9 @@ function serviceParam(raw: string): string {
 
 /** Los filtros activos (sin contar la pagina), para el contador del boton. */
 export function countActiveCallFilters(f: CallFilters): number {
-  return [
-    f.closer, f.contacto, f.area, f.tipo, f.resultado, f.estado, f.vinculo, f.internas, f.desde, f.hasta, f.q,
+  const lists = [f.closers, f.areas, f.tipos, f.resultados, f.estados].filter((l) => l.length > 0).length;
+  return lists + [
+    f.contacto, f.vinculo, f.internas, f.desde, f.hasta, f.q,
     f.closerMin, f.closerMax, f.leadMin, f.leadMax, f.servicio, f.manual ? "1" : "",
   ].filter((v) => v !== "" && v !== null).length;
 }
@@ -289,7 +291,8 @@ export function countActiveCallFilters(f: CallFilters): number {
 export function callFiltersToParams(f: CallFilters): URLSearchParams {
   const p = new URLSearchParams();
   const put = (k: string, v: string | number | null) => { if (v !== "" && v !== null) p.set(k, String(v)); };
-  put("closer", f.closer); put("contacto", f.contacto); put("area", f.area); put("tipo", f.tipo); put("resultado", f.resultado); put("estado", f.estado);
+  const list = (k: string, v: readonly string[]) => put(k, csvParamValue(v));
+  list("closer", f.closers); put("contacto", f.contacto); list("area", f.areas); list("tipo", f.tipos); list("resultado", f.resultados); list("estado", f.estados);
   put("vinculo", f.vinculo); put("internas", f.internas); put("cmin", f.closerMin); put("cmax", f.closerMax);
   put("lmin", f.leadMin); put("lmax", f.leadMax); put("desde", f.desde); put("hasta", f.hasta); put("q", f.q);
   put("servicio", f.servicio); if (f.manual) p.set("manual", "1");
@@ -300,6 +303,7 @@ export function callFiltersToParams(f: CallFilters): URLSearchParams {
 /** Lo minimo del constructor de consultas de Supabase que se necesita aca. */
 export interface FilterableQuery<Q> {
   eq(column: string, value: unknown): Q;
+  in(column: string, values: readonly unknown[]): Q;
   is(column: string, value: null): Q;
   not(column: string, operator: string, value: unknown): Q;
   gte(column: string, value: unknown): Q;
@@ -327,13 +331,12 @@ export interface ApplyOptions {
  */
 export function applyCallFilters<Q extends FilterableQuery<Q>>(query: Q, f: CallFilters, opts: ApplyOptions): Q {
   let q = query.is("archived_at", null);
-  if (f.closer) q = q.eq("recorded_by_user_id", f.closer);
+  if (f.closers.length) q = q.in("recorded_by_user_id", f.closers);
   if (f.contacto) q = q.eq("contact_id", f.contacto);
-  if (f.area === UNCLASSIFIED_AREA) q = q.is("area_id", null).eq("no_show", false);
-  else if (f.area) q = q.eq("area_id", f.area);
-  if (f.tipo) q = q.eq("category_id", f.tipo);
-  if (f.resultado) q = q.eq("outcome", f.resultado);
-  if (f.estado) q = q.eq("analysis_status", f.estado);
+  q = applyAreaFilter(q, f.areas);
+  if (f.tipos.length) q = q.in("category_id", f.tipos);
+  if (f.resultados.length) q = q.in("outcome", f.resultados);
+  if (f.estados.length) q = q.in("analysis_status", f.estados);
   if (f.vinculo === "sin_vincular") q = q.is("contact_id", null);
   if (f.vinculo === "vinculada") q = q.not("contact_id", "is", null);
   // Las internas son las del área Equipo (por su clave fija, nunca por el nombre). La consulta decide, no la memoria.
@@ -365,6 +368,18 @@ export function applyCallFilters<Q extends FilterableQuery<Q>>(query: Q, f: Call
     q = q.or(parts.join(","));
   }
   return q;
+}
+
+/**
+ * El filtro de área. «Sin clasificar» es sin área Y sin la marca de no show; con áreas elegidas además, va un `or`
+ * con las dos condiciones (solo con valores ya validados: «sin» o un uuid).
+ */
+function applyAreaFilter<Q extends FilterableQuery<Q>>(q: Q, areas: readonly string[]): Q {
+  const ids = areas.filter((a) => a !== UNCLASSIFIED_AREA && UUID_PARAM.test(a));
+  const unclassified = areas.includes(UNCLASSIFIED_AREA);
+  if (unclassified && ids.length === 0) return q.is("area_id", null).eq("no_show", false);
+  if (!unclassified) return ids.length ? q.in("area_id", ids) : q;
+  return q.or(`and(area_id.is.null,no_show.eq.false),area_id.in.(${ids.join(",")})`);
 }
 
 /** Las columnas que lee la lista (nunca la transcripcion ni el analisis entero). */

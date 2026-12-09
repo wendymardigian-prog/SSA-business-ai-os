@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { memoryDb } from "@/lib/agent/testing/memory-db";
-import { applyAuditFilters, auditFilters, ENTITY_TYPE_LABELS, entityHref } from "./audit-query";
+import { applyAuditFilters, auditFilters, ENTITY_TYPE_LABELS, entityHref, pickEntityTypes, pickPersonIds } from "./audit-query";
 import { COMMISSION_ACTION_LABELS } from "./audit-history";
 import { buildHistoryQuery, runHistoryQuery } from "./audit-history";
 
@@ -28,6 +28,33 @@ describe("auditFilters", () => {
   });
 });
 
+describe("Actividad: tipo de entidad y persona con varias opciones", () => {
+  const U1 = "11111111-1111-4111-8111-111111111111";
+  const U2 = "22222222-2222-4222-8222-222222222222";
+  it("un link viejo con un solo valor es una lista de uno", () => {
+    expect(pickEntityTypes("sale")).toEqual(["sale"]);
+    expect(pickPersonIds(U1)).toEqual([U1]);
+  });
+  it("acepta la lista con comas y la clave repetida", () => {
+    expect(pickEntityTypes("sale,payment")).toEqual(["sale", "payment"]);
+    expect(pickEntityTypes(["sale", "payment"])).toEqual(["sale", "payment"]);
+    expect(pickPersonIds(`${U1},${U2}`)).toEqual([U1, U2]);
+    expect(pickPersonIds([U1, U2])).toEqual([U1, U2]);
+  });
+  it("lo inválido se descarta", () => {
+    expect(pickEntityTypes("sale,a)or(b,Venta Grande,")).toEqual(["sale"]);
+    expect(pickPersonIds(`u1,${U2},x)y`)).toEqual([U2]);
+    expect(pickEntityTypes(undefined)).toEqual([]);
+  });
+  it("se arman como «cualquiera de estos»; vacío no filtra", () => {
+    expect(auditFilters({ entityTypes: ["sale", "payment"], performedByIds: [U1] })).toEqual([
+      { column: "entity_type", op: "in", value: ["sale", "payment"] },
+      { column: "performed_by", op: "in", value: [U1] },
+    ]);
+    expect(auditFilters({ entityTypes: [], performedByIds: [] })).toEqual([]);
+  });
+});
+
 describe("el historial de una entidad sigue haciendo lo mismo", () => {
   const rows = [
     { id: "1", entity_type: "sale", entity_id: "s1", action: "sale.created", performed_at: "2026-10-03T10:00:00Z", performed_by: "u1", actor_type: "user" },
@@ -48,6 +75,8 @@ describe("el historial de una entidad sigue haciendo lo mismo", () => {
     const db = memoryDb({ audit_log: rows });
     const { data } = await applyAuditFilters(db.client.from("audit_log").select("id") as never, auditFilters({ actorType: "system" })) as unknown as { data: Array<{ id: string }> };
     expect(data.map((r) => r.id)).toEqual(["4"]);
+    const many = (await applyAuditFilters(db.client.from("audit_log").select("id") as never, auditFilters({ entityTypes: ["payment", "meta_ad"] }))) as unknown as { data: Array<{ id: string }> };
+    expect(many.data.map((r) => r.id)).toEqual(["4"]);
   });
 });
 

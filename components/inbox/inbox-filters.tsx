@@ -27,6 +27,7 @@ import { NEEDS_HUMAN_PARAM } from "@/lib/inbox/needs-human";
 import { AWAITING_FILTER_LABELS, AWAITING_FILTER_VALUES, AWAITING_PARAM } from "@/lib/inbox/awaiting";
 import { cn } from "@/lib/utils";
 import { FilterMenu, MenuGroupLabel } from "@/components/ui/filter-menu";
+import { MultiFilterField } from "@/components/ui/multi-filter-field";
 import { PlatformIcon } from "@/components/platform-icon";
 import type { InboxAccount } from "@/lib/inbox/accounts";
 import { useInboxUrl } from "@/components/inbox/use-inbox-url";
@@ -112,24 +113,18 @@ export function InboxFiltersMenu({
           </FilterGroup>
         )}
 
-        <FilterGroup label="Asignación">
-          <select
-            value={filters.assignment}
-            onChange={(e) => setParam("asignado", e.target.value)}
-            aria-label="Filtrar por asignación"
-            className="w-full rounded-lg border border-input bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
-          >
-            <option value="">Todas</option>
-            <option value={ASSIGNMENT_MINE}>Asignadas a mí</option>
-            <option value={ASSIGNMENT_UNASSIGNED}>Sin asignar</option>
-            <option value={ASSIGNMENT_AI}>Agente IA</option>
-            {members.map((m) => (
-              <option key={m.userId} value={m.userId}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </FilterGroup>
+        {/* Varias opciones = cualquiera de ellas (`lib/inbox/assignment-filter.ts`); en la URL, con comas. */}
+        <MultiFilterField
+          label="Asignación"
+          options={[
+            { value: ASSIGNMENT_MINE, label: "Asignadas a mí" },
+            { value: ASSIGNMENT_UNASSIGNED, label: "Sin asignar" },
+            { value: ASSIGNMENT_AI, label: "Agente IA" },
+            ...members.map((m) => ({ value: m.userId, label: m.label })),
+          ]}
+          selected={filters.assignment}
+          onChange={(values) => setParam("asignado", values.join(","))}
+        />
 
         <FilterGroup label="Estado">
           <div className="flex flex-wrap gap-1.5">

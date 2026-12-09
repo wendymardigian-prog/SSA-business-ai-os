@@ -6,6 +6,7 @@
 import { CATEGORY_GROUPS, type CategoryGroup, type ExpenseCategory } from "./categories";
 import { isDateOnly, monthEnd, monthKey, monthStart, weekEnd, type CivilDate } from "./dates";
 import { EXPENSE_ORIGINS, EXPENSE_STATUS_KEYS, type ExpenseOrigin, type ExpenseStatus } from "./expense-status";
+import { csvListParam } from "@/lib/url-params";
 
 export const EXPENSES_PAGE_SIZE = 50;
 
@@ -36,7 +37,8 @@ export interface ExpenseFilters {
   dateField: DateField;
   from: CivilDate | null;
   to: CivilDate | null;
-  responsibleId: string | null;
+  /** Responsables (cualquiera de estos). */
+  responsibleIds: string[];
   q: string;
   groupBy: GroupBy | null;
   page: number;
@@ -50,13 +52,16 @@ function get(params: Params, key: string): string | undefined {
   return Array.isArray(v) ? v[0] : v;
 }
 
-const csv = (raw: string | undefined): string[] => (raw ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+/** Una lista: separada por comas o con la clave repetida (un link viejo con un solo valor es una lista de uno). */
+function csv(params: Params, key: string): string[] {
+  return csvListParam(params instanceof URLSearchParams ? params.getAll(key) : params[key]);
+}
 const only = <T extends string>(values: readonly T[], list: string[]): T[] => list.filter((v): v is T => (values as readonly string[]).includes(v));
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY = /^[a-z0-9_]{2,40}$/;
 
 export function emptyExpenseFilters(): ExpenseFilters {
-  return { pill: null, statuses: [], categories: [], group: null, vendors: [], origins: [], dateField: "programada", from: null, to: null, responsibleId: null, q: "", groupBy: null, page: 1 };
+  return { pill: null, statuses: [], categories: [], group: null, vendors: [], origins: [], dateField: "programada", from: null, to: null, responsibleIds: [], q: "", groupBy: null, page: 1 };
 }
 
 export function parseExpenseFilters(params: Params): ExpenseFilters {
@@ -66,19 +71,18 @@ export function parseExpenseFilters(params: Params): ExpenseFilters {
   const dateField = get(params, "fecha");
   const from = get(params, "desde");
   const to = get(params, "hasta");
-  const responsible = get(params, "responsable");
   const page = Number(get(params, "pagina"));
   return {
     pill: (EXPENSE_PILLS as readonly string[]).includes(pill ?? "") ? (pill as ExpensePill) : null,
-    statuses: only(EXPENSE_STATUS_KEYS, csv(get(params, "estado"))),
-    categories: csv(get(params, "categoria")).filter((k) => KEY.test(k)),
+    statuses: only(EXPENSE_STATUS_KEYS, csv(params, "estado")),
+    categories: csv(params, "categoria").filter((k) => KEY.test(k)),
     group: (CATEGORY_GROUPS as readonly string[]).includes(group ?? "") ? (group as CategoryGroup) : null,
-    vendors: csv(get(params, "proveedor")).filter((v) => UUID.test(v)),
-    origins: only(EXPENSE_ORIGINS, csv(get(params, "origen"))),
+    vendors: csv(params, "proveedor").filter((v) => UUID.test(v)),
+    origins: only(EXPENSE_ORIGINS, csv(params, "origen")),
     dateField: dateField === "pago" ? "pago" : "programada",
     from: from && isDateOnly(from) ? from : null,
     to: to && isDateOnly(to) ? to : null,
-    responsibleId: responsible && UUID.test(responsible) ? responsible : null,
+    responsibleIds: csv(params, "responsable").filter((v) => UUID.test(v)),
     q: (get(params, "q") ?? "").trim().slice(0, 60),
     groupBy: (GROUP_BY_OPTIONS as readonly string[]).includes(groupBy ?? "") ? (groupBy as GroupBy) : null,
     page: Number.isInteger(page) && page > 1 ? page : 1,
@@ -97,7 +101,7 @@ export function serializeExpenseFilters(f: ExpenseFilters): string {
   if (f.dateField !== "programada") out.set("fecha", f.dateField);
   if (f.from) out.set("desde", f.from);
   if (f.to) out.set("hasta", f.to);
-  if (f.responsibleId) out.set("responsable", f.responsibleId);
+  if (f.responsibleIds.length) out.set("responsable", f.responsibleIds.join(","));
   if (f.q) out.set("q", f.q);
   if (f.groupBy) out.set("agrupar", f.groupBy);
   if (f.page > 1) out.set("pagina", String(f.page));
@@ -107,7 +111,7 @@ export function serializeExpenseFilters(f: ExpenseFilters): string {
 export function countActiveExpenseFilters(f: ExpenseFilters): number {
   return (
     (f.pill ? 1 : 0) + (f.statuses.length ? 1 : 0) + (f.categories.length ? 1 : 0) + (f.group ? 1 : 0) + (f.vendors.length ? 1 : 0) +
-    (f.origins.length ? 1 : 0) + (f.from || f.to ? 1 : 0) + (f.responsibleId ? 1 : 0) + (f.q ? 1 : 0)
+    (f.origins.length ? 1 : 0) + (f.from || f.to ? 1 : 0) + (f.responsibleIds.length ? 1 : 0) + (f.q ? 1 : 0)
   );
 }
 
@@ -161,7 +165,7 @@ export function expenseConditions(f: ExpenseFilters, todayLocal: CivilDate, cate
   const dateColumn = f.dateField === "pago" ? "paid_date" : "scheduled_date";
   if (f.from) out.push({ kind: "gte", column: dateColumn, value: f.from });
   if (f.to) out.push({ kind: "lte", column: dateColumn, value: f.to });
-  if (f.responsibleId) out.push({ kind: "eq", column: "responsible_id", value: f.responsibleId });
+  if (f.responsibleIds.length) out.push({ kind: "in", column: "responsible_id", values: f.responsibleIds });
   if (f.q) out.push({ kind: "ilike", column: "concept", value: f.q });
   return out;
 }

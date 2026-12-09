@@ -2,8 +2,10 @@
 import { describe, expect, it } from "vitest";
 import {
   buildClientRows,
+  clientOwnerOptions,
   clientQuickOptions,
   groupClients,
+  matchesClientOwners,
   matchesClientQuick,
   parseClientsUrl,
   portalGroupOf,
@@ -13,6 +15,7 @@ import {
   worstLight,
   type ClientServiceInput,
 } from "./clients-list";
+import { NO_OWNER } from "./list";
 
 const NOW = "2026-11-10T12:00:00Z";
 const svc = (contactId: string, over: Partial<ClientServiceInput> = {}): ClientServiceInput => ({ contactId, status: "active", light: "green", progressPct: 50, ownerName: "Persona A", hasPortal: true, ...over });
@@ -128,10 +131,51 @@ describe("groupClients", () => {
 describe("la URL de la lista", () => {
   it("ida y vuelta, y el link viejo ?vista=tablero", () => {
     const s = parseClientsUrl({ modo: "tablero", f: "red", agrupar: "portal", q: "ana" });
-    expect(s).toEqual({ mode: "board", quick: "red", group: "portal", q: "ana" });
+    expect(s).toEqual({ mode: "board", quick: "red", group: "portal", q: "ana", owners: [] });
     expect(serializeClientsUrl(s)).toBe("modo=tablero&f=red&agrupar=portal&q=ana");
     expect(parseClientsUrl({ vista: "tablero" }).mode).toBe("board");
-    expect(parseClientsUrl({ f: "otro", agrupar: "x" })).toEqual({ mode: "table", quick: "all", group: "none", q: "" });
+    expect(parseClientsUrl({ f: "otro", agrupar: "x" })).toEqual({ mode: "table", quick: "all", group: "none", q: "", owners: [] });
+  });
+});
+
+describe("filtro «Responsable» (varias opciones)", () => {
+  const U1 = "11111111-1111-4111-8111-111111111111";
+  const U2 = "22222222-2222-4222-8222-222222222222";
+  const people = buildClientRows({
+    services: [
+      svc("a", { ownerId: U1, ownerName: "Persona A" }),
+      svc("b", { ownerId: U2, ownerName: "Persona B" }),
+      svc("b", { ownerId: U1, ownerName: "Persona A" }),
+      svc("c", { ownerId: null, ownerName: null }),
+      svc("d", { status: "completed", ownerId: U2, ownerName: "Persona B" }),
+    ],
+    names: new Map(),
+    portal: new Map(),
+    paidCents: new Map(),
+    nowIso: NOW,
+  });
+  const ids = (owners: string[]) => people.filter((r) => matchesClientOwners(r, owners)).map((r) => r.contactId);
+
+  it("en la URL: un link viejo con uno, la lista con comas y la clave repetida; lo raro se descarta", () => {
+    expect(parseClientsUrl({ responsable: U1 }).owners).toEqual([U1]);
+    expect(parseClientsUrl({ responsable: `${U1},${U2}` }).owners).toEqual([U1, U2]);
+    expect(parseClientsUrl(new URLSearchParams(`responsable=${U1}&responsable=${U2}`)).owners).toEqual([U1, U2]);
+    expect(parseClientsUrl({ responsable: `x,${U2},${NO_OWNER},Persona A` }).owners).toEqual([U2, NO_OWNER]);
+    const qs = serializeClientsUrl({ mode: "table", quick: "all", group: "none", q: "", owners: [U1, NO_OWNER] });
+    expect(new URLSearchParams(qs).get("responsable")).toBe(`${U1},${NO_OWNER}`);
+  });
+  it("«cualquiera de estos», por id; sin servicios activos o sin responsable cuenta como «Sin responsable»", () => {
+    expect(ids([])).toEqual(["a", "b", "c", "d"]);
+    expect(ids([U1])).toEqual(["a", "b"]);
+    expect(ids([U2])).toEqual(["b"]);
+    expect(ids([U2, NO_OWNER])).toEqual(["b", "c", "d"]);
+  });
+  it("las opciones son las personas de la lista, por nombre, y «Sin responsable» al final", () => {
+    expect(clientOwnerOptions(people)).toEqual([
+      { value: U1, label: "Persona A" },
+      { value: U2, label: "Persona B" },
+      { value: NO_OWNER, label: "Sin responsable" },
+    ]);
   });
 });
 

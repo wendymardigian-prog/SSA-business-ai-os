@@ -7,6 +7,7 @@ import { loadRuns } from "@/lib/agent/runs-query";
 import { loadRunsScreenInputs } from "@/lib/agent/runs-screen-data";
 import { runsToCsv } from "@/lib/agent/runs-csv";
 import { resolveViewerTimezone } from "@/lib/user-timezone";
+import { searchParamsToRecord } from "@/lib/url-params";
 
 /**
  * Export a CSV de Corridas (R3), con el mismo filtro que la pantalla.
@@ -26,10 +27,8 @@ export async function GET(request: NextRequest) {
   const timeZone = await resolveViewerTimezone((workspace as { timezone?: string }).timezone);
 
   const searchParams = request.nextUrl.searchParams;
-  const rawParams: Record<string, string> = {};
-  searchParams.forEach((v, k) => {
-    rawParams[k] = v;
-  });
+  // Igual que la página: un parámetro repetido llega como lista (los filtros de varias opciones lo aceptan).
+  const rawParams = searchParamsToRecord(searchParams);
 
   const { filters, dateRange, client, agents, channels } = await loadRunsScreenInputs({
     workspaceId: workspace.id,

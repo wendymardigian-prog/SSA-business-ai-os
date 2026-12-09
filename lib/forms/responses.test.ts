@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { answerToText, cellFor, parseResponseFilters, responseColumns } from "./responses";
+import { answerToText, cellFor, isIncompleteView, parseResponseFilters, responseColumns } from "./responses";
 
 const fields = [
   { key: "nombre", label: "Nombre", type: "short_text" as const },
@@ -62,14 +62,31 @@ describe("parseResponseFilters", () => {
       period: { period: "historico", from: null, to: null },
       from: "2026-10-01",
       to: null,
-      status: "spam",
+      statuses: ["spam"],
       contact: "without",
       q: "",
       dims: {},
       groupBy: null,
       page: 3,
     });
-    expect(parseResponseFilters({ estado: "hack", pagina: "-2" })).toMatchObject({ status: "all", page: 1 });
+    expect(parseResponseFilters({ estado: "hack", pagina: "-2" })).toMatchObject({ statuses: [], page: 1 });
+  });
+
+  it("varios estados: con comas, repetidos o un link viejo con uno solo; lo inventado se descarta", () => {
+    expect(parseResponseFilters({ estado: "received" }).statuses).toEqual(["received"]);
+    expect(parseResponseFilters({ estado: "spam,received" }).statuses).toEqual(["received", "spam"]);
+    expect(parseResponseFilters({ estado: ["no_contact", "spam"] }).statuses).toEqual(["no_contact", "spam"]);
+    expect(parseResponseFilters({ estado: "spam,hack" }).statuses).toEqual(["spam"]);
+    // «Incompletas» es otra lista: en la de respuestas no filtra nada.
+    expect(parseResponseFilters({ estado: "incompletas" }).statuses).toEqual([]);
+  });
+
+  it("«incompletas» abre su lista solo cuando viene sola", () => {
+    expect(isIncompleteView("incompletas")).toBe(true);
+    expect(isIncompleteView(["incompletas"])).toBe(true);
+    expect(isIncompleteView("incompletas,spam")).toBe(false);
+    expect(isIncompleteView("spam")).toBe(false);
+    expect(isIncompleteView(undefined)).toBe(false);
   });
 
   it("el período arranca en el Histórico y lee el botón de fecha", () => {

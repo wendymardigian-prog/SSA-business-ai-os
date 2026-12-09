@@ -5,7 +5,7 @@
  */
 
 import { DATE_PRESETS, type DatePreset } from "@/lib/dates";
-import { firstParam, pickEnum, pickPage, sanitizeSearch, type SearchParams } from "@/lib/url-params";
+import { firstParam, pickEnum, pickEnumList, pickPage, sanitizeSearch, type SearchParams } from "@/lib/url-params";
 
 export const RUNS_PAGE_SIZE = 25;
 
@@ -142,7 +142,8 @@ export function formatRunDate(iso: string | null | undefined, timeZone: string):
 }
 
 export interface FlowRunFilters {
-  estado: RunState | "";
+  /** Las de CUALQUIERA de estos estados (`?estado=a,b`). Vacio = todas. */
+  estados: RunState[];
   fecha: DatePreset | "";
   desde: string;
   hasta: string;
@@ -164,7 +165,7 @@ export function parseFlowRunFilters(params: SearchParams): FlowRunFilters {
   const desde = firstParam(params.desde);
   const hasta = firstParam(params.hasta);
   return {
-    estado: pickEnum(params.estado, RUN_STATES, ""),
+    estados: pickEnumList(params.estado, RUN_STATES),
     fecha: pickEnum(params.fecha, DATE_PRESETS, ""),
     desde: CIVIL_DATE.test(desde) ? desde : "",
     hasta: CIVIL_DATE.test(hasta) ? hasta : "",
@@ -176,7 +177,7 @@ export function parseFlowRunFilters(params: SearchParams): FlowRunFilters {
 }
 
 export function countActiveFlowRunFilters(filters: FlowRunFilters): number {
-  return [filters.estado, filters.fecha, filters.q, filters.pasoFallido].filter(Boolean).length;
+  return [filters.estados.length > 0 ? "estado" : "", filters.fecha, filters.q, filters.pasoFallido].filter(Boolean).length;
 }
 
 // ------------------------------------------------------------

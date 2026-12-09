@@ -19,9 +19,9 @@ describe("filtros en la URL (F21)", () => {
   it("sin nada en la URL, el tablero y contando piezas", () => {
     expect(parseContentFilters(new URLSearchParams())).toEqual({
       view: "kanban",
-      platform: null,
-      status: null,
-      author: null,
+      platforms: [],
+      statuses: [],
+      authors: [],
       month: null,
       count: "pieces",
       q: null,
@@ -35,8 +35,8 @@ describe("filtros en la URL (F21)", () => {
 
     expect(filters).toMatchObject({
       view: "calendar",
-      platform: "youtube",
-      status: "draft",
+      platforms: ["youtube"],
+      statuses: ["draft"],
       month: "2026-10",
       count: "publications",
     });
@@ -46,8 +46,25 @@ describe("filtros en la URL (F21)", () => {
     const filters = parseContentFilters(new URLSearchParams("vista=galaxia&estado=inventado&mes=octubre"));
 
     expect(filters.view).toBe("kanban");
-    expect(filters.status).toBeNull();
+    expect(filters.statuses).toEqual([]);
     expect(filters.month).toBeNull();
+  });
+
+  it("varias opciones: lista con comas, parametro repetido o un link viejo con una sola", () => {
+    const comas = parseContentFilters(new URLSearchParams("red=instagram,tiktok&estado=draft,published&autor=u1,u2"));
+    expect(comas).toMatchObject({ platforms: ["instagram", "tiktok"], statuses: ["draft", "published"], authors: ["u1", "u2"] });
+    const repetido = parseContentFilters(new URLSearchParams("red=instagram&red=tiktok&estado=draft&estado=published"));
+    expect(repetido).toMatchObject({ platforms: ["instagram", "tiktok"], statuses: ["draft", "published"] });
+    expect(parseContentFilters({ red: ["instagram", "tiktok,youtube"] }).platforms).toEqual(["instagram", "tiktok", "youtube"]);
+    expect(parseContentFilters(new URLSearchParams("estado=draft")).statuses).toEqual(["draft"]);
+    // Lo inventado se descarta y lo bueno queda.
+    expect(parseContentFilters(new URLSearchParams("estado=draft,inventado")).statuses).toEqual(["draft"]);
+  });
+
+  it("varias opciones se escriben con comas y se vuelven a leer igual", () => {
+    const f = parseContentFilters(new URLSearchParams("red=instagram&red=tiktok&estado=draft,published"));
+    expect(contentFiltersToQuery(f)).toBe("red=instagram%2Ctiktok&estado=draft%2Cpublished");
+    expect(parseContentFilters(new URLSearchParams(contentFiltersToQuery(f)))).toEqual(f);
   });
 
   it("ida y vuelta: lo que se arma se vuelve a leer igual", () => {
@@ -71,9 +88,15 @@ describe("aplicar los filtros", () => {
   });
 
   it("por red, por estado y por autor", () => {
-    expect(applyContentFilters(posts, { ...base, platform: "youtube" }).map((p) => p.id)).toEqual(["b"]);
-    expect(applyContentFilters(posts, { ...base, status: "draft" }).map((p) => p.id)).toEqual(["a"]);
-    expect(applyContentFilters(posts, { ...base, author: "u1" }).map((p) => p.id)).toEqual(["a", "c"]);
+    expect(applyContentFilters(posts, { ...base, platforms: ["youtube"] }).map((p) => p.id)).toEqual(["b"]);
+    expect(applyContentFilters(posts, { ...base, statuses: ["draft"] }).map((p) => p.id)).toEqual(["a"]);
+    expect(applyContentFilters(posts, { ...base, authors: ["u1"] }).map((p) => p.id)).toEqual(["a", "c"]);
+  });
+
+  it("varias opciones de un mismo filtro son «cualquiera de estas»", () => {
+    expect(applyContentFilters(posts, { ...base, statuses: ["draft", "in_review"] }).map((p) => p.id)).toEqual(["a", "c"]);
+    expect(applyContentFilters(posts, { ...base, authors: ["u1", "u2"] }).map((p) => p.id)).toEqual(["a", "b", "c"]);
+    expect(applyContentFilters(posts, { ...base, platforms: ["youtube", "tiktok"] }).map((p) => p.id)).toEqual(["b"]);
   });
 
   it("la busqueda no distingue mayusculas", () => {
@@ -82,12 +105,12 @@ describe("aplicar los filtros", () => {
 
   it("los filtros se suman", () => {
     expect(
-      applyContentFilters(posts, { ...base, platform: "instagram", author: "u1" }).map((p) => p.id),
+      applyContentFilters(posts, { ...base, platforms: ["instagram"], authors: ["u1"] }).map((p) => p.id),
     ).toEqual(["a"]);
   });
 
   it("una pieza sin redes queda fuera al filtrar por red", () => {
-    expect(applyContentFilters(posts, { ...base, platform: "instagram" }).map((p) => p.id)).toEqual([
+    expect(applyContentFilters(posts, { ...base, platforms: ["instagram"] }).map((p) => p.id)).toEqual([
       "a",
       "b",
     ]);
@@ -95,7 +118,7 @@ describe("aplicar los filtros", () => {
 
   it("cuenta cuantos filtros hay puestos", () => {
     expect(activeFilterCount(base)).toBe(0);
-    expect(activeFilterCount({ ...base, platform: "x", q: "y" })).toBe(2);
+    expect(activeFilterCount({ ...base, platforms: ["x", "z"], q: "y" })).toBe(2);
     // El mes y el modo de conteo no son filtros: son como se mira.
     expect(activeFilterCount({ ...base, month: "2026-10", count: "publications" })).toBe(0);
   });
@@ -137,17 +160,22 @@ describe("C15 · filtrar por mes", () => {
 
 describe("el filtro de Red de la barra superior (F98)", () => {
   it("sin red elegida entra todo", () => {
-    expect(matchesPlatform(["instagram"], null)).toBe(true);
-    expect(matchesPlatform([], null)).toBe(true);
+    expect(matchesPlatform(["instagram"], [])).toBe(true);
+    expect(matchesPlatform([], [])).toBe(true);
   });
 
   it("con una red elegida, entra lo que apunta a ella", () => {
-    expect(matchesPlatform(["instagram", "tiktok"], "tiktok")).toBe(true);
-    expect(matchesPlatform(["instagram"], "tiktok")).toBe(false);
+    expect(matchesPlatform(["instagram", "tiktok"], ["tiktok"])).toBe(true);
+    expect(matchesPlatform(["instagram"], ["tiktok"])).toBe(false);
+  });
+
+  it("con varias redes elegidas, entra lo que apunta a cualquiera", () => {
+    expect(matchesPlatform(["instagram"], ["tiktok", "instagram"])).toBe(true);
+    expect(matchesPlatform(["youtube"], ["tiktok", "instagram"])).toBe(false);
   });
 
   it("algo sin redes no entra cuando se filtra por una", () => {
-    expect(matchesPlatform([], "instagram")).toBe(false);
+    expect(matchesPlatform([], ["instagram"])).toBe(false);
   });
 });
 

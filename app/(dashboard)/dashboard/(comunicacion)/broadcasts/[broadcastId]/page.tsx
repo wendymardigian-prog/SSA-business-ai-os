@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { ReturnLink } from "@/components/ui/return-link";
 import { getWorkspace } from "@/lib/workspace";
 import { requirePermission } from "@/lib/auth/guards";
 import { PageHeader } from "@/components/page-header";
@@ -51,9 +51,9 @@ export default async function BroadcastPage({
     <PageHeader
       title={b.name}
       backHref={
-        <Link href="/dashboard/broadcasts" aria-label="Volver a Broadcasts" className="-ml-1 rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
+        <ReturnLink fallback="/dashboard/broadcasts" aria-label="Volver a Broadcasts" className="-ml-1 rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
           <ArrowLeft className="h-4 w-4" />
-        </Link>
+        </ReturnLink>
       }
     />
   );

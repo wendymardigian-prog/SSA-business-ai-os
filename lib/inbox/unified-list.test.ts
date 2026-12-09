@@ -40,7 +40,7 @@ describe("groupsCanMatch", () => {
   it("lo que un grupo no tiene lo saca", () => {
     for (const over of [
       { tagIds: ["t"] },
-      { assignment: "mias" },
+      { assignment: ["mias"] },
       { agentError: true },
       { needsHuman: true },
       { awaiting: "responder" as const },

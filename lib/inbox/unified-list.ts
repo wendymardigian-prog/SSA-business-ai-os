@@ -25,7 +25,7 @@ export function groupsCanMatch(filters: InboxFilters): boolean {
   if (filters.platforms.length > 0 && !filters.platforms.includes("whatsapp")) return false;
   return (
     filters.tagIds.length === 0 &&
-    !filters.assignment &&
+    filters.assignment.length === 0 &&
     !filters.agentError &&
     !filters.needsHuman &&
     !filters.awaiting &&

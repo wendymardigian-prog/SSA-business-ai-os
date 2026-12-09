@@ -4,15 +4,13 @@ import type { Platform } from "@/lib/platforms";
 import { contactSearchFilter } from "@/lib/contacts/search";
 import { contactIdsByWhatsappLid } from "@/lib/contacts/search-lid";
 import {
-  ASSIGNMENT_UNASSIGNED,
   ASSIGNMENT_AI,
-  ASSIGNMENT_MINE,
-  ASSIGNMENT_ANY,
   SILENT_OUTREACH_FIELD,
   statusForQuery,
   type InboxFilters,
 } from "@/lib/inbox/filters";
 import { awaitingQueryBounds } from "@/lib/inbox/awaiting";
+import { assignmentQuery, matchesWithoutAi, type AssignmentRow } from "@/lib/inbox/assignment-filter";
 import { LIVE_DRAFT_STATUSES } from "@/lib/agent/drafts/types";
 import type { ConversationRow } from "@/lib/inbox/types";
 import { cursorOf, keysetFilter, type ListCursor } from "@/lib/inbox/list-cursor";
@@ -114,16 +112,18 @@ async function buildQuery(supabase: Client, input: InboxListQueryInput, withCoun
     if (filter) query = query.or(filter, { referencedTable: "contacts" });
   }
 
-  const assignment = filters.assignment;
-  if (assignment === ASSIGNMENT_UNASSIGNED) {
+  // Asignación (8/12/2026: varias opciones = cualquiera de ellas). Una sola usa la consulta de siempre.
+  const assignment = assignmentQuery(filters.assignment, input.userId);
+  if (assignment.kind === "unassigned") {
     // "Sin asignar" es sin nadie por ninguna de las tres vias: un lead con vendedor ya tiene dueño.
     query = query.is("assigned_to", null).is("contacts.setter_id", null).is("contacts.vendedor_id", null);
-  } else if (assignment === ASSIGNMENT_AI) {
+  } else if (assignment.kind === "ai") {
     query = query.is("assigned_to", null);
-  } else if (assignment && assignment !== ASSIGNMENT_ANY) {
+  } else if (assignment.kind === "person") {
     // Una persona: el chat a su cargo, o es setter o vendedor del contacto (`conversation_people`, 00255).
-    const personId = assignment === ASSIGNMENT_MINE ? input.userId : assignment;
-    query = query.filter("conversation_people", "cs", `{${personId}}`);
+    query = query.filter("conversation_people", "cs", `{${assignment.id}}`);
+  } else if (assignment.kind === "or") {
+    query = query.or(assignment.filter);
   }
   return { query };
 }
@@ -171,7 +171,7 @@ export async function loadInboxChunk(
   const raw = toRows(res.data);
   const page = raw.slice(0, INBOX_CHUNK_SIZE);
   const hasMore = raw.length > INBOX_CHUNK_SIZE;
-  const rows = input.filters.assignment === ASSIGNMENT_AI ? await keepOnlyBotAnswered(supabase, page) : page;
+  const rows = input.filters.assignment.includes(ASSIGNMENT_AI) ? await keepOnlyBotAnswered(supabase, page, input.filters.assignment, input.userId) : page;
   return {
     rows,
     hasMore,
@@ -197,21 +197,27 @@ export async function loadInboxRowsByIds(
   const res = await query.in("id", ids).limit(ids.length);
   if (res.error) return { rows: [], notMatching: [], error: res.error.message };
   let rows = toRows(res.data);
-  if (input.filters.assignment === ASSIGNMENT_AI) rows = await keepOnlyBotAnswered(supabase, rows);
+  if (input.filters.assignment.includes(ASSIGNMENT_AI)) rows = await keepOnlyBotAnswered(supabase, rows, input.filters.assignment, input.userId);
   const found = new Set(rows.map((r) => r.id));
   return { rows, notMatching: ids.filter((id) => !found.has(id)), error: null };
 }
 
-/** Deja solo las conversaciones donde algun mensaje salio de un flow. */
-async function keepOnlyBotAnswered(supabase: Client, conversations: ConversationRow[]): Promise<ConversationRow[]> {
-  if (conversations.length === 0) return conversations;
+/**
+ * «Agente IA»: deja las conversaciones donde algun mensaje salio de un flow. Con otras opciones elegidas junto a
+ * «Agente IA», una fila que entra por ellas (una persona, «Sin asignar») queda sin preguntar.
+ */
+async function keepOnlyBotAnswered(supabase: Client, conversations: ConversationRow[], assignment: readonly string[], userId: string): Promise<ConversationRow[]> {
+  const others = assignment.length > 1;
+  const pending = others ? conversations.filter((c) => !matchesWithoutAi(c as unknown as AssignmentRow, assignment, userId)) : conversations;
+  if (pending.length === 0) return conversations;
   const { data } = await supabase
     .from("messages")
     .select("conversation_id")
-    .in("conversation_id", conversations.map((c) => c.id))
+    .in("conversation_id", pending.map((c) => c.id))
     .not("sent_by_flow_id", "is", null);
   const answered = new Set((data ?? []).map((m) => m.conversation_id));
-  return conversations.filter((c) => answered.has(c.id));
+  const dropped = new Set(pending.filter((c) => !answered.has(c.id)).map((c) => c.id));
+  return conversations.filter((c) => !dropped.has(c.id));
 }
 
 /** De estas conversaciones, cuales tienen un borrador vivo del agente. */

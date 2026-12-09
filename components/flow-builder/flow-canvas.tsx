@@ -18,7 +18,8 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { RETURN_PARAM, returnHref } from "@/lib/ui/return-to";
 import { Activity, ArrowLeft, Save, Rocket, Loader2, History, Play, Trash2, Info, Undo2, GitCompare } from "lucide-react";
 import { diffGraphs } from "@/lib/flow-engine/graph-diff";
 import { DraftChangesPanel } from "./panels/DraftChangesPanel";
@@ -154,6 +155,8 @@ function initialGraph(flow: Flow): { nodes: Node[]; edges: Edge[] } {
 
 function FlowCanvasInner({ flow, attributionDefaults = NO_ATTRIBUTION_DEFAULTS, draftAuthorName = null }: FlowCanvasProps) {
   const router = useRouter();
+  // «Volver» lleva a la pantalla de donde se abrió (la lista con sus filtros, Comentarios, el camino de una variante).
+  const backHref = returnHref(useSearchParams().get(RETURN_PARAM), "/dashboard/flows");
   const timeZone = useViewerTimezone();
   const capabilities = useFlowCapabilities();
   // Los pasos bloqueados que YA tenia lo guardado: un flujo publicado se puede seguir editando aunque a un paso se le
@@ -583,7 +586,7 @@ function FlowCanvasInner({ flow, attributionDefaults = NO_ATTRIBUTION_DEFAULTS, 
       <div className="flex h-14 flex-shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4">
         <div className="flex min-w-0 shrink items-center gap-3 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0">
           <button
-            onClick={() => unsaved.guard(() => router.push("/dashboard/flows"))}
+            onClick={() => unsaved.guard(() => router.push(backHref))}
             className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />

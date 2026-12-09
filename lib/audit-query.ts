@@ -6,17 +6,23 @@
  * antes (entidad, id y el cursor por fecha).
  */
 import type { AuditActorType } from "@/lib/types/database";
+import { csvListParam, type SearchParamValue } from "@/lib/url-params";
 
-export type AuditFilter = { column: string; op: "eq" | "lt" | "gte" | "lte" | "ilike"; value: string };
+/** Un filtro de columna. Con `in`, `value` es la lista (cualquiera de estos). */
+export type AuditFilter = { column: string; op: "eq" | "lt" | "gte" | "lte" | "ilike" | "in"; value: string | readonly string[] };
 
 export interface AuditQueryInput {
   entityType?: string | null;
+  /** Varios tipos de entidad a la vez (Actividad): cualquiera de estos. Ya validados (`pickEntityTypes`). */
+  entityTypes?: readonly string[] | null;
   entityId?: string | null;
   /** Una acción exacta (`sale.created`) o parte de ella (`sale.`). */
   action?: string | null;
   actorType?: AuditActorType | null;
   /** La persona (`performed_by`). */
   performedBy?: string | null;
+  /** Varias personas a la vez (Actividad): cualquiera de estas. Ya validadas (`pickPersonIds`). */
+  performedByIds?: readonly string[] | null;
   /** Desde (incluido) y hasta (excluido), como instantes ISO: quien llama convierte los días a la zona de quien mira. */
   fromIso?: string | null;
   toIso?: string | null;
@@ -34,6 +40,7 @@ const escapeLike = (text: string) => text.replace(/[%_\\,()]/g, " ").trim().slic
 export function auditFilters(input: AuditQueryInput): AuditFilter[] {
   const out: AuditFilter[] = [];
   if (input.entityType) out.push({ column: "entity_type", op: "eq", value: input.entityType });
+  if (input.entityTypes?.length) out.push({ column: "entity_type", op: "in", value: [...input.entityTypes] });
   if (input.entityId) out.push({ column: "entity_id", op: "eq", value: input.entityId });
   if (input.action) {
     const action = escapeLike(input.action);
@@ -41,6 +48,7 @@ export function auditFilters(input: AuditQueryInput): AuditFilter[] {
   }
   if (input.actorType && (ACTOR_TYPES as readonly string[]).includes(input.actorType)) out.push({ column: "actor_type", op: "eq", value: input.actorType });
   if (input.performedBy) out.push({ column: "performed_by", op: "eq", value: input.performedBy });
+  if (input.performedByIds?.length) out.push({ column: "performed_by", op: "in", value: [...input.performedByIds] });
   if (input.fromIso) out.push({ column: "performed_at", op: "gte", value: input.fromIso });
   if (input.toIso) out.push({ column: "performed_at", op: "lt", value: input.toIso });
   if (input.actorLabel) {
@@ -51,9 +59,25 @@ export function auditFilters(input: AuditQueryInput): AuditFilter[] {
   return out;
 }
 
-/** Aplica los filtros a una consulta de Supabase (cualquier constructor que tenga eq, lt, gte, lte e ilike). */
+const ENTITY_TYPE_SHAPE = /^[a-z0-9_.:-]{1,60}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Los tipos de entidad de `?entidad=` (Actividad): con comas o la clave repetida; un link viejo con uno solo es una
+ * lista de uno. Cada uno con forma de clave (`sale`, `meta_ad`): lo demás se descarta.
+ */
+export function pickEntityTypes(value: SearchParamValue): string[] {
+  return csvListParam(value).filter((v) => ENTITY_TYPE_SHAPE.test(v));
+}
+
+/** Las personas de `?persona=` (Actividad): solo uuids (`performed_by` es un uuid; otra cosa haría fallar la consulta). */
+export function pickPersonIds(value: SearchParamValue): string[] {
+  return csvListParam(value).filter((v) => UUID.test(v));
+}
+
+/** Aplica los filtros a una consulta de Supabase (cualquier constructor que tenga eq, lt, gte, lte, ilike e in). */
 export function applyAuditFilters<Q>(query: Q, filters: readonly AuditFilter[]): Q {
-  let q = query as unknown as Record<string, (column: string, value: string) => unknown>;
+  let q = query as unknown as Record<string, (column: string, value: unknown) => unknown>;
   for (const f of filters) q = q[f.op](f.column, f.value) as typeof q;
   return q as unknown as Q;
 }

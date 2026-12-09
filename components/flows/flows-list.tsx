@@ -7,6 +7,7 @@ import { Copy, Download, GitBranch, ListOrdered, Loader2, MoreHorizontal, Pencil
 import { PageHeader } from "@/components/page-header";
 import { ExpandableSearch } from "@/components/ui/expandable-search";
 import { FilterMenu, MenuOption } from "@/components/ui/filter-menu";
+import { MenuCheckOption } from "@/components/ui/menu-check-option";
 import { CreateFlowButton } from "@/components/create-flow-button";
 import { deleteFlowById, exportFlowById, ImportFlowButton } from "@/components/flow-actions";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -30,7 +31,9 @@ import {
 } from "@/lib/flows/list";
 import type { FlowStatus } from "@/lib/types/database";
 import { cn } from "@/lib/utils";
+import { multiFilterSummary } from "@/lib/ui/multi-filter";
 import { Tip } from "@/components/ui/tooltip";
+import { useReturnTo } from "@/components/ui/return-link";
 
 const STATUS_CLASSES: Record<FlowStatus, string> = {
   draft: "bg-muted text-disabled-foreground",
@@ -64,6 +67,8 @@ export function FlowsList({
   timeZone: string;
 }) {
   const router = useRouter();
+  // El editor abierto desde acá vuelve a la lista con la búsqueda y los filtros puestos (`?volver=`).
+  const withReturn = useReturnTo();
   const [query, setQueryState] = useState<FlowListQuery>(initialQuery);
   const [editing, setEditing] = useState<FlowListRow | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<FlowListRow | null>(null);
@@ -82,6 +87,11 @@ export function FlowsList({
   const visible = useMemo(() => filterFlows(rows, query), [rows, query]);
   const filtered = hasActiveFlowFilters(query);
   const selectedKeys = new Set(query.categories.map(categoryKey));
+
+  /** Prende o apaga un valor de un filtro de varias opciones (estado, origen). */
+  function toggled<T>(list: readonly T[], value: T): T[] {
+    return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+  }
 
   function toggleCategory(name: string) {
     const key = categoryKey(name);
@@ -138,16 +148,17 @@ export function FlowsList({
           </>
         )}
       </FilterMenu>
-      <FilterMenu label="Estado" value={query.status === "all" ? "Todos" : FLOW_STATUS_LABELS[query.status]} active={query.status !== "all"} align="right" menuClassName="topbar:w-[220px]">
-        <MenuOption checked={query.status === "all"} onSelect={() => setQuery({ status: "all" })} title="Todos" trailing={counts.status.all} />
+      {/* Estado y origen admiten varios a la vez («cualquiera de estos»): el menú queda abierto mientras se marcan. */}
+      <FilterMenu label="Estado" value={multiFilterSummary(query.statuses, (s) => FLOW_STATUS_LABELS[s as FlowStatus])} active={query.statuses.length > 0} align="right" menuClassName="topbar:w-[220px]">
+        <MenuOption checked={query.statuses.length === 0} onSelect={() => setQuery({ statuses: [] })} title="Todos" trailing={counts.status.all} />
         {(["published", "draft", "archived"] as FlowStatus[]).map((s) => (
-          <MenuOption key={s} checked={query.status === s} onSelect={() => setQuery({ status: s })} title={FLOW_STATUS_LABELS[s]} trailing={counts.status[s]} />
+          <MenuCheckOption key={s} checked={query.statuses.includes(s)} onToggle={() => setQuery({ statuses: toggled(query.statuses, s) })} title={FLOW_STATUS_LABELS[s]} trailing={counts.status[s]} />
         ))}
       </FilterMenu>
-      <FilterMenu label="Origen" value={query.origin === "all" ? "Todos" : FLOW_ORIGIN_LABELS[query.origin]} active={query.origin !== "all"} align="right" menuClassName="topbar:w-[280px]">
-        <MenuOption checked={query.origin === "all"} onSelect={() => setQuery({ origin: "all" })} title="Todos los orígenes" trailing={counts.origin.all} />
+      <FilterMenu label="Origen" value={multiFilterSummary(query.origins, (o) => FLOW_ORIGIN_LABELS[o as FlowOrigin])} active={query.origins.length > 0} align="right" menuClassName="topbar:w-[280px]">
+        <MenuOption checked={query.origins.length === 0} onSelect={() => setQuery({ origins: [] })} title="Todos los orígenes" trailing={counts.origin.all} />
         {(Object.keys(FLOW_ORIGIN_LABELS) as FlowOrigin[]).map((o) => (
-          <MenuOption key={o} checked={query.origin === o} onSelect={() => setQuery({ origin: o })} title={FLOW_ORIGIN_LABELS[o]} trailing={counts.origin[o]} />
+          <MenuCheckOption key={o} checked={query.origins.includes(o)} onToggle={() => setQuery({ origins: toggled(query.origins, o) })} title={FLOW_ORIGIN_LABELS[o]} trailing={counts.origin[o]} />
         ))}
       </FilterMenu>
     </>
@@ -256,7 +267,7 @@ export function FlowsList({
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {visible.map((flow) => (
                   <div key={flow.id} className="group relative flex flex-col rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary-edge/50">
-                    <Link href={`/dashboard/flows/${flow.id}`} className="absolute inset-0 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-edge" aria-label={`Abrir ${flow.name}`} />
+                    <Link href={withReturn(`/dashboard/flows/${flow.id}`)} className="absolute inset-0 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-edge" aria-label={`Abrir ${flow.name}`} />
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium", STATUS_CLASSES[flow.status])}>{FLOW_STATUS_LABELS[flow.status]}</span>

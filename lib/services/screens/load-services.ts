@@ -6,7 +6,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { svcRpc, svcSchema } from "../db";
-import { PAGE_SIZE, toLight, type Light, type QuickFilter, type ServiceFilters, type ServiceListItem, type ServiceStatus } from "./list";
+import { PAGE_SIZE, ownerFilterPlan, toLight, type Light, type QuickFilter, type ServiceFilters, type ServiceListItem, type ServiceStatus } from "./list";
 
 type Db = SupabaseClient<any, any, any>;
 
@@ -129,7 +129,12 @@ export async function loadServicesPage(supabase: Db, workspaceId: string, f: Ser
   if (f.quick === "yellow") q = q.eq("light", "yellow");
   if (f.quick === "pending") q = q.eq("status", "pending_confirmation");
   if (f.quick === "expiring" || f.quick === "reviews") q = q.in("status", RUNNING_STATUSES).in("product_id", [...withPortal]);
-  if (f.owner) q = q.eq("owner_user_id", f.owner);
+  const ownerPlan = ownerFilterPlan(f.owners);
+  if (ownerPlan) {
+    // Los ids ya son uuid validados (`parseServiceFilters`): pueden ir adentro del `or`.
+    if (ownerPlan.includeNone) q = ownerPlan.ids.length ? q.or(`owner_user_id.is.null,owner_user_id.in.(${ownerPlan.ids.join(",")})`) : q.is("owner_user_id", null);
+    else q = q.in("owner_user_id", ownerPlan.ids);
+  }
   if (contactIds) q = q.in("contact_id", contactIds);
   if (f.departedOnly) q = q.contains("flags", { owner_departed: true });
   const from = (f.page - 1) * PAGE_SIZE;

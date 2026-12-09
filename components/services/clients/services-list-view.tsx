@@ -5,9 +5,10 @@ import { PersonAvatar } from "@/components/ui/person-avatar";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Bookmark, KanbanSquare, Table2, Upload } from "lucide-react";
+import { Bookmark, KanbanSquare, ListFilter, Table2, Upload, X } from "lucide-react";
 import {
   GROUP_BY,
+  NO_OWNER,
   PAGE_SIZE,
   QUICK_FILTERS,
   QUICK_FILTER_LABELS,
@@ -22,6 +23,8 @@ import {
 import { withRecord } from "@/lib/services/screens/record-url";
 import { PageHeader } from "@/components/page-header";
 import { ExpandableSearch } from "@/components/ui/expandable-search";
+import { FilterMenu } from "@/components/ui/filter-menu";
+import { MultiFilterField } from "@/components/ui/multi-filter-field";
 import { GroupMenu, PrimaryButton, QuickFilterMenu, TopbarMoreMenu, type MoreAction } from "@/components/ui/topbar-controls";
 import { ViewToggle } from "@/components/ui/view-toggle";
 import { rememberRecordOpener } from "@/components/services/records/record-modal";
@@ -58,6 +61,7 @@ export function ServicesListView({
   newServiceOptions,
   counts,
   anyPortal,
+  owners,
   records,
 }: {
   items: ServiceListItem[];
@@ -70,6 +74,8 @@ export function ServicesListView({
   newServiceOptions: NewServiceOptions;
   counts: Partial<Record<QuickFilter, number>>;
   anyPortal: boolean;
+  /** Las personas del equipo para el filtro «Responsable». */
+  owners: Array<{ id: string; name: string }>;
   /** La ficha abierta (modal), si la URL la pide. */
   records?: React.ReactNode;
 }) {
@@ -92,6 +98,7 @@ export function ServicesListView({
     ...(canImport ? [{ key: "import", label: "Importar servicios", icon: <Upload className="h-4 w-4" aria-hidden />, href: "/dashboard/clientes/importar" }] : []),
     { key: "save", label: saved ? "Vista guardada ✓" : "Guardar vista", icon: <Bookmark className="h-4 w-4" aria-hidden />, onSelect: () => setSaved(saveView()) },
   ];
+  const ownerOptions = [...owners.map((m) => ({ value: m.id, label: m.name })), { value: NO_OWNER, label: "Sin responsable" }];
   const boardGroup: GroupBy = filters.groupBy === "none" ? "phase" : filters.groupBy;
   const columns = useMemo<DataColumn<ServiceListItem>[]>(() => {
     const view = (s: ServiceListItem) => serviceRowView(s, today);
@@ -151,6 +158,28 @@ export function ServicesListView({
             onSelect={(k) => go({ quick: k, departedOnly: false })}
           />
         }
+        filters={
+          <FilterMenu
+            label="Filtros"
+            compact
+            badge={filters.owners.length ? 1 : 0}
+            active={filters.owners.length > 0}
+            icon={<ListFilter className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />}
+            menuClassName="topbar:w-[320px]"
+          >
+            <div className="space-y-3 p-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold">Filtros</p>
+                {filters.owners.length > 0 && (
+                  <button type="button" onClick={() => go({ owners: [] })} className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
+                    <X className="h-3.5 w-3.5" aria-hidden /> Limpiar
+                  </button>
+                )}
+              </div>
+              <MultiFilterField label="Responsable" options={ownerOptions} selected={filters.owners} onChange={(owners) => go({ owners })} />
+            </div>
+          </FilterMenu>
+        }
         search={<ExpandableSearch value={filters.q} onCommit={(q) => go({ q })} label="Buscar un cliente" placeholder="Buscar un cliente…" pending={pending} />}
         group={<GroupMenu<GroupBy> value={filters.groupBy} noneKey="none" options={GROUP_BY.map((g) => ({ key: g, label: GROUP_LABELS[g] }))} onSelect={(g) => go({ groupBy: g })} />}
         more={
@@ -176,7 +205,7 @@ export function ServicesListView({
 
           {rows.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
-              {filters.quick === "all" && !filters.q ? "Todavía no hay servicios. Nacen solos al cobrar una variante que crea servicios, o con «+ Servicio»." : "Ningún servicio con estos filtros."}
+              {filters.quick === "all" && !filters.q && filters.owners.length === 0 && !filters.departedOnly ? "Todavía no hay servicios. Nacen solos al cobrar una variante que crea servicios, o con «+ Servicio»." : "Ningún servicio con estos filtros."}
             </p>
           ) : filters.view === "board" ? (
             <div className="flex gap-3 overflow-x-auto pb-2">

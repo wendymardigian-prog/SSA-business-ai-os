@@ -36,6 +36,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: Pro
       departed={page.departed}
       counts={page.counts}
       anyPortal={page.anyPortal}
+      owners={team.map((m) => ({ id: m.userId, name: m.name }))}
       filters={filters}
       today={todayIn((workspace as { timezone?: string }).timezone)}
       canCreate={ctx.can("services.create")}

@@ -73,6 +73,7 @@ export async function loadClientsList(supabase: Db, service: Db, workspaceId: st
     light: toLight(s.light),
     progressPct: Number(s.progress_pct) || 0,
     ownerName: s.owner_user_id ? memberNames.get(s.owner_user_id) ?? "Ya no está en el equipo" : null,
+    ownerId: s.owner_user_id,
     hasPortal: withPortal.has(s.product_id),
     points30: points.get(s.id) ?? null,
     lateChallenge: late.has(s.id),

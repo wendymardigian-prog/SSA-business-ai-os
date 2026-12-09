@@ -11,6 +11,7 @@ import { CreateGroupAutomationDialog } from "./create-group-automation-dialog";
 import { PollAnswerTagsDialog } from "./poll-answer-tags-dialog";
 import { MessageText } from "@/components/inbox/message-text";
 import { Tip } from "@/components/ui/tooltip";
+import { useReturnTo } from "@/components/ui/return-link";
 
 /**
  * Un mensaje del hilo de un grupo: quién lo escribió (con link a su ficha si es contacto), los adjuntos, el texto,
@@ -19,6 +20,8 @@ import { Tip } from "@/components/ui/tooltip";
  * negocio y en las encuestas.
  */
 export function GroupMessageBubble({ message, canCreateAutomation }: { message: ThreadMessage; canCreateAutomation: boolean }) {
+  // Lo que se abre desde acá vuelve acá (`?volver=`).
+  const withReturn = useReturnTo();
   const [dialogOpen, setDialogOpen] = useState(false);
   // «Ver quién votó»: antes los nombres solo salían pasando el mouse (no andaba en el celular).
   const [showVoters, setShowVoters] = useState(false);
@@ -39,7 +42,7 @@ export function GroupMessageBubble({ message, canCreateAutomation }: { message: 
       >
         {message.senderLabel &&
           (message.contactId ? (
-            <Link href={`/dashboard/contacts/${message.contactId}`} className="mb-0.5 block text-xs font-semibold text-primary-ink hover:underline">
+            <Link href={withReturn(`/dashboard/contacts/${message.contactId}`)} className="mb-0.5 block text-xs font-semibold text-primary-ink hover:underline">
               {message.senderLabel}
             </Link>
           ) : (
@@ -81,7 +84,7 @@ export function GroupMessageBubble({ message, canCreateAutomation }: { message: 
                                 {i > 0 && ", "}
                                 {voter.contactId ? (
                                   <Link
-                                    href={`/dashboard/contacts/${voter.contactId}`}
+                                    href={withReturn(`/dashboard/contacts/${voter.contactId}`)}
                                     className={cn("underline underline-offset-2", message.outbound ? "text-primary-foreground" : "text-primary-ink")}
                                   >
                                     {voter.name}

@@ -246,9 +246,9 @@ export default async function ContentPage({
 
   // El filtro de Red de la barra superior (F98). El drawer de ideas recorre TODAS
   // (si no, cambiar el filtro con un drawer abierto dejaria la idea sin lugar).
-  const visibleIdeas = ideas.filter((i) => matchesPlatform(i.platforms, filters.platform));
+  const visibleIdeas = ideas.filter((i) => matchesPlatform(i.platforms, filters.platforms));
   const visiblePosts = posts.filter((p) =>
-    matchesPlatform(p.networks.map((n) => n.platform), filters.platform),
+    matchesPlatform(p.networks.map((n) => n.platform), filters.platforms),
   );
 
   // El drawer: una pieza que no existe (o de otro negocio) no abre nada y avisa.
@@ -374,7 +374,7 @@ export default async function ContentPage({
         left={<ContentViewSwitcher current={filters.view} />}
         filters={
           <>
-            <PlatformFilter current={filters.platform} platforms={filterPlatforms} />
+            <PlatformFilter current={filters.platforms} platforms={filterPlatforms} />
             {filters.view === "calendar" && <CountModeSwitcher current={filters.count} />}
             {filters.view === "list" && (
               <ContentListFilters
@@ -418,7 +418,7 @@ export default async function ContentPage({
             title: post.title,
             format: post.format,
             networks: post.networks
-              .filter((n) => n.at && matchesPlatform([n.platform], filters.platform))
+              .filter((n) => n.at && matchesPlatform([n.platform], filters.platforms))
               .map((n) => ({ platform: n.platform, at: n.at!, status: n.status })),
           }))}
           timeZone={timeZone}

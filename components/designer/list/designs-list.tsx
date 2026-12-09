@@ -10,6 +10,8 @@ import { headerTabClass } from "@/components/ui/header-tabs";
 import { InfoTooltip } from "@/components/ui/tooltip";
 import { PAGE_META } from "@/lib/nav/page-actions";
 import { FilterMenu, MenuOption } from "@/components/ui/filter-menu";
+import { MenuCheckOption } from "@/components/ui/menu-check-option";
+import { multiFilterSummary } from "@/lib/ui/multi-filter";
 import { Notice } from "@/components/agents/fields";
 import { NewDesignModal } from "@/components/designer/new/new-design-modal";
 import type { ListData, ListItem } from "@/lib/designer/queries";
@@ -22,7 +24,7 @@ import {
   formatFilterOptions,
   listFiltersToQuery,
   LIST_TABS,
-  ORIGIN_FILTERS,
+  ORIGIN_CHOICES,
   ORIGIN_FILTER_LABELS,
   pageCount,
   TAB_LABELS,
@@ -30,10 +32,18 @@ import {
   withFilter,
   type BadgeTone,
   type ListFilters,
+  type OriginChoice,
 } from "@/lib/designer/screens/list";
+import type { FormatKey } from "@/lib/designer/formats";
 import { cn } from "@/lib/utils";
 import { qaBadge } from "@/lib/designer/screens/thumbs";
 import { LiveThumb } from "./live-thumb";
+import { useReturnTo } from "@/components/ui/return-link";
+
+/** Prende o apaga un valor de un filtro de varias opciones. */
+function toggled<T>(list: readonly T[], value: T): T[] {
+  return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+}
 
 const BADGE_TONE: Record<BadgeTone, string> = {
   ok: "bg-good/15 text-good",
@@ -83,7 +93,8 @@ export function DesignsList({
     <div role="tablist" aria-label="Diseños y plantillas" className="flex shrink-0 items-center rounded-lg bg-muted/60 p-0.5">
       {LIST_TABS.map((tab) => {
         const selected = filters.tab === tab;
-        const next = withFilter(filters, { tab, format: tab === "plantillas" && filters.format === "web" ? "all" : filters.format });
+        // Las plantillas no tienen página web: ese formato se suelta al pasar a Plantillas.
+        const next = withFilter(filters, { tab, formats: tab === "plantillas" ? filters.formats.filter((f) => f !== "web") : filters.formats });
         return (
           <Link
             key={tab}
@@ -106,15 +117,17 @@ export function DesignsList({
     <>
       {/* Busca al apretar Enter o al salir del campo (como en el resto de la app), no con cada letra. */}
       <ExpandableSearch value={filters.q} onCommit={(q) => go(withFilter(filters, { q }))} label="Buscar diseños" placeholder="Buscar" pending={pending} />
-      <FilterMenu label="Formato" value={filters.format === "all" ? "Todos" : FORMATS[filters.format].label} active={filters.format !== "all"} align="right" menuClassName="topbar:w-[260px]">
-        <MenuOption checked={filters.format === "all"} onSelect={() => go(withFilter(filters, { format: "all" }))} title="Todos los formatos" />
+      {/* Formato y origen admiten varios a la vez («cualquiera de estos»): el menú queda abierto mientras se marcan. */}
+      <FilterMenu label="Formato" value={multiFilterSummary(filters.formats, (f) => FORMATS[f as FormatKey]?.label ?? f)} active={filters.formats.length > 0} align="right" menuClassName="topbar:w-[260px]">
+        <MenuOption checked={filters.formats.length === 0} onSelect={() => go(withFilter(filters, { formats: [] }))} title="Todos los formatos" />
         {formatFilterOptions(filters.tab).map((key) => (
-          <MenuOption key={key} checked={filters.format === key} onSelect={() => go(withFilter(filters, { format: key }))} title={FORMATS[key].label} description={FORMATS[key].description} />
+          <MenuCheckOption key={key} checked={filters.formats.includes(key)} onToggle={() => go(withFilter(filters, { formats: toggled(filters.formats, key) }))} title={FORMATS[key].label} description={FORMATS[key].description} />
         ))}
       </FilterMenu>
-      <FilterMenu label="Origen" value={filters.origin === "all" ? "Todos" : ORIGIN_FILTER_LABELS[filters.origin]} active={filters.origin !== "all"} align="right" menuClassName="topbar:w-[240px]">
-        {ORIGIN_FILTERS.map((origin) => (
-          <MenuOption key={origin} checked={filters.origin === origin} onSelect={() => go(withFilter(filters, { origin }))} title={ORIGIN_FILTER_LABELS[origin]} />
+      <FilterMenu label="Origen" value={multiFilterSummary(filters.origins, (o) => ORIGIN_FILTER_LABELS[o as OriginChoice])} active={filters.origins.length > 0} align="right" menuClassName="topbar:w-[240px]">
+        <MenuOption checked={filters.origins.length === 0} onSelect={() => go(withFilter(filters, { origins: [] }))} title={ORIGIN_FILTER_LABELS.all} />
+        {ORIGIN_CHOICES.map((origin) => (
+          <MenuCheckOption key={origin} checked={filters.origins.includes(origin)} onToggle={() => go(withFilter(filters, { origins: toggled(filters.origins, origin) }))} title={ORIGIN_FILTER_LABELS[origin]} />
         ))}
       </FilterMenu>
       <FilterMenu label="Mostrar" value={filters.archived ? "Archivados" : "Activos"} active={filters.archived} align="right" menuClassName="topbar:w-[200px]">
@@ -125,7 +138,7 @@ export function DesignsList({
   );
 
   const clearAll = () => {
-    go({ ...filters, q: "", format: "all", origin: "all", archived: false, page: 1 });
+    go({ ...filters, q: "", formats: [], origins: [], archived: false, page: 1 });
   };
 
   return (
@@ -229,9 +242,11 @@ export function DesignsList({
 
 /** Una tarjeta: TODA es un link real al editor (clic con la rueda, «abrir en pestaña nueva», Enter con el foco). */
 function DesignCard({ item, view, data }: { item: ListItem; view: ReturnType<typeof cardView>; data: ListData }) {
+  // El editor abierto desde acá vuelve a la lista con la búsqueda y los filtros puestos (`?volver=`).
+  const withReturn = useReturnTo();
   return (
     <Link
-      href={view.href}
+      href={withReturn(view.href)}
       aria-label={`Abrir ${view.name}`}
       className={cn(
         "group flex h-full min-w-0 flex-col overflow-hidden rounded-[14px] border border-border bg-card text-left transition-all",

@@ -3,6 +3,7 @@
  * se ofrece "Eliminar". Puro.
  */
 import type { BroadcastStatus } from "@/lib/types/database";
+import { csvListParam, csvParamValue, type SearchParamValue } from "@/lib/url-params";
 
 /** El orden de las píldoras y la palabra que va en la URL. */
 export const STATUS_FILTERS: { param: string; status: BroadcastStatus }[] = [
@@ -14,10 +15,18 @@ export const STATUS_FILTERS: { param: string; status: BroadcastStatus }[] = [
   { param: "cancelado", status: "cancelled" },
 ];
 
-/** El estado que pide `?estado=`; cualquier otra cosa (o nada) es "Todos". */
-export function parseStatusFilter(param: string | null | undefined): BroadcastStatus | null {
-  if (!param) return null;
-  return STATUS_FILTERS.find((f) => f.param === param)?.status ?? null;
+/**
+ * Los estados que pide `?estado=` (varios a la vez: `?estado=borrador,programado` o repetido; un link viejo con uno
+ * solo es una lista de uno). Lo que no conoce se descarta; vacío es "Todos". Salen en el orden de las píldoras.
+ */
+export function parseStatusFilters(value: SearchParamValue): BroadcastStatus[] {
+  const params = csvListParam(value);
+  return STATUS_FILTERS.filter((f) => params.includes(f.param)).map((f) => f.status);
+}
+
+/** Lo inverso: la palabra de cada estado unida con comas, o null si no hay ninguno (el filtro no se escribe). */
+export function statusFiltersParam(statuses: readonly BroadcastStatus[]): string | null {
+  return csvParamValue(STATUS_FILTERS.filter((f) => statuses.includes(f.status)).map((f) => f.param));
 }
 
 export function statusFilterParam(status: BroadcastStatus): string {

@@ -1,15 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { countActivePaymentFilters, monthRange, parsePaymentsFilters, paymentListRow, paymentsFiltersToParams, paymentsQueryFilters, paymentsTotals, weekRange } from "./payments-list";
 
+const U1 = "44444444-4444-4444-8444-444444444444";
+const P1 = "11111111-1111-4111-8111-111111111111";
+const V1 = "33333333-3333-4333-8333-333333333333";
+
 describe("filtros ↔ URL", () => {
   it("ida y vuelta, descartando lo desconocido", () => {
-    const f = parsePaymentsFilters({ pastilla: "morosos", estado: "paid,inventado", metodo: "wise", vence_desde: "2026-10-01", vence_hasta: "no", cobro_desde: "2026-10-02", vendedor: "u1", producto: "p1", variante: "v1", atraso: "7", q: "ana", pagina: "2" });
-    expect(f).toMatchObject({ pill: "morosos", status: ["paid"], method: "wise", dueFrom: "2026-10-01", dueTo: null, paidFrom: "2026-10-02", vendedorId: "u1", productId: "p1", variantId: "v1", delayOver: 7, q: "ana", page: 2 });
+    const f = parsePaymentsFilters({ pastilla: "morosos", estado: "paid,inventado", metodo: "wise,whop", vence_desde: "2026-10-01", vence_hasta: "no", cobro_desde: "2026-10-02", vendedor: U1, producto: P1, variante: V1, atraso: "7", q: "ana", pagina: "2" });
+    expect(f).toMatchObject({ pill: "morosos", status: ["paid"], methods: ["wise", "whop"], dueFrom: "2026-10-01", dueTo: null, paidFrom: "2026-10-02", vendedorIds: [U1], productIds: [P1], variantIds: [V1], delayOver: 7, q: "ana", page: 2 });
     expect(parsePaymentsFilters(Object.fromEntries(paymentsFiltersToParams(f).entries()))).toEqual(f);
     expect(paymentsFiltersToParams(parsePaymentsFilters({})).toString()).toBe("");
     expect(countActivePaymentFilters(f)).toBe(8);
     // Producto y variante no son columnas de `payments`: la página los resuelve a las ventas.
     expect(paymentsQueryFilters(f, "2026-10-15").some((q) => q.column.includes("product"))).toBe(false);
+  });
+  it("varios métodos y vendedores; ids sin forma de uuid y métodos raros se descartan", () => {
+    const f = parsePaymentsFilters({ metodo: ["wise", "x),or(y"], vendedor: `u1,${U1}`, estado: ["paid", "overdue"] });
+    expect(f).toMatchObject({ methods: ["wise"], vendedorIds: [U1], status: ["paid", "overdue"] });
+    expect(paymentsQueryFilters(f, "2026-10-15")).toContainEqual({ column: "payment_method", op: "in", value: ["wise"] });
   });
   it("«atraso 0» es un filtro válido; sin el parámetro no hay filtro", () => {
     expect(parsePaymentsFilters({ atraso: "0" }).delayOver).toBe(0);
@@ -38,7 +47,7 @@ describe("consulta", () => {
   it("sin pastilla, el estado y el método filtran por columna", () => {
     const q = paymentsQueryFilters(f({ estado: "paid,overdue", metodo: "wise" }), "2026-10-11");
     expect(q).toContainEqual({ column: "status", op: "in", value: ["paid", "overdue"] });
-    expect(q).toContainEqual({ column: "payment_method", op: "eq", value: "wise" });
+    expect(q).toContainEqual({ column: "payment_method", op: "in", value: ["wise"] });
   });
 });
 

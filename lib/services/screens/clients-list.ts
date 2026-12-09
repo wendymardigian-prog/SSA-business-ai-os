@@ -5,7 +5,8 @@
  * al portal y el total cobrado. Tabla o tablero, agrupar por semaforo, responsable o portal, ordenar y filtrar: todo
  * en el navegador, sin recargar. Puro.
  */
-import { toLight, type Light, type ServiceStatus } from "./list";
+import { csvListParam, csvParamValue } from "@/lib/url-params";
+import { NO_OWNER, toLight, type Light, type ServiceStatus } from "./list";
 
 export interface ClientServiceInput {
   contactId: string;
@@ -13,6 +14,8 @@ export interface ClientServiceInput {
   light: Light | null;
   progressPct: number;
   ownerName: string | null;
+  /** El id del responsable (para filtrar por persona: dos personas pueden llamarse igual). */
+  ownerId?: string | null;
   hasPortal: boolean;
   /** A3 (F129): los puntos de los últimos 30 días, uno por día (del más viejo a hoy). Sin portal o sin lectura: nada. */
   points30?: readonly number[] | null;
@@ -37,6 +40,8 @@ export interface ClientRow {
   activeCount: number;
   progressPct: number | null;
   owners: string[];
+  /** Los responsables de sus servicios activos, por id (`NO_OWNER` para uno sin responsable), con su nombre. */
+  ownerRefs: Array<{ key: string; name: string }>;
   hasPortal: boolean;
   lastLoginAt: string | null;
   portalGroup: PortalGroup;
@@ -75,6 +80,15 @@ function sumPoints(list: readonly ClientServiceInput[]): { points30: number[] | 
   return { points30: out, points30Total: out.reduce((a, b) => a + b, 0) };
 }
 
+function ownerRefsOf(running: readonly ClientServiceInput[]): Array<{ key: string; name: string }> {
+  const out = new Map<string, string>();
+  for (const s of running) {
+    const key = s.ownerId ?? (s.ownerName ? `nombre:${s.ownerName}` : NO_OWNER);
+    if (!out.has(key)) out.set(key, s.ownerName ?? "Sin responsable");
+  }
+  return [...out.entries()].map(([key, name]) => ({ key, name }));
+}
+
 export function buildClientRows(input: {
   services: readonly ClientServiceInput[];
   names: ReadonlyMap<string, string>;
@@ -96,6 +110,7 @@ export function buildClientRows(input: {
       activeCount: running.length,
       progressPct: running.length ? Math.round(running.reduce((n, s) => n + (Number(s.progressPct) || 0), 0) / running.length) : null,
       owners: [...new Set(running.map((s) => s.ownerName ?? "Sin responsable"))],
+      ownerRefs: ownerRefsOf(running),
       hasPortal,
       lastLoginAt: hasPortal ? p?.lastLoginAt ?? null : null,
       portalGroup: portalGroupOf(hasPortal, p, input.nowIso),
@@ -118,6 +133,31 @@ export const CLIENT_QUICK_LABELS: Record<ClientQuick, string> = {
   stale: "Más de 7 días sin entrar",
   late_challenge: "No empezó el Reto a tiempo",
 };
+
+/**
+ * El filtro «Responsable» (cualquiera de estos): un cliente entra si alguno de sus servicios activos es de una de las
+ * personas elegidas. Sin servicios activos, o con uno sin responsable, cuenta como «Sin responsable» (como al agrupar).
+ */
+export function matchesClientOwners(r: Pick<ClientRow, "ownerRefs">, owners: readonly string[]): boolean {
+  if (owners.length === 0) return true;
+  const keys = r.ownerRefs.length ? r.ownerRefs.map((o) => o.key) : [NO_OWNER];
+  return keys.some((k) => owners.includes(k));
+}
+
+/** Las opciones del filtro «Responsable»: las personas que aparecen en la lista, por nombre, y «Sin responsable» al final. */
+export function clientOwnerOptions(rows: readonly Pick<ClientRow, "ownerRefs">[]): Array<{ value: string; label: string }> {
+  const people = new Map<string, string>();
+  let anyNone = false;
+  for (const r of rows) {
+    if (!r.ownerRefs.length) anyNone = true;
+    for (const o of r.ownerRefs) {
+      if (o.key === NO_OWNER) anyNone = true;
+      else if (!o.key.startsWith("nombre:") && !people.has(o.key)) people.set(o.key, o.name);
+    }
+  }
+  const sorted = [...people.entries()].sort((a, b) => a[1].localeCompare(b[1], "es")).map(([value, label]) => ({ value, label }));
+  return anyNone ? [...sorted, { value: NO_OWNER, label: "Sin responsable" }] : sorted;
+}
 
 export function matchesClientQuick(r: ClientRow, q: ClientQuick): boolean {
   switch (q) {
@@ -202,9 +242,13 @@ export interface ClientsUrlState {
   quick: ClientQuick;
   group: ClientGroup;
   q: string;
+  /** Responsables elegidos (ids del equipo o `NO_OWNER`). */
+  owners: string[];
 }
 
-/** La lista de Clientes en la URL (`?modo=tablero&f=red&agrupar=portal&q=`). `vista=tablero` (el link viejo) se sigue entendiendo. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** La lista de Clientes en la URL (`?modo=tablero&f=red&agrupar=portal&q=&responsable=a,b`). `vista=tablero` (el link viejo) se sigue entendiendo. */
 export function parseClientsUrl(params: Record<string, string | string[] | undefined> | URLSearchParams): ClientsUrlState {
   const get = (k: string) => {
     const v = params instanceof URLSearchParams ? params.get(k) : params[k];
@@ -217,6 +261,8 @@ export function parseClientsUrl(params: Record<string, string | string[] | undef
     quick: (CLIENT_QUICK as readonly string[]).includes(f ?? "") ? (f as ClientQuick) : "all",
     group: (CLIENT_GROUP as readonly string[]).includes(g ?? "") ? (g as ClientGroup) : "none",
     q: (get("q") ?? "").slice(0, 100),
+    // Varios responsables: con comas o con la clave repetida; un link viejo con uno solo es una lista de uno.
+    owners: csvListParam(params instanceof URLSearchParams ? params.getAll("responsable") : params.responsable).filter((v) => v === NO_OWNER || UUID.test(v)),
   };
 }
 
@@ -226,5 +272,7 @@ export function serializeClientsUrl(s: ClientsUrlState): string {
   if (s.quick !== "all") p.set("f", s.quick);
   if (s.group !== "none") p.set("agrupar", s.group);
   if (s.q) p.set("q", s.q);
+  const owners = csvParamValue(s.owners ?? []);
+  if (owners) p.set("responsable", owners);
   return p.toString();
 }

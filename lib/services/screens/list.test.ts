@@ -1,6 +1,6 @@
 // @plantilla-quitar(servicios)
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FILTERS, LIGHT_LABELS, dayLabel, toLight, groupServices, parseServiceFilters, pendingReviewChip, serializeServiceFilters, type ServiceFilters } from "./list";
+import { DEFAULT_FILTERS, LIGHT_LABELS, NO_OWNER, dayLabel, toLight, groupServices, ownerFilterPlan, parseServiceFilters, pendingReviewChip, serializeServiceFilters, type ServiceFilters } from "./list";
 
 describe("la fila de un servicio", () => {
   it("Día 12 de 84, Día 12 sin fin, Pausado y Empieza el 1/1", () => {
@@ -23,7 +23,7 @@ describe("la fila de un servicio", () => {
 
 describe("los filtros en la URL", () => {
   it("parse y serialize son inversas", () => {
-    const f: ServiceFilters = { view: "board", quick: "red", groupBy: "owner", q: "ana", page: 3, owner: "11111111-1111-4111-8111-111111111111", departedOnly: true };
+    const f: ServiceFilters = { view: "board", quick: "red", groupBy: "owner", q: "ana", page: 3, owners: ["11111111-1111-4111-8111-111111111111", NO_OWNER], departedOnly: true };
     expect(parseServiceFilters(new URLSearchParams(serializeServiceFilters(f)))).toEqual(f);
     expect(serializeServiceFilters(DEFAULT_FILTERS)).toBe("");
     expect(parseServiceFilters(new URLSearchParams(""))).toEqual(DEFAULT_FILTERS);
@@ -31,6 +31,33 @@ describe("los filtros en la URL", () => {
 
   it("un valor raro cae en el de por defecto", () => {
     expect(parseServiceFilters({ f: "<script>", agrupar: "x", pagina: "-2", responsable: "no-uuid" })).toEqual(DEFAULT_FILTERS);
+  });
+});
+
+describe("filtro de responsables (varias opciones)", () => {
+  const U1 = "11111111-1111-4111-8111-111111111111";
+  const U2 = "22222222-2222-4222-8222-222222222222";
+  it("un link viejo con un solo responsable es una lista de uno", () => {
+    expect(parseServiceFilters({ responsable: U1 }).owners).toEqual([U1]);
+  });
+  it("acepta la lista con comas y la clave repetida", () => {
+    expect(parseServiceFilters({ responsable: `${U1},${U2}` }).owners).toEqual([U1, U2]);
+    expect(parseServiceFilters(new URLSearchParams(`responsable=${U1}&responsable=${U2}`)).owners).toEqual([U1, U2]);
+    expect(parseServiceFilters({ responsable: [U1, U2] }).owners).toEqual([U1, U2]);
+  });
+  it("descarta lo que no es un uuid ni «Sin responsable»", () => {
+    expect(parseServiceFilters({ responsable: `x,${U2},a)or(b,${NO_OWNER}` }).owners).toEqual([U2, NO_OWNER]);
+  });
+  it("se escribe con comas y convive con baja=1", () => {
+    const qs = serializeServiceFilters({ ...DEFAULT_FILTERS, owners: [U1, U2], departedOnly: true });
+    expect(new URLSearchParams(qs).get("responsable")).toBe(`${U1},${U2}`);
+    expect(parseServiceFilters(new URLSearchParams(qs)).departedOnly).toBe(true);
+  });
+  it("«cualquiera de estos»: ids en un in y, con «Sin responsable», también los que no tienen a nadie", () => {
+    expect(ownerFilterPlan([])).toBeNull();
+    expect(ownerFilterPlan([U1, U2])).toEqual({ ids: [U1, U2], includeNone: false });
+    expect(ownerFilterPlan([U1, NO_OWNER])).toEqual({ ids: [U1], includeNone: true });
+    expect(ownerFilterPlan([NO_OWNER])).toEqual({ ids: [], includeNone: true });
   });
 });
 

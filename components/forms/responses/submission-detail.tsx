@@ -3,9 +3,9 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, FileText, Loader2, ShieldAlert } from "lucide-react";
+import { ArrowLeft, ChevronLeft, FileText, Loader2, ShieldAlert } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
-import { BackLink } from "@/components/forms/back-link";
+import { ReturnLink, useReturnTo } from "@/components/ui/return-link";
 import { Historial } from "@/components/historial/historial";
 import { Notice } from "@/components/agents/fields";
 import { LinkContact } from "./link-contact";
@@ -89,6 +89,8 @@ export function SubmissionDetail({
   contract?: ContractView | null;
 }) {
   const router = useRouter();
+  // El contacto abierto desde la respuesta vuelve a la respuesta.
+  const withReturn = useReturnTo();
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const files = filesOfAnswers(submission.answers);
@@ -121,7 +123,11 @@ export function SubmissionDetail({
       <PageHeader
         title="Respuesta"
         tooltip="Una respuesta con su contacto, su atribución y su versión del formulario."
-        backHref={<BackLink href={`/dashboard/formularios/${formId}/respuestas`} label="Volver a las respuestas" />}
+        backHref={
+          <ReturnLink fallback={`/dashboard/formularios/${formId}/respuestas`} aria-label="Volver a las respuestas" className="-ml-1 flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground">
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+          </ReturnLink>
+        }
         right={
           canManage || canDelete ? (
             <div className="flex shrink-0 items-center gap-2">
@@ -138,9 +144,9 @@ export function SubmissionDetail({
       />
       <div className="min-h-0 flex-1 overflow-auto p-4 sm:p-6">
         <div className="mx-auto max-w-3xl space-y-5">
-          <Link href={`/dashboard/formularios/${formId}/respuestas`} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+          <ReturnLink fallback={`/dashboard/formularios/${formId}/respuestas`} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
             <ChevronLeft className="h-3.5 w-3.5" aria-hidden /> Respuestas de {formName}
-          </Link>
+          </ReturnLink>
 
           {message && <div role="status"><Notice tone={message.tone}>{message.text}</Notice></div>}
 
@@ -158,7 +164,7 @@ export function SubmissionDetail({
                 <dt className="text-xs text-muted-foreground">Contacto</dt>
                 <dd>
                   {contact ? (
-                    <Link href={`/dashboard/contacts/${contact.id}`} className="underline-offset-2 hover:underline">
+                    <Link href={withReturn(`/dashboard/contacts/${contact.id}`)} className="underline-offset-2 hover:underline">
                       {contact.name}
                     </Link>
                   ) : (
@@ -222,7 +228,7 @@ export function SubmissionDetail({
                 {submission.conflicts.map((conflict) => (
                   <Notice key={`${conflict.by}:${conflict.contactId}`} tone="warning">
                     {conflict.text}:{" "}
-                    <Link href={`/dashboard/contacts/${conflict.contactId}`} className="underline">
+                    <Link href={withReturn(`/dashboard/contacts/${conflict.contactId}`)} className="underline">
                       verlo
                     </Link>
                     . {matchedByText(submission.matchedBy) ?? "La respuesta se vinculó al otro dato."}

@@ -10,7 +10,9 @@
  *
  * Puro, y estricto con el destino: solo una ruta interna de /dashboard, nunca
  * un link a otro sitio (un destino fabricado seria una redireccion abierta).
+ * La validacion es la misma de «Volver» de las fichas (`lib/ui/return-to.ts`), con un tope mas corto.
  */
+import { safeInternalPath } from "@/lib/ui/return-to";
 
 export const CHANNELS_RETURN_KEY = "channels.returnTo";
 export const DEFAULT_CHANNELS_RETURN = "/dashboard/channels";
@@ -19,13 +21,7 @@ const MAX_LENGTH = 300;
 
 /** El destino si es una ruta interna segura; si no, null. */
 export function safeReturnTo(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  if (value.length === 0 || value.length > MAX_LENGTH) return null;
-  // Solo rutas del panel. `//host` y `/\host` son links a otro sitio.
-  if (!value.startsWith("/dashboard/") && value !== "/dashboard") return null;
-  if (value.startsWith("//") || value.includes("\\") || /[\u0000-\u001f]/.test(value)) return null;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return null;
-  return value;
+  return safeInternalPath(value, MAX_LENGTH);
 }
 
 /** El destino a recordar antes de salir a conectar; sin uno valido, la pagina de canales de siempre. */

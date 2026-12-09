@@ -25,11 +25,18 @@ describe("deriveRunState", () => {
 describe("parseFlowRunFilters", () => {
   it("toma lo que vale", () => {
     const id = "6f1a2b3c-1234-4abc-8def-0123456789ab";
-    expect(parseFlowRunFilters({ estado: "fallo", fecha: "7d", q: "juana", page: "3", ejecucion: id })).toMatchObject({ estado: "fallo", fecha: "7d", q: "juana", page: 3, ejecucion: id });
+    expect(parseFlowRunFilters({ estado: "fallo", fecha: "7d", q: "juana", page: "3", ejecucion: id })).toMatchObject({ estados: ["fallo"], fecha: "7d", q: "juana", page: 3, ejecucion: id });
+  });
+
+  it("varios estados: con comas, repetidos o un link viejo con uno solo; lo inventado se descarta", () => {
+    expect(parseFlowRunFilters({ estado: "fallo,con_fallos" }).estados).toEqual(["fallo", "con_fallos"]);
+    expect(parseFlowRunFilters({ estado: ["fallo", "esperando"] }).estados).toEqual(["fallo", "esperando"]);
+    expect(parseFlowRunFilters({ estado: "cualquiera,termino" }).estados).toEqual(["termino"]);
+    expect(countActiveFlowRunFilters(parseFlowRunFilters({ estado: "fallo,termino" }))).toBe(1);
   });
 
   it("un valor inventado se ignora en vez de romper la consulta", () => {
-    expect(parseFlowRunFilters({ estado: "cualquiera", fecha: "ayer", page: "-1", ejecucion: "1 or 1=1", desde: "mañana" })).toMatchObject({ estado: "", fecha: "", page: 1, ejecucion: null, desde: "" });
+    expect(parseFlowRunFilters({ estado: "cualquiera", fecha: "ayer", page: "-1", ejecucion: "1 or 1=1", desde: "mañana" })).toMatchObject({ estados: [], fecha: "", page: 1, ejecucion: null, desde: "" });
   });
 
   it("la busqueda se limpia: no puede inyectar un filtro", () => {

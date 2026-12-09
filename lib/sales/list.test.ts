@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { countActiveSalesFilters, parseSalesFilters, PILL_STATUSES, salesFiltersToParams, SALES_PAGE_SIZE, saleListRow, salesQueryFilters, scopeChip, touchEmbed } from "./list";
 
+const P1 = "11111111-1111-4111-8111-111111111111";
+const P2 = "22222222-2222-4222-8222-222222222222";
+const V1 = "33333333-3333-4333-8333-333333333333";
+const U1 = "44444444-4444-4444-8444-444444444444";
+const U2 = "55555555-5555-4555-8555-555555555555";
+
 describe("parseSalesFilters", () => {
   it("lee la URL y descarta lo desconocido", () => {
-    const f = parseSalesFilters({ pastilla: "con_mora", estado: "paid,inventado,overdue", producto: "p1", utm_source: "instagram", atribucion: "manual", desde: "2026-10-01", hasta: "no-es-fecha", pagina: "3" });
-    expect(f).toMatchObject({ pill: "con_mora", status: ["paid", "overdue"], productId: "p1", utmSource: "instagram", attributionType: "manual", from: "2026-10-01", to: null, page: 3 });
-    expect(parseSalesFilters({ pastilla: "rara", atribucion: "x", pagina: "-2" })).toMatchObject({ pill: null, attributionType: null, page: 1 });
+    const f = parseSalesFilters({ pastilla: "con_mora", estado: "paid,inventado,overdue", producto: P1, utm_source: "instagram", atribucion: "manual", desde: "2026-10-01", hasta: "no-es-fecha", pagina: "3" });
+    expect(f).toMatchObject({ pill: "con_mora", status: ["paid", "overdue"], productIds: [P1], utmSources: ["instagram"], attributionTypes: ["manual"], from: "2026-10-01", to: null, page: 3 });
+    expect(parseSalesFilters({ pastilla: "rara", atribucion: "x", pagina: "-2" })).toMatchObject({ pill: null, attributionTypes: [], page: 1 });
     expect(SALES_PAGE_SIZE).toBe(50);
   });
 });
@@ -17,11 +23,24 @@ describe("salesQueryFilters", () => {
   });
 
   it("producto y variante filtran por el SNAPSHOT (una venta de un producto archivado sigue apareciendo)", () => {
-    const filters = salesQueryFilters(parseSalesFilters({ producto: "p1", variante: "v1" }));
+    const filters = salesQueryFilters(parseSalesFilters({ producto: P1, variante: V1 }));
     expect(filters).toEqual([
-      { column: "product_snapshot->>product_id", op: "eq", value: "p1" },
-      { column: "product_snapshot->>variant_id", op: "eq", value: "v1" },
+      { column: "product_snapshot->>product_id", op: "in", value: [P1] },
+      { column: "product_snapshot->>variant_id", op: "in", value: [V1] },
     ]);
+  });
+
+  it("varias opciones de un filtro son «cualquiera de estas» (in)", () => {
+    const filters = salesQueryFilters(parseSalesFilters({ producto: `${P1},${P2}`, vendedor: [U1, U2], canal: "organic,paid" }));
+    expect(filters).toEqual([
+      { column: "product_snapshot->>product_id", op: "in", value: [P1, P2] },
+      { column: "vendedor_id", op: "in", value: [U1, U2] },
+      { column: "contact_touches.channel", op: "in", value: ["organic", "paid"] },
+    ]);
+  });
+
+  it("un id que no tiene forma de uuid se descarta (nunca llega a la consulta)", () => {
+    expect(parseSalesFilters({ producto: `p1,${P1}`, vendedor: "x),or(y", setter: "" })).toMatchObject({ productIds: [P1], vendedorIds: [], setterIds: [] });
   });
 
   it("los filtros de atribución leen attribution->>source|medium|campaign y el tipo", () => {
@@ -67,13 +86,13 @@ describe("filtros por canal y por pieza (Extra I, F49)", () => {
   const PIECE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
   it("se leen de la URL; un canal que no existe o una pieza que no es un id se ignoran", () => {
-    expect(parseSalesFilters({ canal: "organic", pieza: PIECE })).toMatchObject({ channel: "organic", pieceId: PIECE });
-    expect(parseSalesFilters({ canal: "inventado", pieza: "no-es-un-id" })).toMatchObject({ channel: null, pieceId: null });
+    expect(parseSalesFilters({ canal: "organic", pieza: PIECE })).toMatchObject({ channels: ["organic"], pieceId: PIECE });
+    expect(parseSalesFilters({ canal: "inventado", pieza: "no-es-un-id" })).toMatchObject({ channels: [], pieceId: null });
   });
 
   it("filtran sobre el toque embebido de la venta", () => {
     expect(salesQueryFilters(parseSalesFilters({ canal: "paid", pieza: PIECE }))).toEqual([
-      { column: "contact_touches.channel", op: "eq", value: "paid" },
+      { column: "contact_touches.channel", op: "in", value: ["paid"] },
       { column: "contact_touches.content_post_id", op: "eq", value: PIECE },
     ]);
   });
@@ -99,7 +118,7 @@ describe("filtros por canal y por pieza (Extra I, F49)", () => {
 
 describe("filtros ↔ URL", () => {
   it("ida y vuelta: lo que se escribe en la URL se lee igual", () => {
-    const f = parseSalesFilters({ pastilla: "esta_semana", estado: "paid,overdue", producto: "p1", variante: "v1", vendedor: "u1", setter: "u2", utm_source: "instagram", utm_medium: "paid_social", utm_campaign: "oct", atribucion: "none", desde: "2026-10-01", hasta: "2026-10-31", q: "ana", pagina: "2" });
+    const f = parseSalesFilters({ pastilla: "esta_semana", estado: "paid,overdue", producto: `${P1},${P2}`, variante: V1, vendedor: U1, setter: U2, utm_source: "instagram,facebook", utm_medium: "paid_social", utm_campaign: "oct", atribucion: "none", desde: "2026-10-01", hasta: "2026-10-31", q: "ana", pagina: "2" });
     const params = Object.fromEntries(salesFiltersToParams(f).entries());
     expect(parseSalesFilters(params)).toEqual(f);
   });
@@ -107,7 +126,14 @@ describe("filtros ↔ URL", () => {
   it("sin filtros no escribe nada, y los globitos no cuentan pastilla, búsqueda ni página", () => {
     expect(salesFiltersToParams(parseSalesFilters({})).toString()).toBe("");
     expect(countActiveSalesFilters(parseSalesFilters({ pastilla: "con_mora", q: "ana", pagina: "3" }))).toBe(0);
-    expect(countActiveSalesFilters(parseSalesFilters({ estado: "paid", producto: "p1", desde: "2026-10-01" }))).toBe(3);
+    expect(countActiveSalesFilters(parseSalesFilters({ estado: "paid", producto: `${P1},${P2}`, desde: "2026-10-01" }))).toBe(3);
+  });
+
+  it("un link viejo con un valor y uno con el parámetro repetido se leen como lista", () => {
+    expect(parseSalesFilters({ producto: P1 }).productIds).toEqual([P1]);
+    expect(parseSalesFilters({ producto: [P1, P2] }).productIds).toEqual([P1, P2]);
+    // Al reescribirse sale con comas (así las vistas guardadas no pierden valores al rehidratarse).
+    expect(salesFiltersToParams(parseSalesFilters({ producto: [P1, P2] })).toString()).toBe(`producto=${encodeURIComponent(`${P1},${P2}`)}`);
   });
 });
 

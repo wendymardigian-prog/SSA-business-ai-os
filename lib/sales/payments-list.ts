@@ -11,6 +11,7 @@ import { paymentMethodName, type PaymentMethodDef } from "./payment-methods";
 import { PAYMENT_STATUSES, paymentStatusLabel, paymentTypeLabel } from "./labels";
 import { GROUP_BY_LABEL } from "@/lib/catalog/variant-labels";
 import { normalizeCategory } from "@/lib/categories";
+import { csvListParam, csvParamValue, pickEnumList } from "@/lib/url-params";
 
 export const PAYMENTS_PAGE_SIZE = 50;
 
@@ -27,15 +28,16 @@ export const PAYMENT_PILL_LABELS: Record<PaymentPill, string> = {
 export interface PaymentsFilters {
   pill: PaymentPill | null;
   status: string[];
-  method: string | null;
+  /** Método, vendedor, producto y variante (8/12/2026): varios a la vez, «cualquiera de estos». */
+  methods: string[];
   dueFrom: string | null;
   dueTo: string | null;
   paidFrom: string | null;
   paidTo: string | null;
-  vendedorId: string | null;
+  vendedorIds: string[];
   /** Producto y variante de la VENTA (por su snapshot): se resuelven a las ventas que cumplen, no son columnas de `payments`. */
-  productId: string | null;
-  variantId: string | null;
+  productIds: string[];
+  variantIds: string[];
   /** Una etiqueta de variante (00546, `?etiqueta=`): se resuelve como producto y variante, a las ventas que cumplen. */
   label: string | null;
   /** `?agrupar=etiqueta`: el resumen por etiqueta arriba de la tabla. No es un filtro. */
@@ -51,6 +53,11 @@ const one = (v: string | string[] | undefined): string | null => {
   const raw = Array.isArray(v) ? v[0] : v;
   return raw && raw.trim() ? raw.trim().slice(0, 120) : null;
 };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Ids con forma de uuid (la consulta filtra además por el workspace y la RLS). */
+const ids = (v: string | string[] | undefined): string[] => csvListParam(v).filter((x) => UUID.test(x));
+/** La clave de un método de pago (las define cada negocio): letras, números, guion y guion bajo. */
+const METHOD_KEY = /^[a-z0-9_-]{1,60}$/i;
 
 export function parsePaymentsFilters(params: Params): PaymentsFilters {
   const pill = one(params.pastilla);
@@ -58,20 +65,20 @@ export function parsePaymentsFilters(params: Params): PaymentsFilters {
     const v = one(params[key]);
     return v && isDateOnly(v) ? v : null;
   };
-  const statuses = (one(params.estado) ?? "").split(",").map((s) => s.trim()).filter((s) => (PAYMENT_STATUSES as readonly string[]).includes(s));
+  const statuses = pickEnumList(params.estado, PAYMENT_STATUSES as readonly string[]);
   const over = Number(one(params.atraso));
   const page = Number(one(params.pagina));
   return {
     pill: (PAYMENT_PILLS as readonly string[]).includes(pill ?? "") ? (pill as PaymentPill) : null,
     status: statuses,
-    method: one(params.metodo),
+    methods: csvListParam(params.metodo).filter((m) => METHOD_KEY.test(m)),
     dueFrom: date("vence_desde"),
     dueTo: date("vence_hasta"),
     paidFrom: date("cobro_desde"),
     paidTo: date("cobro_hasta"),
-    vendedorId: one(params.vendedor),
-    productId: one(params.producto),
-    variantId: one(params.variante),
+    vendedorIds: ids(params.vendedor),
+    productIds: ids(params.producto),
+    variantIds: ids(params.variante),
     label: normalizeCategory(one(params.etiqueta)),
     groupBy: one(params.agrupar) === GROUP_BY_LABEL ? GROUP_BY_LABEL : null,
     delayOver: Number.isInteger(over) && over >= 0 && one(params.atraso) !== null ? over : null,
@@ -83,15 +90,19 @@ export function parsePaymentsFilters(params: Params): PaymentsFilters {
 export function paymentsFiltersToParams(f: PaymentsFilters): URLSearchParams {
   const p = new URLSearchParams();
   if (f.pill) p.set("pastilla", f.pill);
-  if (f.status.length) p.set("estado", f.status.join(","));
-  if (f.method) p.set("metodo", f.method);
+  const list = (key: string, values: readonly string[]) => {
+    const v = csvParamValue(values);
+    if (v) p.set(key, v);
+  };
+  list("estado", f.status);
+  list("metodo", f.methods);
   if (f.dueFrom) p.set("vence_desde", f.dueFrom);
   if (f.dueTo) p.set("vence_hasta", f.dueTo);
   if (f.paidFrom) p.set("cobro_desde", f.paidFrom);
   if (f.paidTo) p.set("cobro_hasta", f.paidTo);
-  if (f.vendedorId) p.set("vendedor", f.vendedorId);
-  if (f.productId) p.set("producto", f.productId);
-  if (f.variantId) p.set("variante", f.variantId);
+  list("vendedor", f.vendedorIds);
+  list("producto", f.productIds);
+  list("variante", f.variantIds);
   if (f.label) p.set("etiqueta", f.label);
   if (f.groupBy) p.set("agrupar", f.groupBy);
   if (f.delayOver !== null) p.set("atraso", String(f.delayOver));
@@ -101,7 +112,10 @@ export function paymentsFiltersToParams(f: PaymentsFilters): URLSearchParams {
 }
 
 export function countActivePaymentFilters(f: PaymentsFilters): number {
-  return [f.status.length > 0, f.method, f.dueFrom, f.dueTo, f.paidFrom, f.paidTo, f.vendedorId, f.productId, f.variantId, f.label, f.delayOver !== null].filter(Boolean).length;
+  return [
+    f.status.length > 0, f.methods.length > 0, f.dueFrom, f.dueTo, f.paidFrom, f.paidTo,
+    f.vendedorIds.length > 0, f.productIds.length > 0, f.variantIds.length > 0, f.label, f.delayOver !== null,
+  ].filter(Boolean).length;
 }
 
 export interface QueryFilter {
@@ -139,7 +153,7 @@ export function paymentsQueryFilters(f: PaymentsFilters, todayLocal: string): Qu
   } else if (f.status.length) {
     out.push({ column: "status", op: "in", value: [...f.status] });
   }
-  if (f.method) out.push({ column: "payment_method", op: "eq", value: f.method });
+  if (f.methods.length) out.push({ column: "payment_method", op: "in", value: [...f.methods] });
   if (f.dueFrom) out.push({ column: "due_date", op: "gte", value: f.dueFrom });
   if (f.dueTo) out.push({ column: "due_date", op: "lte", value: f.dueTo });
   if (f.paidFrom) out.push({ column: "paid_on", op: "gte", value: f.paidFrom });

@@ -28,6 +28,28 @@ describe("parse / serialize", () => {
   });
 });
 
+describe("responsable (varias opciones)", () => {
+  const U1 = "22222222-2222-4222-8222-222222222222";
+  const U2 = "33333333-3333-4333-8333-333333333333";
+  it("un link viejo con un solo valor es una lista de uno", () => {
+    expect(parseExpenseFilters({ responsable: U1 }).responsibleIds).toEqual([U1]);
+  });
+  it("acepta la lista con comas y la clave repetida", () => {
+    expect(parseExpenseFilters({ responsable: `${U1},${U2}` }).responsibleIds).toEqual([U1, U2]);
+    expect(parseExpenseFilters(new URLSearchParams(`responsable=${U1}&responsable=${U2}`)).responsibleIds).toEqual([U1, U2]);
+    expect(parseExpenseFilters({ responsable: [U1, U2] }).responsibleIds).toEqual([U1, U2]);
+  });
+  it("lo que no es un uuid se descarta", () => {
+    expect(parseExpenseFilters({ responsable: `no-uuid,${U2},a)or(b` }).responsibleIds).toEqual([U2]);
+  });
+  it("se escribe con comas, cuenta como un filtro y se aplica como «cualquiera de estos»", () => {
+    const f = { ...emptyExpenseFilters(), responsibleIds: [U1, U2] };
+    expect(new URLSearchParams(serializeExpenseFilters(f)).get("responsable")).toBe(`${U1},${U2}`);
+    expect(expenseConditions(f, "2026-10-10", DEFAULT_EXPENSE_CATEGORIES)).toContainEqual({ kind: "in", column: "responsible_id", values: [U1, U2] });
+    expect(expenseConditions(emptyExpenseFilters(), "2026-10-10", DEFAULT_EXPENSE_CATEGORIES).some((c) => c.column === "responsible_id")).toBe(false);
+  });
+});
+
 describe("pastillas", () => {
   it("«Por pagar esta semana» un miércoles lista programados de miércoles a domingo (no los vencidos)", () => {
     // 2026-10-14 es miércoles

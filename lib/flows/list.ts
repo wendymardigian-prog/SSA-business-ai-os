@@ -6,6 +6,7 @@
 import type { FlowStatus } from "@/lib/types/database";
 import { categoryKey } from "./categories";
 import { matchesQuery } from "./search";
+import { csvListParam } from "@/lib/url-params";
 
 /** De donde viene la automatizacion: la crearon en Automatizaciones o la arma otra pantalla. */
 export type FlowOrigin = "manual" | "formularios" | "agenda" | "sistema"; // @plantilla-quitar(formularios)
@@ -49,13 +50,15 @@ export interface FlowListRow {
 
 export interface FlowListQuery {
   q: string;
-  status: "all" | FlowStatus;
-  origin: "all" | FlowOrigin;
+  /** Las de CUALQUIERA de estos estados (`?estado=a,b`). Vacio = todos. */
+  statuses: FlowStatus[];
+  /** Las de CUALQUIERA de estos origenes (`?origen=a,b`). Vacio = todos. */
+  origins: FlowOrigin[];
   /** Muestra las que tienen ALGUNA de estas categorias. Vacio = todas. */
   categories: string[];
 }
 
-export const EMPTY_FLOW_QUERY: FlowListQuery = { q: "", status: "all", origin: "all", categories: [] };
+export const EMPTY_FLOW_QUERY: FlowListQuery = { q: "", statuses: [], origins: [], categories: [] };
 
 const STATUSES: FlowStatus[] = ["draft", "published", "archived"];
 const ORIGINS: FlowOrigin[] = ["manual", "formularios", "agenda", "sistema"]; // @plantilla-quitar(formularios)
@@ -69,35 +72,36 @@ export function parseFlowListQuery(params: Record<string, string | string[] | un
     const v = params[key];
     return typeof v === "string" ? v : Array.isArray(v) ? v[0] ?? "" : "";
   };
-  const status = STATUS_PARAM[one("estado")] ?? "all";
-  const origin = (ORIGINS as string[]).includes(one("origen")) ? (one("origen") as FlowOrigin) : "all";
+  // Estado y origen: varios a la vez (lista con comas o repetido); lo que no se entiende se descarta.
+  const statuses = [...new Set(csvListParam(params.estado).map((v) => STATUS_PARAM[v]).filter((v): v is FlowStatus => !!v))];
+  const origins = csvListParam(params.origen).filter((v): v is FlowOrigin => (ORIGINS as string[]).includes(v));
   const categories = one("categoria")
     .split(",")
     .map((c) => c.trim())
     .filter(Boolean)
     .slice(0, 10);
-  return { q: one("q").slice(0, 100), status, origin, categories };
+  return { q: one("q").slice(0, 100), statuses, origins, categories };
 }
 
 export function flowListQueryString(query: FlowListQuery): string {
   const params = new URLSearchParams();
   if (query.q.trim()) params.set("q", query.q.trim());
-  if (query.status !== "all") params.set("estado", STATUS_TO_PARAM[query.status]);
-  if (query.origin !== "all") params.set("origen", query.origin);
+  if (query.statuses.length > 0) params.set("estado", query.statuses.map((s) => STATUS_TO_PARAM[s]).join(","));
+  if (query.origins.length > 0) params.set("origen", query.origins.join(","));
   if (query.categories.length > 0) params.set("categoria", query.categories.join(","));
   return params.toString();
 }
 
 export function hasActiveFlowFilters(query: FlowListQuery): boolean {
-  return query.q.trim() !== "" || query.status !== "all" || query.origin !== "all" || query.categories.length > 0;
+  return query.q.trim() !== "" || query.statuses.length > 0 || query.origins.length > 0 || query.categories.length > 0;
 }
 
 /** Busqueda por nombre, descripcion, categorias y disparador; filtros por estado, origen y categoria (cualquiera). */
 export function filterFlows(rows: FlowListRow[], query: FlowListQuery): FlowListRow[] {
   const wanted = new Set(query.categories.map(categoryKey));
   return rows.filter((row) => {
-    if (query.status !== "all" && row.status !== query.status) return false;
-    if (query.origin !== "all" && row.origin !== query.origin) return false;
+    if (query.statuses.length > 0 && !query.statuses.includes(row.status)) return false;
+    if (query.origins.length > 0 && !query.origins.includes(row.origin)) return false;
     if (wanted.size > 0 && !row.categories.some((c) => wanted.has(categoryKey(c)))) return false;
     return matchesQuery([row.name, row.description, row.triggerLabel, ...row.categories], query.q);
   });

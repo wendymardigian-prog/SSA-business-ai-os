@@ -3,7 +3,8 @@ import type { Database } from "@/lib/types/database";
 import { loadWorkspaceAgents } from "./config";
 import { serializeToolsForScreen } from "./tools/config";
 import { ruleFilterOptions } from "./runs-filters";
-import { AGENT_FILTER_ALL, loadActiveSources, parseRunFilters } from "./runs-query";
+import { loadActiveSources, parseRunFilters } from "./runs-query";
+import { csvListParam } from "@/lib/url-params";
 import { resolvePeriod } from "@/lib/dashboards/period";
 import { parsePeriodFilter } from "./ai-dashboard/url-state";
 import type { RunFilters, RunsScreenOptions } from "./screen";
@@ -61,8 +62,9 @@ export async function loadRunsScreenInputs(args: {
     ...new Set([...agentConfigs.flatMap((a) => [a.model, a.fallbackModel]), ...pricing.map((p) => p.model)].filter((m): m is string => Boolean(m))),
   ].sort();
 
-  const agenteRaw = typeof args.rawParams.agente === "string" ? args.rawParams.agente : AGENT_FILTER_ALL;
-  const selectedAgent = agentConfigs.find((a) => a.id === agenteRaw);
+  // Las reglas son de UN agente: el filtro de regla aparece solo con un único agente elegido en la URL.
+  const agentList = csvListParam(args.rawParams.agente);
+  const selectedAgent = agentList.length === 1 ? agentConfigs.find((a) => a.id === agentList[0]) : undefined;
   const ruleList = selectedAgent ? selectedAgent.responseRules.map((r) => ({ id: r.id, name: r.name ?? null })) : [];
 
   const agents = agentConfigs.map((a) => ({ id: a.id, name: a.name }));

@@ -55,18 +55,18 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
   // El vendedor y la búsqueda se resuelven a las ventas que cumplen (las que esta persona ve).
   let saleIds: string[] | null = null;
   const intersect = (ids: string[]) => { saleIds = saleIds === null ? ids : saleIds.filter((id) => ids.includes(id)); };
-  if (filters.vendedorId) {
-    const { data } = await supabase.from("sales").select("id").eq("workspace_id", workspace.id).eq("vendedor_id", filters.vendedorId).limit(2000);
+  if (filters.vendedorIds.length) {
+    const { data } = await supabase.from("sales").select("id").eq("workspace_id", workspace.id).in("vendedor_id", filters.vendedorIds).limit(2000);
     intersect((data ?? []).map((s) => s.id));
   }
   // Producto y variante salen del SNAPSHOT de la venta (como en Ventas): una venta de un producto archivado sigue apareciendo.
   // La etiqueta se resuelve a las variantes que la tienen HOY; ninguna = ningún pago.
   if (labelVariantIds && labelVariantIds.length === 0) intersect([]);
-  else if (filters.productId || filters.variantId || labelVariantIds) {
+  else if (filters.productIds.length || filters.variantIds.length || labelVariantIds) {
     const res = await fetchAllPages((a, b) => {
       let q = supabase.from("sales").select("id").eq("workspace_id", workspace.id);
-      if (filters.productId) q = q.eq("product_snapshot->>product_id", filters.productId);
-      if (filters.variantId) q = q.eq("product_snapshot->>variant_id", filters.variantId);
+      if (filters.productIds.length) q = q.in("product_snapshot->>product_id", filters.productIds);
+      if (filters.variantIds.length) q = q.in("product_snapshot->>variant_id", filters.variantIds);
       if (labelVariantIds) q = q.in("product_snapshot->>variant_id", labelVariantIds);
       return q.order("id").range(a, b) as unknown as PromiseLike<PageResult<{ id: string }>>;
     });
