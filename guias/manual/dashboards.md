@@ -1,15 +1,16 @@
 ---
 titulo: Dashboards
-resumen: Qué muestra cada dashboard (Chat, Contenido orgánico, Agenda, Meta Ads, Unificado y Llamadas), cómo se lee cada número, el selector de fechas y quién ve qué.
+resumen: Qué muestra cada dashboard (General, Chat, Contenido orgánico, Agenda, Meta Ads, Unificado y Llamadas), cómo se lee cada número, el selector de fechas y quién ve qué.
 pantallas:
   - /dashboard/dashboards
 cubre:
   - lib/dashboards/available.ts
+  - lib/dashboards/default.ts
   - lib/dashboards/period.ts
   - lib/dashboards/agenda.ts
   - lib/messages/reply-time.cases.json
   - lib/messages/closure.cases.json
-huella: 1fd78feccf8dee69
+huella: 5295dfa380128414
 ---
 # Dashboards
 
@@ -19,6 +20,9 @@ Hay una regla que vale para todos: el sistema nunca inventa un cero. Si una red 
 
 ## Para qué sirve
 
+<!-- @plantilla-desde(ventas) -->
+- Ver el negocio de punta a punta en una sola pantalla: contactos nuevos, agendas, asistencia, cierres, facturación y lo que falta cobrar (dashboard «General»).
+<!-- @plantilla-hasta(ventas) -->
 - Saber si a los leads se les responde, cuánto se tarda y quién responde (dashboard «Chat»).
 - Ver cómo crecen las cuentas y qué publicaciones rinden mejor (dashboard «Contenido organico»).
 - Contar las reuniones agendadas, de dónde vienen y cómo terminan (dashboard «Agenda»).
@@ -35,7 +39,11 @@ Cada dashboard tiene su permiso. Si a alguien no le aparece uno en el selector, 
 ### Entrar y cambiar de dashboard
 
 1. Hacé clic en «Dashboards» en el menú lateral.
-2. El sistema abre «Meta Ads» si el negocio tiene una cuenta publicitaria sincronizando y vos podés verlo. Si no, abre «Chat». Si tampoco podés ver Chat, abre el primero que tu rol permita.
+2. Si fijaste un dashboard como favorito, abre ese.
+<!-- @plantilla-desde(ventas) -->
+   Si no, abre el «General», si tu rol lo puede ver.
+<!-- @plantilla-hasta(ventas) -->
+   Si no, abre «Meta Ads» si el negocio tiene una cuenta publicitaria sincronizando y vos podés verlo. Si no, abre «Chat». Si tampoco podés ver Chat, abre el primero que tu rol permita.
 3. Para ir a otro, usá el selector de la barra de arriba: muestra solo los que podés abrir.
 
 ### Elegir el período
@@ -47,6 +55,22 @@ Todos los dashboards usan el mismo selector de fechas.
 3. O marcá un rango a medida en el calendario de dos meses y tocá «Aplicar». Un rango a medida le gana al atajo.
 
 El período queda en la dirección de la página: si copiás el link y se lo pasás a alguien del equipo, ve lo mismo que vos (con los datos que su rol le deja ver).
+
+<!-- @plantilla-desde(ventas) -->
+### Dashboard «General»
+
+Es el resumen de todo el negocio. Si no elegís otro período, muestra «Este mes».
+
+- **El embudo del período**, contado en personas: «Contactos» → «Agendas» → «Confirmadas» → «Asistidas» → «Cierres», con cuántos agendaron, cuántos confirmaron o cancelaron, el «Show rate» (cuántos de los confirmados asistieron) y el «Closing rate» (cuántos de los que asistieron compraron).
+- **La plata**: «Cierres», «Facturación total» y «Revenue generado».
+- **Lo pendiente**: «Morosos», «Por cobrar» y «Seguimientos» (contactos con fecha de próximo seguimiento en el período, y los que ya se vencieron).
+- **El comparador**: elegís una métrica en barras y otra en línea para verlas juntas en el tiempo.
+- **Cuatro tendencias** («Tendencia de contactos», «de citas», «de ventas» y «de facturación»), cada una con «Segmentar por» para partirla: por fuente o canal, por closer, por producto, por método de pago o por tipo de financiamiento, según la tendencia. En la de citas podés ver todas, solo las confirmadas o solo las asistidas.
+- **«Embudo por fuente»**: el mismo embudo, una fila por cada fuente de los contactos.
+- Con «Granularidad» cambiás los gráficos entre día (el período elegido, hasta 92 días), semana (las últimas 13) y mes (los últimos 6). Cambiarla no vuelve a cargar la página.
+- **Cada número se puede tocar**: abre un panel con la lista de personas, reuniones, ventas o pagos que lo forman, cómo se calcula, y el botón para verlo en la tabla de Contactos, Agenda, Ventas o Pagos ya filtrada.
+- Si un bloque no se pudo leer, avisa y los demás siguen andando.
+<!-- @plantilla-hasta(ventas) -->
 
 ### Dashboard «Chat»
 
@@ -98,6 +122,20 @@ Muestra lo orgánico y lo pago del mismo período, uno al lado del otro, con el 
 - **Las fechas**: «Esta semana» y «Semana pasada» empiezan el lunes. El período se corta en tu zona horaria (la de tu perfil en «Mi cuenta»).
 - **Nada se pierde al agrupar**: lo que no tiene valor en la dimensión elegida va a «Sin asignar» (o «Sin dato»), así la suma de las filas siempre es el total.
 
+<!-- @plantilla-desde(ventas) -->
+### General
+
+- **Todo se cuenta en personas**, no en reuniones: alguien con dos reuniones en el período cuenta una vez.
+- **Agendas**: personas con una reunión del área de ventas cuya fecha de reunión cae en el período (no el día en que agendaron).
+- **Confirmadas**: la reunión no se canceló ni se reagendó. Si una persona tiene una reunión cancelada y otra confirmada, cuenta como confirmada. Las que no confirmaron se desglosan por el estado de su última reunión.
+- **Asistidas**: la reunión tiene un resultado cargado (seguimiento, venta o no califica). «No se presentó» no es asistida. Si el equipo no carga el resultado, la reunión no cuenta como asistida y el show rate sale más bajo.
+- **Cierres**: ventas con fecha de venta en el período que no están anuladas, reembolsadas ni esperando el primer pago (esas se muestran aparte). «Cierres de agendas» son las personas agendadas en el período que compraron desde el inicio del período hasta hoy.
+- **Facturación total** son los pagos cobrados en el período; los reembolsos restan. **Revenue generado** es el total de las ventas cerradas en el período.
+- **Morosos** son los pagos vencidos o programados con la fecha ya pasada. **Por cobrar** son los vencidos más los programados.
+- **La fuente** es la primera fuente de cada contacto (Meta Ads, Instagram orgánico, WhatsApp, Importados, Web…). Las cinco con más contactos van con nombre y el resto se junta en «Otras fuentes».
+- Cada número respeta lo que vos podés ver en el sistema.
+
+<!-- @plantilla-hasta(ventas) -->
 ### Chat
 
 - **Conversaciones nuevas**: una conversación que se reabre después de un tiempo sin actividad cuenta como nueva.
@@ -152,6 +190,9 @@ Muestra lo orgánico y lo pago del mismo período, uno al lado del otro, con el 
 
 | Dashboard | Permiso | Owner y Admin | Member |
 |---|---|---|---|
+<!-- @plantilla-desde(ventas) -->
+| General | «Ver el dashboard General» (incluye los montos) | Sí | No, salvo con un rol que lo dé |
+<!-- @plantilla-hasta(ventas) -->
 | Chat | «Ver el dashboard de chat» | Sí, todo el negocio | Sí, solo las conversaciones que ve |
 | Contenido orgánico | «Ver el dashboard de contenido» | Sí | No, salvo con un rol que lo dé |
 | Agenda | «Ver el dashboard de agenda» | Sí | No, salvo con un rol que lo dé |
@@ -168,6 +209,14 @@ Para un Member, el dashboard de Chat muestra solo sus conversaciones (lo dice la
 
 ## Preguntas frecuentes
 
+<!-- @plantilla-desde(ventas) -->
+**¿Por qué en el General el show rate me da bajo si la gente vino?**
+Porque una reunión cuenta como asistida solo si tiene el resultado cargado (seguimiento, venta o no califica). Cargá el resultado de cada reunión en la Agenda y el número se corrige solo.
+
+**¿Por qué los cierres del General no coinciden con la cantidad de ventas?**
+Porque el General cuenta personas y deja afuera las ventas anuladas, reembolsadas o que todavía esperan el primer pago. Tocá «Cierres» para ver la lista exacta y abrirla en Ventas.
+
+<!-- @plantilla-hasta(ventas) -->
 **¿Por qué una cifra aparece con «—» y no con 0?**
 Porque el dato no existe: la red no lo da, todavía no se leyó o la cuenta da una división por cero. El sistema nunca pone un cero que no ocurrió.
 
