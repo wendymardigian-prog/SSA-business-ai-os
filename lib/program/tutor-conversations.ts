@@ -23,6 +23,8 @@ export interface ConversationCitation {
   item_id: string;
   title: string;
   second: number | null;
+  /** 00560: la cita es un artículo de la Ayuda del portal (entonces `item_id` queda vacío). */
+  help_id?: string | null;
 }
 
 export interface ConversationItem {
@@ -104,7 +106,11 @@ export function readConversationsPage(raw: unknown): ConversationsPage {
         answer: typeof x.answer === "string" ? x.answer : "",
         citations: (Array.isArray(x.citations) ? x.citations : [])
           .filter((c): c is Record<string, unknown> => !!c && typeof c === "object")
-          .map((c) => ({ item_id: String(c.item_id ?? ""), title: String(c.title ?? "Clase"), second: typeof c.second === "number" ? c.second : null })),
+          .map((c) =>
+            typeof c.help_id === "string" && c.help_id
+              ? { item_id: "", title: String(c.title ?? "Artículo"), second: null, help_id: c.help_id }
+              : { item_id: String(c.item_id ?? ""), title: String(c.title ?? "Clase"), second: typeof c.second === "number" ? c.second : null },
+          ),
         feedback: x.feedback === "up" || x.feedback === "down" ? x.feedback : null,
         result: x.result && typeof x.result === "object" ? (x.result as ConversationItem["result"]) : null,
         run_status: typeof x.run_status === "string" ? x.run_status : null,

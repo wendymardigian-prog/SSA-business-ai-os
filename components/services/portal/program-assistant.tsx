@@ -7,13 +7,14 @@ import { useRouter } from "next/navigation";
 import { DialogField, fieldInput } from "@/components/content/dialog";
 import { cn } from "@/lib/utils";
 import { saveProgramSettings } from "@/lib/actions/services";
-import { addTutorDocumentFromKnowledge, duplicateTutor, searchKnowledgeForTutor, setTutorMaterial, uploadTutorDocument } from "@/lib/actions/tutor";
+import { addTutorDocumentFromKnowledge, duplicateTutor, refreshPortalHelp, searchKnowledgeForTutor, setTutorMaterial, uploadTutorDocument } from "@/lib/actions/tutor";
 import { ASSISTANT_DEFAULTS, type AssistantSettings } from "@/lib/program/assistant";
 import { LESSON_TYPE_LABELS } from "@/lib/program/lesson";
 
 export interface TutorKnowledge {
   lessons: Array<{ item_id: string; title: string; lesson_type: string | null; status: string; thumbnail_url: string | null; knowledge_id: string | null; knowledge_status: string | null; excluded: boolean }>;
-  documents: Array<{ knowledge_id: string; title: string; status: string; excluded: boolean; filename: string | null }>;
+  /** `help`: un artículo de la Ayuda del portal (00560), compartido por todos los programas. */
+  documents: Array<{ knowledge_id: string; title: string; status: string; excluded: boolean; filename: string | null; help?: boolean }>;
 }
 
 export interface AssistantUsage {
@@ -88,7 +89,9 @@ export function ProgramAssistant({
   }, [q, productId, can.knowledge]);
 
   const lessons = knowledge?.lessons ?? [];
-  const docs = knowledge?.documents ?? [];
+  const docs = (knowledge?.documents ?? []).filter((d) => !d.help);
+  const helpDocs = (knowledge?.documents ?? []).filter((d) => d.help);
+  const [showHelp, setShowHelp] = useState(false);
   const missing = lessons.filter((l) => l.lesson_type === "video" && !l.knowledge_id).length;
   const usd = (n: number | null) => (n === null ? "—" : `USD ${n.toFixed(2)}`);
 
@@ -262,6 +265,41 @@ export function ProgramAssistant({
                 </li>
               ))}
           </ul>
+          {(filter === "todo" || filter === "documentos") && (
+            <div className="space-y-2 rounded-lg border border-border px-3 py-2 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="flex-1">
+                  Ayuda del portal <span className="text-xs text-muted-foreground">· {helpDocs.length === 0 ? "todavía sin artículos" : `${helpDocs.length} artículos · ${helpDocs.filter((d) => !d.excluded).length} los usa el tutor`}</span>
+                </span>
+                {helpDocs.length > 0 && (
+                  <button type="button" onClick={() => setShowHelp((v) => !v)} className="text-xs text-primary-ink hover:underline">
+                    {showHelp ? "Ocultar" : "Ver artículos"}
+                  </button>
+                )}
+                {can.knowledge && (
+                  <button type="button" disabled={pending} onClick={() => run(async () => { const r = await refreshPortalHelp(productId); if (r.ok) setNotice(r.data.message); return r.ok ? { ok: true } : r; })} className="rounded-md border border-border px-3 py-1 text-xs hover:bg-accent">
+                    Actualizar la ayuda
+                  </button>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">Los artículos de la Ayuda del portal: el tutor los usa para las preguntas de cómo se usa el portal y la cita lleva al artículo. Se actualizan solos todos los días.</p>
+              {showHelp && (
+                <ul className="max-h-64 divide-y divide-border overflow-auto">
+                  {helpDocs.map((d) => (
+                    <li key={d.knowledge_id} className="flex flex-wrap items-center gap-2 py-1.5">
+                      <span className="flex-1 text-xs">{d.title}</span>
+                      <span className="text-xs text-muted-foreground">{d.status === "ready" ? "listo" : d.status === "processing" ? "procesándose" : d.status}</span>
+                      {can.knowledge && (
+                        <label className="flex items-center gap-1 text-xs">
+                          <input type="checkbox" checked={!d.excluded} disabled={pending} onChange={(e) => run(() => setTutorMaterial(productId, d.knowledge_id, e.target.checked))} /> Lo usa el tutor
+                        </label>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           {can.knowledge && (
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">

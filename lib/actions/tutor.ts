@@ -11,6 +11,7 @@ import { INDEX_DOCUMENT_JOB, KNOWLEDGE_BUCKET } from "@/lib/knowledge/index-docu
 import { isEmbeddingProviderConnected } from "@/lib/knowledge/embeddings";
 import { svcRpc, type SvcResult } from "@/lib/services/db";
 import { parseConversationFilter, readConversationsPage, type ConversationsPage } from "@/lib/program/tutor-conversations";
+import { helpSyncMessage, syncPortalHelp } from "@/lib/portal-tutor/help-sync";
 
 /**
  * El tutor del programa (bloque IA, F83-F86, F110). Prender, apagar y duplicar piden `tutor.manage` (prender también
@@ -111,6 +112,23 @@ export async function uploadTutorDocument(productId: string, formData: FormData)
   }
   refresh(productId);
   return { ok: true, data: { pending: !connected } };
+}
+
+/** «Actualizar la ayuda» (00560): trae ya los artículos de la Ayuda del portal que cambiaron (también pasa todos los días). */
+export async function refreshPortalHelp(productId: string): Promise<SvcResult<{ message: string }>> {
+  const ctx = await getPermissionAction("tutor.knowledge");
+  if (!ctx || !UUID.test(productId)) return NOT_ALLOWED;
+  const { data: product } = await ctx.supabase.from("products").select("id").eq("id", productId).eq("workspace_id", ctx.workspace.id).maybeSingle();
+  if (!product) return NOT_ALLOWED;
+  const service = await createServiceClient();
+  try {
+    const shown = helpSyncMessage(await syncPortalHelp(service, ctx.workspace.id));
+    refresh(productId);
+    return shown.ok ? { ok: true, data: { message: shown.message } } : { ok: false, error: { code: "IA003", message: shown.message, detail: null } };
+  } catch (e) {
+    console.error("[ayuda] falló «Actualizar la ayuda»:", e instanceof Error ? e.message : "error");
+    return { ok: false, error: { code: "IA003", message: "No se pudo actualizar la Ayuda. Probá de nuevo.", detail: null } };
+  }
 }
 
 /** El límite propio de un estudiante en el asistente (F85): null vuelve al de su variante o del programa. */

@@ -58,6 +58,8 @@ interface SearchRow {
   item_id: string | null;
   item_title: string | null;
   start_second: number | null;
+  /** 00560: el artículo de la Ayuda del portal. */
+  help_id?: string | null;
 }
 
 export async function askPortalTutor(db: Db, input: { session: string; productId: string; threadId: string | null; question: string }): Promise<TutorAskResult> {
@@ -127,6 +129,7 @@ export async function askPortalTutor(db: Db, input: { session: string; productId
           itemId: r.item_id,
           itemTitle: r.item_title,
           startSecond: typeof r.start_second === "number" ? r.start_second : null,
+          helpId: typeof r.help_id === "string" && r.help_id ? r.help_id : null,
         }));
         const picked = diversifyFragments(pool) as Array<TutorFragment & { chunkId: string }>;
         fragments = picked;
@@ -134,7 +137,7 @@ export async function askPortalTutor(db: Db, input: { session: string; productId
           kind: "kb_search",
           name: "buscar_en_el_programa",
           input: { consulta: input.question.slice(0, 300), encontrados: rows.length },
-          output: picked.map((f) => ({ documento: f.title, clase: f.itemTitle, segundo: f.startSecond })),
+          output: picked.map((f) => ({ documento: f.title, clase: f.itemTitle, segundo: f.startSecond, ...(f.helpId ? { ayuda: f.helpId } : {}) })),
           kbChunkIds: picked.map((f) => f.chunkId),
           durationMs: Date.now() - startedAt,
         });

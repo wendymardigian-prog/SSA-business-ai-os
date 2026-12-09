@@ -23,7 +23,7 @@ const EMPTY: Record<ConversationFilter, string> = {
   todas: "Todavía nadie le preguntó al tutor de este programa.",
   abajo: "Ningún estudiante marcó una respuesta como «No me sirvió».",
   arriba: "Ningún estudiante marcó una respuesta como «Me sirvió».",
-  "sin-clases": "Todas las respuestas citaron al menos una clase.",
+  "sin-clases": "Todas las respuestas citaron al menos una clase o un artículo de la Ayuda.",
 };
 
 /**
@@ -57,7 +57,7 @@ export function ProgramTutorConversations({ productId, filter, initial, error }:
         <h2 id="conversaciones" className="text-sm font-semibold">
           Conversaciones{filter !== "todas" ? ` · ${CONVERSATION_FILTER_LABELS[filter]}` : ""}
         </h2>
-        <p className="text-xs text-muted-foreground">Lo que preguntan los estudiantes y cómo respondió el tutor. «Sin clases» = respondió sin citar ninguna clase.</p>
+        <p className="text-xs text-muted-foreground">Lo que preguntan los estudiantes y cómo respondió el tutor. «Sin clases» = respondió sin citar ninguna clase ni artículo de la Ayuda del portal.</p>
       </div>
 
       {items.length === 0 ? (
@@ -108,8 +108,8 @@ export function ProgramTutorConversations({ productId, filter, initial, error }:
                           {m.citations.map((c, k) => {
                             const at = citationClock(c.second);
                             return (
-                              <li key={`${c.item_id}-${k}`} className="rounded-md border border-border px-2 py-0.5 text-xs">
-                                {c.title}
+                              <li key={`${c.help_id ?? c.item_id}-${k}`} className="rounded-md border border-border px-2 py-0.5 text-xs">
+                                {c.help_id ? `Ayuda · ${c.title}` : c.title}
                                 {at ? ` · ${at}` : ""}
                               </li>
                             );
