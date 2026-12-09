@@ -6,6 +6,7 @@ import { searchManual } from "@/lib/manual/search";
 import { explainAttribution, type ExplainTouchRow } from "@/lib/attribution/explain";
 import { touchMetaIds } from "@/lib/attribution/meta-link";
 import { loadMetaNamesByIds } from "@/lib/attribution/meta-names";
+import { AGENDA_LIMIT, agendaRange, withLocalTimes, type AgendaDateField } from "./agenda-range";
 import { NO_ACCESS_MESSAGE, type PersonToolContext, type PersonToolDefinition } from "./types";
 
 /**
@@ -109,26 +110,46 @@ const readTasks: PersonToolDefinition<{ busqueda?: string }> = {
 };
 // @plantilla-hasta(tareas)
 
-const readAgenda: PersonToolDefinition<{ contacto_id?: string }> = {
+const dayParam = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Usá AAAA-MM-DD").optional();
+
+const readAgenda: PersonToolDefinition<{ contacto_id?: string; fecha_por?: AgendaDateField; desde?: string; hasta?: string }> = {
   key: "ver_agenda",
   label: "Ver la agenda",
-  description: "Lista las próximas reuniones agendadas (de un contacto, si se da su id) que la persona puede ver.",
+  description:
+    "Lista reuniones de la agenda que la persona puede ver (de un contacto, si se da su id), con cuándo es la reunión " +
+    "(inicio_local) y cuándo se agendó (agendada_local), ya en la zona horaria de la persona, su estado y su origen " +
+    "(public_page, embed, manual, agent). Sin parámetros: las próximas reuniones. Para «agendas creadas hoy», «cuántas " +
+    "se agendaron esta semana» o «quién agendó ayer», usá fecha_por: \"creacion\". desde y hasta son días AAAA-MM-DD " +
+    "en la zona de la persona (por la fecha de la reunión o de creación, según fecha_por). Trae hasta 50.",
   access: "read",
   permission: "bookings.view",
-  params: z.object({ contacto_id: uuid.optional() }),
+  params: z.object({
+    contacto_id: uuid.optional(),
+    fecha_por: z.enum(["reunion", "creacion"]).optional(),
+    desde: dayParam,
+    hasta: dayParam,
+  }),
   fields: [],
-  summarize: () => "Ver la agenda",
+  summarize: (i) => (i.fecha_por === "creacion" ? "Ver las agendas creadas" : "Ver la agenda"),
   async run(ctx, input) {
+    const built = agendaRange(input, ctx.timeZone);
+    if (!built.ok) return { ok: false, code: "invalid", message: built.error };
+    const { range } = built;
     let q = ctx.supabase
     .from("bookings")
-    .select("id, title, start_at, status, contact_id, host_user_id")
+    .select("id, title, start_at, end_at, created_at, status, origin, contact_id, host_user_id")
     .eq("workspace_id", ctx.workspaceId)
-    .gte("start_at", new Date(Date.now() - 24 * 3_600_000).toISOString())
-    .order("start_at", { ascending: true })
-    .limit(LIMIT);
+    .order(range.column, { ascending: range.ascending })
+    .limit(AGENDA_LIMIT);
+    if (range.gte) q = q.gte(range.column, range.gte);
+    if (range.lte) q = q.lte(range.column, range.lte);
     if (input.contacto_id) q = q.eq("contact_id", input.contacto_id);
     const { data, error } = await q;
-    return rowsOrNoAccess(data, error, "la agenda");
+    const out = rowsOrNoAccess(data, error, "la agenda");
+    if (!out.ok) return out;
+    const rows = withLocalTimes(out.data as Array<{ start_at?: string | null; created_at?: string | null }>, ctx.timeZone);
+    const more = rows.length >= AGENDA_LIMIT ? " Hay más: acotá las fechas." : "";
+    return { ok: true, data: rows, message: `${rows.length} resultado(s).${more}` };
   },
 };
 
