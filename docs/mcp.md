@@ -116,7 +116,7 @@ Ejemplo, agendas por día de creación: tabla `bookings`, `agrupar_por_fecha {co
 
 `describir_tabla` muestra la descripción de cada tabla y columna, que sale de `COMMENT ON` en la base (por el OpenAPI
 de PostgREST). Sin descripción, la IA adivina qué es una columna. Las 28 tablas más consultadas las tienen todas desde
-la `00559_mcp_column_descriptions` (solo agrega donde falta, nunca pisa una existente).
+la `00559_mcp_column_descriptions` (solo agrega donde falta, nunca pisa una existente; puede ir antes o después del deploy; **aplicada y registrada** el 9/12/2026 UTC, versión `20261209045015`).
 `node scripts/verify-column-descriptions.mjs` lista lo que falte. **Una columna nueva en una de esas tablas lleva su
 `COMMENT ON COLUMN` en la misma migración.**
 
