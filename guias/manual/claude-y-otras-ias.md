@@ -8,7 +8,7 @@ cubre:
   - lib/mcp/help.ts
   - lib/mcp/tools/help.ts
   - app/api/mcp/route.ts
-huella: d70c2775bac102b1
+huella: 3dfe971259c80096
 ---
 # Usar Claude con el sistema (MCP)
 
@@ -20,6 +20,7 @@ No hace falta instalar nada: alcanza con pegar una dirección en Claude. La úni
 
 - **Centro de ayuda:** preguntar «¿cómo se asigna un chat?», «¿por qué este lead no tiene anuncio?» o «¿cómo conecto WhatsApp?» y recibir la respuesta del manual del sistema, con el capítulo de donde sale y el link a la pantalla.
 - **Que lo haga por vos:** «agendale una reunión a Ana el martes a las 10», «¿cuántos leads entraron esta semana por anuncios?», «subí este PDF a Conocimiento». Claude lo hace con tus mismos permisos.
+- **Que te arme números:** «¿cuántos contactos entraron por día este mes?», «ventas por semana de los últimos tres meses», «facturación por mes y por método de pago». Claude agrupa por hora, día, semana o mes.
 - **Que te lo muestre:** «mostrame dónde se cambian los permisos de un rol». Claude te da el link directo y los pasos; con la extensión de Chrome, puede abrir la pantalla y hacerlo a la vista.
 
 ## Cómo se usa
@@ -61,6 +62,8 @@ La dirección es la misma para todo el equipo (por ejemplo https://app.tunegocio
 - **El permiso se mira en cada pedido.** Si te dan o te sacan «Usar el MCP», cambia desde el próximo mensaje a Claude, sin volver a conectar.
 - **Las pantallas que te ofrece son las tuyas.** La lista de pantallas y sus links sale de las mismas reglas que tu menú: nunca te manda a una que tu rol no ve.
 - **La ayuda sale del manual del sistema**, el mismo que usa el Asistente del equipo, y de la guía de conexiones. Se actualizan con cada versión del sistema.
+- **Sabe qué es cada dato.** Las tablas más consultadas (contactos, conversaciones, reuniones, ventas, pagos y otras) tienen una explicación en palabras de cada columna, y Claude la lee antes de consultar: así no confunde, por ejemplo, la fecha en que se agendó una reunión con la fecha de la reunión.
+- **Los días se cortan en la zona horaria del negocio.** Cuando Claude agrupa por día, semana o mes, usa la zona horaria del negocio (la de Ajustes → General), no la del servidor. Si analiza muchísimas filas, te avisa que el resultado es parcial y te sugiere acotarlo.
 - **Primero el conector, después la pantalla.** Si algo se puede hacer por el conector, Claude lo hace así; la pantalla queda para cuando no se puede o cuando vos querés verlo.
 
 ## Preguntas frecuentes

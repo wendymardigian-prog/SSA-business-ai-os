@@ -9,7 +9,7 @@ cubre:
   - lib/flow-engine/once-per-contact.ts
   - lib/flow-engine/send-window.ts
   - lib/flows/runs.ts
-huella: 4c5e2954915b0a5a
+huella: 4c0825d58d6540cb
 ---
 # Automatizaciones
 
@@ -104,7 +104,7 @@ Muchos disparadores tienen además «Solo si…»: condiciones extra sobre los d
 
 - **Mensajes**: «Enviar mensaje», «Respuesta con IA», «Responder por privado» (a un comentario de Instagram, con hasta tres botones con link), «Enviar recurso» (de la banca de recursos), «Enviar email», «Enviar WhatsApp a un número».
 
-**Linkear un formulario, un contrato o una agenda.** En un email, seleccioná el texto, tocá Enlace y «Elegir del sistema». En un mensaje de WhatsApp, el botón «Link del sistema». Un formulario o contrato va con el **link personal** de cada persona: ya sabe quién es y, si la automatización arranca por un servicio o una venta, cuál es (un contrato abre con lo que compró, cuánto pagó y su plan de pagos). Una agenda va con su nombre y su email ya cargados (en WhatsApp, sin datos). No pegues el link público con el id del servicio al final: el sistema lo ignora. Si un enlace no lleva a ningún lado (por ejemplo, a `{{service.id}}`, o a un formulario sin publicar), la automatización no se publica y te dice cuál arreglar.
+**Linkear un formulario, un contrato o una agenda.** En un email, seleccioná el texto, tocá Enlace y «Elegir del sistema». En un mensaje de WhatsApp, el botón «Link del sistema». Un formulario o contrato va con el **link personal** de cada persona: ya sabe quién es y, si la automatización arranca por un servicio o una venta, cuál es (un contrato abre con lo que compró, cuánto pagó y su plan de pagos). Una agenda va con su nombre y su email ya cargados (en WhatsApp, sin datos). No pegues el link público con el id del servicio al final: el sistema lo ignora. Si un enlace no lleva a ningún lado (por ejemplo, a una variable con el id del servicio, o a un formulario sin publicar), la automatización no se publica y te dice cuál arreglar.
 - **Lógica**: «Condiciones» (varios caminos según un dato, más «Si no»), «Esperar» (un tiempo fijo o hasta una fecha), «Esperar respuesta», «A/B split», «Ir a otra automatización».
 - **CRM**: «Agregar etiqueta», «Quitar etiqueta», «Definir campo», «Calificar lead», «Crear o actualizar contacto», «Inscribir en secuencia», «Suscribir» y «Desuscribir».
 - **El agente y el equipo**: «Derivar a una persona», «Pausar agente IA», «Reanudar agente IA», «Avisar en la campana», «Enviar a Slack».
@@ -134,7 +134,7 @@ Mientras la automatización nunca se publicó, guardar escribe directo. Una vez 
 
 ### Ejecuciones, métricas y reintentar
 
-- «Ejecuciones» (en el editor y en la tarjeta) muestra quién pasó, cuándo, cómo terminó y qué pasó en cada paso: «Salió bien», «Falló», «Se salteó», «En espera» o «Quedó para más tarde», con el motivo. Una recuperación de «Formulario sin terminar» que estaba esperando se cancela sola si la persona termina y envía el formulario.
+- «Ejecuciones» (en el editor y en la tarjeta) muestra quién pasó, cuándo, cómo terminó y qué pasó en cada paso: «Salió bien», «Falló», «Se salteó», «En espera» o «Quedó para más tarde», con el motivo. En el filtro «Estado» podés marcar varios a la vez (por ejemplo «Falló» y «Terminó con fallos») y ves las ejecuciones que están en cualquiera de ellos. Una recuperación de «Formulario sin terminar» que estaba esperando se cancela sola si la persona termina y envía el formulario.
 - «Métricas» en la barra del editor, con período de 7, 30 o 90 días o desde siempre, pone en cada paso cuántas personas pasaron y cuántas fallaron. Un clic abre el detalle: mensajes enviados, cuántos respondieron en 24 horas, clics por botón, emails abiertos y por dónde siguieron.
 - En una ejecución terminada, el último paso que falló muestra «Reintentar desde este paso».
 
