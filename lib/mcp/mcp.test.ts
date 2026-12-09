@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { aggregate, planQuery } from "./query";
+import { aggregate, dateBucketKey, planQuery } from "./query";
 import type { TableInfo } from "./schema";
 import { checkConfirmation, issueConfirmation, stableJson, CONFIRM_TTL_MS } from "./confirm";
 import { allActions, findAction, searchActions, visibleFor } from "./catalog";
@@ -57,6 +57,73 @@ describe("consulta guiada", () => {
       { setter_status: null, count: 1, sum_score: 5, avg_score: 5 },
     ]);
     expect(aggregate([], [], [{ op: "count" }])).toEqual([{ count: 0 }]);
+  });
+});
+
+describe("agrupar por fecha", () => {
+  const BA = "America/Argentina/Buenos_Aires"; // UTC-3
+  const bookings: TableInfo = {
+    schema: "public",
+    name: "bookings",
+    ref: "bookings",
+    description: null,
+    columns: [
+      { name: "id", format: "uuid" },
+      { name: "workspace_id", format: "uuid" },
+      { name: "status", format: "text" },
+      { name: "created_at", format: "timestamp with time zone" },
+      { name: "report_date", format: "date" },
+    ].map((c) => ({ ...c, type: "string", required: false, description: null })),
+  };
+
+  it("corta el día en la zona pedida, no en UTC", () => {
+    // 01:30 UTC del 9/12 = 22:30 del 8/12 en Buenos Aires.
+    expect(dateBucketKey("2026-12-09T01:30:00+00:00", "dia", BA)).toBe("2026-12-08");
+    expect(dateBucketKey("2026-12-09T01:30:00+00:00", "dia", "UTC")).toBe("2026-12-09");
+    expect(dateBucketKey("2026-12-09T01:30:00+00:00", "hora", BA)).toBe("2026-12-08 22:00");
+    expect(dateBucketKey("2026-12-09T01:30:00+00:00", "mes", BA)).toBe("2026-12");
+  });
+
+  it("semana ISO, de lunes a domingo, también al cambiar de año", () => {
+    expect(dateBucketKey("2026-12-07T12:00:00Z", "semana", "UTC")).toBe("2026-W50"); // lunes
+    expect(dateBucketKey("2026-12-13T12:00:00Z", "semana", "UTC")).toBe("2026-W50"); // domingo
+    expect(dateBucketKey("2027-01-01T12:00:00Z", "semana", "UTC")).toBe("2026-W53");
+    expect(dateBucketKey("2024-12-30T12:00:00Z", "semana", "UTC")).toBe("2025-W01");
+  });
+
+  it("una fecha civil no se convierte; lo que no es fecha da null", () => {
+    expect(dateBucketKey("2026-12-08", "dia", BA, true)).toBe("2026-12-08");
+    expect(dateBucketKey(null, "dia", BA)).toBeNull();
+    expect(dateBucketKey("no", "dia", BA)).toBeNull();
+  });
+
+  it("usa la zona del negocio y rechaza lo que no sirve", () => {
+    const ok = planQuery({ tabla: "bookings", agrupar_por_fecha: { columna: "created_at", por: "dia" } }, bookings, BA);
+    expect(ok.ok && ok.plan.dateBucket).toMatchObject({ column: "created_at", timeZone: BA, key: "dia_created_at", wallClock: false });
+    expect(ok.ok && ok.plan.select).toContain("created_at");
+    const own = planQuery({ tabla: "bookings", agrupar_por_fecha: { columna: "created_at", por: "dia", zona: "UTC" } }, bookings, BA);
+    expect(own.ok && own.plan.dateBucket?.timeZone).toBe("UTC");
+    expect(planQuery({ tabla: "bookings", agrupar_por_fecha: { columna: "status", por: "dia" } }, bookings, BA).ok).toBe(false);
+    expect(planQuery({ tabla: "bookings", agrupar_por_fecha: { columna: "created_at", por: "dia", zona: "No/Existe" } }, bookings, BA).ok).toBe(false);
+    expect(planQuery({ tabla: "bookings", agrupar_por_fecha: { columna: "report_date", por: "hora" } }, bookings, BA).ok).toBe(false);
+    const bad = planQuery({ tabla: "bookings", agrupar_por_fecha: { columna: "created_at", por: "dia" } }, bookings, "No/Existe");
+    expect(bad.ok && bad.plan.dateBucket?.timeZone).toBe("UTC");
+  });
+
+  it("cuenta por día (y por otra columna), ordenado por fecha", () => {
+    const planned = planQuery({ tabla: "bookings", agrupar_por: ["status"], agrupar_por_fecha: { columna: "created_at", por: "dia" } }, bookings, BA);
+    if (!planned.ok) throw new Error(planned.error);
+    const rows = [
+      { status: "scheduled", created_at: "2026-12-09T01:30:00Z" }, // 8/12 en BA
+      { status: "scheduled", created_at: "2026-12-08T12:00:00Z" },
+      { status: "cancelled", created_at: "2026-12-07T15:00:00Z" },
+      { status: "scheduled", created_at: null },
+    ];
+    expect(aggregate(rows, planned.plan.groupBy, planned.plan.metrics, planned.plan.dateBucket)).toEqual([
+      { status: "cancelled", dia_created_at: "2026-12-07", count: 1 },
+      { status: "scheduled", dia_created_at: "2026-12-08", count: 2 },
+      { status: "scheduled", dia_created_at: null, count: 1 },
+    ]);
   });
 });
 

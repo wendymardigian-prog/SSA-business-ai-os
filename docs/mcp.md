@@ -50,7 +50,7 @@ A la persona la identifica su inicio de sesión del paso 4, no la dirección: la
 |---|---|
 | `negocio_actual`, `cambiar_negocio`, `mis_permisos` | El negocio de la conexión, cambiarlo (solo a uno donde tiene «Usar el MCP») y los permisos del rol |
 | `listar_tablas`, `describir_tabla` | Las tablas de `public` y `app_servicio` (los esquemas expuestos; nunca `app_servicio_portal`) (de la descripción OpenAPI de PostgREST, cacheada 10 min) |
-| `consultar` | Leer con la sesión (manda la RLS): columnas explícitas, filtros, orden, paginación; `agrupar_por` + `metricas` para análisis (hasta 50.000 filas). Por defecto filtra por el negocio activo |
+| `consultar` | Leer con la sesión (manda la RLS): columnas explícitas, filtros, orden, paginación; `agrupar_por` + `metricas` para análisis (hasta 50.000 filas) y `agrupar_por_fecha` para hora, día, semana o mes en la zona del negocio. Por defecto filtra por el negocio activo |
 | `sql_owner` | Solo el Owner del negocio: SQL de solo lectura (`public.mcp_readonly_sql`, 00530) |
 | `listar_acciones`, `describir_accion`, `ejecutar_accion` | Cualquier acción de la app (el catálogo) |
 | `ayuda` | El centro de ayuda: busca en el manual y en la guía de conexiones (`loadHelpSources` + `searchManual`, lo mismo que `consultar_manual` del asistente). Cada resultado trae el link a las pantallas de su capítulo |
@@ -100,6 +100,26 @@ Una acción delicada (borrar, anular, cancelar, enviar, invitar, roles, publicar
 acción y argumentos, vence a los 5 minutos y se usa **una sola vez** (`mcp_used_confirmations`). Confirmar no saltea
 ningún permiso: la acción igual decide.
 
+## Agrupar por fecha
+
+`agrupar_por_fecha: { columna, por: "hora" | "dia" | "semana" | "mes", zona? }` agrupa por una columna de fecha.
+Los días se cortan en la **zona del negocio** (`workspaces.timezone`), así todo el equipo ve el mismo número; `zona`
+pide otra (IANA). La semana es ISO, de lunes a domingo (`2026-W50`). Una columna `date` o sin zona se corta tal cual,
+sin convertir. Se combina con `agrupar_por` y `metricas`; el resultado viene ordenado por fecha, con la columna
+`<por>_<columna>` (por ejemplo `dia_created_at`) y `fechas_agrupadas_en` dice qué zona se usó. La regla es pura
+(`dateBucketKey` en `lib/mcp/query.ts`, con sus casos en `lib/mcp/mcp.test.ts`).
+
+Ejemplo, agendas por día de creación: tabla `bookings`, `agrupar_por_fecha {columna: created_at, por: dia}`,
+`metricas [{op: count}]`.
+
+## Las descripciones de las columnas
+
+`describir_tabla` muestra la descripción de cada tabla y columna, que sale de `COMMENT ON` en la base (por el OpenAPI
+de PostgREST). Sin descripción, la IA adivina qué es una columna. Las 28 tablas más consultadas las tienen todas desde
+la `00559_mcp_column_descriptions` (solo agrega donde falta, nunca pisa una existente).
+`node scripts/verify-column-descriptions.mjs` lista lo que falte. **Una columna nueva en una de esas tablas lleva su
+`COMMENT ON COLUMN` en la misma migración.**
+
 ## SQL del Owner
 
 `public.mcp_readonly_sql(p_workspace_id, p_query)` es **SECURITY INVOKER** (corre con la sesión: manda la RLS, no ve
@@ -132,6 +152,7 @@ solo `SELECT`/`WITH` sin `;` en el medio, 15 s y hasta 1.000 filas.
 
 ```
 node scripts/build-mcp-catalog.mjs --check
+node scripts/verify-column-descriptions.mjs   # solo lee: columnas sin descripción en las tablas más consultadas
 MCP_APP_URL=http://localhost:3000 node scripts/verify-mcp.mjs --remota
 ```
 

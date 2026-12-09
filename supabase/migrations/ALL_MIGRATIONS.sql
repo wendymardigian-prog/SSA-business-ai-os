@@ -100510,3 +100510,888 @@ CREATE TRIGGER messages_zz_last_message_receipt
     AND (OLD.delivered_at IS DISTINCT FROM NEW.delivered_at OR OLD.read_at IS DISTINCT FROM NEW.read_at)
   )
   EXECUTE FUNCTION public.messages_refresh_last_message();
+
+-- ============================================================
+-- MIGRATION 559: MCP COLUMN DESCRIPTIONS
+-- ============================================================
+-- 00559_mcp_column_descriptions
+--
+-- Descripciones de las columnas de las 28 tablas más consultadas por el conector MCP (docs/mcp.md, «Las descripciones
+-- de las columnas»). `describir_tabla` le muestra a la IA lo que dice COMMENT ON (por el OpenAPI de PostgREST); sin
+-- descripción, adivina. Pasó con `bookings.created_at`: la IA decía que las reuniones no tenían fecha de creación.
+--
+-- Solo agrega descripciones: no cambia ningún dato, permiso ni función de la app.
+-- Idempotente y sin pisar: escribe una descripción solo si la tabla y la columna existen y no tienen una. Una tabla de
+-- un módulo que esta instalación no tiene (por ejemplo app_servicio en la plantilla) se saltea sin error.
+-- Puede ir antes o después del deploy.
+--
+-- Chequeo: node scripts/verify-column-descriptions.mjs
+
+create or replace function pg_temp.describe_table(p_schema text, p_table text, p_text text)
+returns void
+language plpgsql
+as $fn$
+declare
+  v_rel regclass := to_regclass(format('%I.%I', p_schema, p_table));
+begin
+  if v_rel is null or obj_description(v_rel, 'pg_class') is not null then
+    return;
+  end if;
+  execute format('comment on table %s is %L', v_rel, p_text);
+end;
+$fn$;
+
+create or replace function pg_temp.describe_col(p_schema text, p_table text, p_column text, p_text text)
+returns void
+language plpgsql
+as $fn$
+declare
+  v_rel regclass := to_regclass(format('%I.%I', p_schema, p_table));
+  v_attnum smallint;
+begin
+  if v_rel is null then
+    return;
+  end if;
+  select a.attnum into v_attnum
+    from pg_attribute a
+   where a.attrelid = v_rel and a.attname = p_column and a.attnum > 0 and not a.attisdropped;
+  if v_attnum is null or col_description(v_rel, v_attnum) is not null then
+    return;
+  end if;
+  execute format('comment on column %s.%I is %L', v_rel, p_column, p_text);
+end;
+$fn$;
+
+
+-- agent_runs
+select pg_temp.describe_col('public','agent_runs','id', $d$Identificador de la corrida de IA.$d$);
+select pg_temp.describe_col('public','agent_runs','workspace_id', $d$Negocio (workspace) al que pertenece la corrida y su gasto.$d$);
+select pg_temp.describe_col('public','agent_runs','source', $d$Qué llamó a la IA. Valores: agent (agente de chat), flow_ai_node, sequence_ai_step, kb_indexing (Conocimiento), conversation_summary (resumen al cierre), message_classification, message_classification_eval, content_copy, ads_analysis, ads_matching, audio_transcription, media_description, call_classification, call_analysis, call_correction, call_summary, call_prompt_test (grabaciones), designer, portal_tutor, portal_project_review, assistant.$d$);
+select pg_temp.describe_col('public','agent_runs','agent_id', $d$Agente (agents) que corrió el turno. Solo se llena cuando source es agent o conversation_summary; en las demás fuentes queda null. Si el agente se borra, queda null y la corrida se conserva.$d$);
+select pg_temp.describe_col('public','agent_runs','prompt_version', $d$Versión de las instrucciones usada en la corrida (del agente o de la tarea de IA, según source). Null = el texto del sistema o una fuente sin versiones.$d$);
+select pg_temp.describe_col('public','agent_runs','conversation_id', $d$Conversación de la bandeja en la que actuó la IA. Null en tareas que no viven en una conversación (grabaciones, Conocimiento, Diseñador, etc.).$d$);
+select pg_temp.describe_col('public','agent_runs','thread_id', $d$Id, como texto, de lo que se procesó cuando no es una conversación de la bandeja: por ejemplo la grabación (calls.id) o el hilo del asistente o del tutor. Null si no aplica.$d$);
+select pg_temp.describe_col('public','agent_runs','contact_id', $d$Contacto relacionado con la corrida, si lo hay. Si el contacto se borra queda null y la corrida se conserva.$d$);
+select pg_temp.describe_col('public','agent_runs','channel_id', $d$Canal conectado (channels) de la conversación que disparó la corrida, si aplica.$d$);
+select pg_temp.describe_col('public','agent_runs','trigger', $d$Qué disparó la corrida: inbound_message (llegó un mensaje), cron_close (cierre por inactividad), manual (lo pidió una persona), flow_node (paso de automatización), sequence_step (paso de secuencia) o job (trabajo en segundo plano).$d$);
+select pg_temp.describe_col('public','agent_runs','status_detail', $d$Detalle libre del resultado, escrito al cerrar y separado por « | »: por ejemplo el motivo de un salto, stale_running (se cerró por colgada) o pricing_missing:<proveedor/modelo> cuando faltaba el precio.$d$);
+select pg_temp.describe_col('public','agent_runs','provider', $d$Proveedor de IA usado (por ejemplo openai, anthropic o google).$d$);
+select pg_temp.describe_col('public','agent_runs','model', $d$Id del modelo de IA usado, tal como lo nombra el proveedor.$d$);
+select pg_temp.describe_col('public','agent_runs','input_tokens', $d$Tokens de entrada del modelo de chat en toda la corrida. Null si no hubo llamada de chat (por ejemplo solo embeddings o transcripción).$d$);
+select pg_temp.describe_col('public','agent_runs','output_tokens', $d$Tokens de salida del modelo de chat en toda la corrida. Null si no hubo llamada de chat.$d$);
+select pg_temp.describe_col('public','agent_runs','cached_tokens', $d$Tokens de entrada que el proveedor leyó de su caché (se cobran más barato). Null si no hubo llamada de chat.$d$);
+select pg_temp.describe_col('public','agent_runs','embedding_tokens', $d$Tokens de embeddings de la corrida (indexar o buscar en Conocimiento). Null si no hubo.$d$);
+select pg_temp.describe_col('public','agent_runs','pricing_id', $d$Fila de model_pricing con la que se calculó el costo (el precio vigente al cerrar la corrida). Null si el modelo no tenía precio cargado.$d$);
+select pg_temp.describe_col('public','agent_runs','latency_ms', $d$Duración de la corrida en milisegundos, desde que se abrió hasta que se cerró.$d$);
+select pg_temp.describe_col('public','agent_runs','step_count', $d$Cantidad de pasos de la corrida (llamadas al modelo, búsquedas en Conocimiento y herramientas); el detalle está en agent_run_steps.$d$);
+select pg_temp.describe_col('public','agent_runs','error', $d$Mensaje de error, recortado, si la corrida falló. Null si salió bien.$d$);
+select pg_temp.describe_col('public','agent_runs','created_at', $d$Cuándo se abrió la corrida (UTC), justo antes de llamar al modelo.$d$);
+select pg_temp.describe_col('public','agent_runs','completed_at', $d$Cuándo se cerró la corrida (UTC). Null mientras sigue en curso (status running).$d$);
+-- booking_categories
+select pg_temp.describe_col('public','booking_categories','id', $d$Identificador del área o tipo de agenda.$d$);
+select pg_temp.describe_col('public','booking_categories','workspace_id', $d$Negocio (workspace) al que pertenece la categoría.$d$);
+select pg_temp.describe_col('public','booking_categories','parent_id', $d$Área a la que pertenece. Null = es un área (primer nivel, por ejemplo Ventas); con valor = es un tipo dentro de esa área (por ejemplo Cierre). Hay como máximo dos niveles.$d$);
+select pg_temp.describe_col('public','booking_categories','name', $d$Nombre visible del área o tipo (1 a 40 caracteres). Único por nivel dentro del negocio entre las no archivadas, sin distinguir mayúsculas.$d$);
+select pg_temp.describe_col('public','booking_categories','color', $d$Color del área en hexadecimal (por ejemplo #2563eb) para chips y calendario. Solo lo usan las áreas; los tipos lo dejan null.$d$);
+select pg_temp.describe_col('public','booking_categories','position', $d$Orden de la categoría entre sus hermanas del mismo nivel (menor primero).$d$);
+select pg_temp.describe_col('public','booking_categories','archived_at', $d$Cuándo se archivó (UTC). Null = activa. Las categorías no se borran: se archivan.$d$);
+select pg_temp.describe_col('public','booking_categories','created_at', $d$Cuándo se creó la categoría (UTC).$d$);
+select pg_temp.describe_col('public','booking_categories','updated_at', $d$Última modificación de la fila (UTC); la pone un trigger.$d$);
+-- bookings
+select pg_temp.describe_col('public','bookings','id', $d$Identificador de la reunión agendada.$d$);
+select pg_temp.describe_col('public','bookings','workspace_id', $d$Negocio (workspace) al que pertenece la reunión.$d$);
+select pg_temp.describe_col('public','bookings','event_type_id', $d$Tipo de evento que se agendó (event_types). Las reuniones agendadas a mano sin evento usan un evento interno y llevan metadata.without_event.$d$);
+select pg_temp.describe_col('public','bookings','category_id', $d$Área o tipo de agenda (booking_categories) de la reunión, tomado del evento al agendar.$d$);
+select pg_temp.describe_col('public','bookings','category_snapshot', $d$Copia congelada de la categoría al agendar: {area_id, area_name, type_id, type_name}. Renombrar un área después no cambia este valor.$d$);
+select pg_temp.describe_col('public','bookings','metadata', $d$Datos extra en jsonb ({} por defecto). Claves conocidas: without_event (reunión con título libre, sin evento), google_import (traída desde Google Calendar) y round_robin (motivo del reparto en un evento rotatorio).$d$);
+select pg_temp.describe_col('public','bookings','host_user_id', $d$Usuario anfitrión que atiende la reunión (auth.users). Dos reuniones activas del mismo anfitrión no pueden superponerse.$d$);
+select pg_temp.describe_col('public','bookings','contact_id', $d$Contacto (lead) con quien es la reunión. Se busca o se crea al agendar.$d$);
+select pg_temp.describe_col('public','bookings','title', $d$Título de la reunión (por defecto, el del evento).$d$);
+select pg_temp.describe_col('public','bookings','start_at', $d$Fecha y hora de inicio de la reunión (UTC).$d$);
+select pg_temp.describe_col('public','bookings','end_at', $d$Fecha y hora de fin de la reunión (UTC); siempre posterior a start_at.$d$);
+select pg_temp.describe_col('public','bookings','status', $d$Estado: scheduled (agendada), confirmed (confirmada), rescheduled (reagendada), no_show, followup_warm / followup_cold (seguimiento tibio / frío), sale (venta), not_qualified (no califica), cancelled_not_qualified, cancelled_no_response y cancelled_other (canceladas). El grupo está en status_group.$d$);
+select pg_temp.describe_col('public','bookings','status_changed_at', $d$Cuándo se cambió el estado por última vez (UTC). Null si nunca cambió desde que se agendó.$d$);
+select pg_temp.describe_col('public','bookings','status_changed_by', $d$Usuario que hizo el último cambio de estado. Null si lo cambió el sistema o nunca cambió.$d$);
+select pg_temp.describe_col('public','bookings','booker_name', $d$Nombre que escribió la persona al agendar. Queda como se escribió aunque después se edite el contacto.$d$);
+select pg_temp.describe_col('public','bookings','booker_email', $d$Email que dejó la persona al agendar.$d$);
+select pg_temp.describe_col('public','bookings','booker_phone', $d$Teléfono que dejó la persona al agendar.$d$);
+select pg_temp.describe_col('public','bookings','booker_timezone', $d$Zona horaria IANA de la persona invitada al agendar (por ejemplo America/Mexico_City); con ella se le muestran horarios y avisos.$d$);
+select pg_temp.describe_col('public','bookings','host_timezone', $d$Zona horaria IANA del anfitrión al momento de agendar.$d$);
+select pg_temp.describe_col('public','bookings','location_type', $d$Tipo de ubicación: google_meet (reunión por Google Meet, link en meet_url) o manual (texto libre en location_text).$d$);
+select pg_temp.describe_col('public','bookings','location_text', $d$Ubicación escrita (dirección, link o instrucciones) cuando location_type es manual.$d$);
+select pg_temp.describe_col('public','bookings','meet_url', $d$Link de Google Meet de la reunión. Lo completa la sincronización con Google después de crear el evento; null hasta entonces o si no hay Meet.$d$);
+select pg_temp.describe_col('public','bookings','responses', $d$Respuestas al formulario de reserva del evento, en jsonb {id del campo: valor}. {} si no hubo preguntas.$d$);
+select pg_temp.describe_col('public','bookings','origin', $d$Por dónde se agendó: public_page (página pública), embed (agenda embebida en otra web), manual (la agendó el equipo), agent (el agente de IA) o api.$d$);
+select pg_temp.describe_col('public','bookings','utm', $d$Atribución al agendar, en jsonb: parámetros UTM, ids de clic y de anuncio (fbclid, gclid, ad_id…), cookies de anuncios (_fbp, _fbc) y landing_page / page_url saneadas. {} si no llegó nada.$d$);
+select pg_temp.describe_col('public','bookings','referrer_url', $d$Página desde la que venía la persona al agendar (referrer), si se conoció.$d$);
+select pg_temp.describe_col('public','bookings','created_by', $d$Usuario del equipo que creó la reunión. Null si la agendó la propia persona invitada (página o embed) o el sistema.$d$);
+select pg_temp.describe_col('public','bookings','reschedule_count', $d$Cuántas veces se reagendó la reunión (0 si nunca).$d$);
+select pg_temp.describe_col('public','bookings','cancelled_at', $d$Cuándo se canceló la reunión (UTC). Null si no está cancelada.$d$);
+select pg_temp.describe_col('public','bookings','cancelled_by_type', $d$Quién canceló: invitee (la persona invitada), host (el anfitrión o el equipo) o system (el sistema, por ejemplo al terminar una serie). Null si no está cancelada.$d$);
+select pg_temp.describe_col('public','bookings','cancelled_by_user_id', $d$Usuario del equipo que canceló, si la canceló una persona del equipo.$d$);
+select pg_temp.describe_col('public','bookings','cancellation_reason', $d$Motivo de la cancelación escrito al cancelar.$d$);
+select pg_temp.describe_col('public','bookings','internal_notes', $d$Notas internas del equipo sobre la reunión; la persona invitada no las ve.$d$);
+select pg_temp.describe_col('public','bookings','google_sync_status', $d$Sincronización con Google Calendar: pending (falta crear o actualizar el evento), synced (al día), failed (falló después de los reintentos; motivo en google_sync_error) o not_applicable (sin calendario de Google).$d$);
+select pg_temp.describe_col('public','bookings','google_sync_error', $d$Último error de la sincronización con Google Calendar, si falló.$d$);
+select pg_temp.describe_col('public','bookings','google_connection_id', $d$Conexión de Google (oauth_connections) con la que se creó el evento en Google Calendar; es el organizador en Google.$d$);
+select pg_temp.describe_col('public','bookings','google_calendar_id', $d$Calendario (calendars) de Google donde está el evento de la reunión.$d$);
+select pg_temp.describe_col('public','bookings','google_event_id', $d$Id del evento en Google Calendar.$d$);
+select pg_temp.describe_col('public','bookings','ical_uid', $d$Identificador iCalendar (UID) del evento, el que usan las invitaciones y los archivos .ics.$d$);
+select pg_temp.describe_col('public','bookings','google_event_deleted_at', $d$Cuándo se borró el evento en Google Calendar (UTC), por ejemplo al cancelar o mandar la reunión a la papelera. Null si sigue en Google o nunca existió.$d$);
+select pg_temp.describe_col('public','bookings','is_do_not_contact_at_booking', $d$Si el contacto tenía la marca «no contactar» en el momento de agendar (foto de ese momento, no cambia después).$d$);
+select pg_temp.describe_col('public','bookings','created_at', $d$Cuándo se agendó la reunión, es decir, cuándo se creó la fila (UTC). En una reunión traída desde Google Calendar es cuándo se importó.$d$);
+select pg_temp.describe_col('public','bookings','updated_at', $d$Última modificación de la fila (UTC); la pone un trigger.$d$);
+select pg_temp.describe_col('public','bookings','slot_released_at', $d$Cuándo se liberó el horario (UTC): la reunión sigue activa, pero su horario deja de contar como ocupado y se puede agendar a otra persona en el mismo lugar. Null = no liberado.$d$);
+select pg_temp.describe_col('public','bookings','slot_released_by', $d$Usuario que liberó el horario de la reunión.$d$);
+-- Nota: el código actual no la lee ni la escribe (solo aparece en tipos); confirmar si quedó en desuso
+select pg_temp.describe_col('public','bookings','google_host_connection_id', $d$Pensada para reasignar anfitrión: la conexión de Google a nombre de quien está sincronizado el evento hoy. El código actual no la escribe, así que suele quedar null.$d$);
+-- Nota: el código actual no la lee ni la escribe (solo aparece en tipos); confirmar si quedó en desuso
+select pg_temp.describe_col('public','bookings','google_host_calendar_id', $d$Pensada para reasignar anfitrión: el calendario de Google donde está el evento hoy. El código actual no la escribe, así que suele quedar null.$d$);
+-- calls
+select pg_temp.describe_col('public','calls','id', $d$Identificador de la grabación.$d$);
+select pg_temp.describe_col('public','calls','workspace_id', $d$Negocio (workspace) al que pertenece la grabación.$d$);
+select pg_temp.describe_col('public','calls','source', $d$Origen de la grabación: fathom (entró sola desde Fathom) o manual (la cargó una persona).$d$);
+select pg_temp.describe_col('public','calls','external_id', $d$Id de la grabación en el sistema de origen (en Fathom, su id de grabación). Junto con workspace y source es único: la misma grabación no entra dos veces.$d$);
+select pg_temp.describe_col('public','calls','connection_id', $d$Conexión de Fathom (oauth_connections) por la que entró la grabación; es la de la persona que conectó su Fathom.$d$);
+select pg_temp.describe_col('public','calls','title', $d$Título de la reunión (el que trae Fathom o el que se cargó a mano).$d$);
+select pg_temp.describe_col('public','calls','fathom_url', $d$Link a la grabación dentro de Fathom (requiere acceso a esa cuenta de Fathom).$d$);
+select pg_temp.describe_col('public','calls','share_url', $d$Link para compartir la grabación de Fathom.$d$);
+select pg_temp.describe_col('public','calls','recorded_at', $d$Cuándo empezó la grabación (UTC). Es la fecha de la reunión que se usa para listar y filtrar.$d$);
+select pg_temp.describe_col('public','calls','scheduled_start_at', $d$Inicio programado según la invitación del calendario que informa Fathom (UTC). Null si no venía.$d$);
+select pg_temp.describe_col('public','calls','scheduled_end_at', $d$Fin programado según la invitación del calendario que informa Fathom (UTC). Null si no venía.$d$);
+select pg_temp.describe_col('public','calls','duration_seconds', $d$Duración de la grabación en segundos (fin menos inicio). Null si no se pudo calcular.$d$);
+select pg_temp.describe_col('public','calls','recorded_by_email', $d$Correo de la cuenta que grabó la reunión.$d$);
+select pg_temp.describe_col('public','calls','recorded_by_user_id', $d$Usuario del equipo que grabó la reunión (quien atendió). Puede verla siempre y es quien puede objetar su análisis.$d$);
+select pg_temp.describe_col('public','calls','attendees', $d$Invitados de la reunión según el calendario, en jsonb: [{name, email, is_external}]. [] si no hay.$d$);
+select pg_temp.describe_col('public','calls','transcript', $d$Transcripción en jsonb: lista de líneas [{speaker: {display_name}, text, timestamp}]. [] si no hay transcripción.$d$);
+select pg_temp.describe_col('public','calls','transcript_language', $d$Idioma de la transcripción que informa Fathom (código, por ejemplo es o en).$d$);
+select pg_temp.describe_col('public','calls','participants_count', $d$Cantidad de invitados con correo distinto en attendees.$d$);
+select pg_temp.describe_col('public','calls','speakers_count', $d$Cantidad de personas distintas que hablaron según la transcripción.$d$);
+select pg_temp.describe_col('public','calls','people_count', $d$Personas estimadas en la reunión: el mayor entre participants_count y speakers_count.$d$);
+select pg_temp.describe_col('public','calls','contact_id', $d$Contacto vinculado a la grabación. Se vincula solo por el correo de un invitado o por la reunión de agenda, o a mano; nunca por nombre ni se crea un contacto.$d$);
+select pg_temp.describe_col('public','calls','booking_id', $d$Reunión de agenda (bookings) vinculada a la grabación. Varias grabaciones pueden apuntar a la misma reunión.$d$);
+select pg_temp.describe_col('public','calls','link_method', $d$Cómo se vinculó: auto_email (por el correo de un invitado), auto_booking (por una reunión de agenda cercana), auto_email_booking (por los dos), manual (una persona) o none (sin vincular).$d$);
+select pg_temp.describe_col('public','calls','linked_by', $d$Usuario que vinculó la grabación a mano (id de auth.users). Null si el vínculo fue automático.$d$);
+select pg_temp.describe_col('public','calls','linked_at', $d$Cuándo se vinculó la grabación a mano (UTC).$d$);
+select pg_temp.describe_col('public','calls','analysis_status', $d$Estado del análisis con IA: classifying (clasificándose), needs_review (necesita revisión de una persona), pending (lista para analizar: en cola o a mano), analyzing (analizándose), analyzed (analizada), not_applicable (no se analiza: no-show o sin analizador) o error.$d$);
+select pg_temp.describe_col('public','calls','analysis_status_reason', $d$Motivo del estado del análisis, en clave: por ejemplo manual, rules, no_profile, no_show, no_transcript, low_confidence, schema, budget, ai_off o ai_error. Null si no hay motivo.$d$);
+select pg_temp.describe_col('public','calls','analysis_error', $d$Mensaje técnico, recortado, del último error del análisis.$d$);
+select pg_temp.describe_col('public','calls','analysis', $d$Análisis que se muestra y se corrige, en jsonb con claves en castellano (resultado, resumen, dolor, objecion, rubrica, alertas…) más los puntajes y citas_verificadas. Arranca igual a analysis_ai.$d$);
+select pg_temp.describe_col('public','calls','analysis_edited', $d$true si una persona corrigió el análisis después de la IA; vuelve a false con un análisis nuevo.$d$);
+select pg_temp.describe_col('public','calls','closer_score', $d$Puntaje de quien atendió, de 0 a 100. Lo calcula el código con la rúbrica, no el modelo. Null sin análisis.$d$);
+select pg_temp.describe_col('public','calls','lead_score', $d$Puntaje del lead, de 0 a 100, calculado por el código con la rúbrica. Null sin análisis o con un analizador de formato general.$d$);
+select pg_temp.describe_col('public','calls','lead_qualification', $d$Calificación del lead derivada del análisis: calificado (lead_score 65 o más), con_reservas (45 a 64) o no_calificado (menos de 45, o resultado no_calificaba).$d$);
+select pg_temp.describe_col('public','calls','outcome', $d$Resultado de la reunión según el análisis: venta, seguimiento_con_fecha, seguimiento_sin_fecha, reagendada, no_venta, no_calificaba o no_show. Null sin análisis.$d$);
+select pg_temp.describe_col('public','calls','main_objection', $d$Categoría de la objeción principal del lead según el análisis.$d$);
+select pg_temp.describe_col('public','calls','followup_at', $d$Fecha de seguimiento acordada en la reunión según el análisis (UTC). Null si no hubo.$d$);
+select pg_temp.describe_col('public','calls','has_open_alerts', $d$true si el análisis marcó alertas abiertas.$d$);
+select pg_temp.describe_col('public','calls','quotes_total', $d$Cantidad de citas textuales que dio el análisis.$d$);
+select pg_temp.describe_col('public','calls','quotes_verified', $d$Cuántas de esas citas se encontraron de verdad en la transcripción.$d$);
+select pg_temp.describe_col('public','calls','analysis_prompt_version', $d$Versión de las instrucciones del analizador usada (ai_task_prompt_versions.version). Null = el texto del sistema.$d$);
+select pg_temp.describe_col('public','calls','rubric_version', $d$Versión de la rúbrica con la que se puntuó; la copia completa está en rubric_snapshot.$d$);
+select pg_temp.describe_col('public','calls','analysis_model', $d$Modelo usado en el último análisis, como proveedor/modelo.$d$);
+select pg_temp.describe_col('public','calls','analyzed_at', $d$Cuándo se hizo el último análisis (UTC).$d$);
+select pg_temp.describe_col('public','calls','summary', $d$Resumen con IA en jsonb: {resumen, proximos_pasos, puntos_clave, sentimiento, ideas, generated_at, model, prompt_version}. Lo cargado a mano va en summary.manual. Null si no hay resumen.$d$);
+select pg_temp.describe_col('public','calls','summary_status', $d$Estado del resumen: none (no hay o no aplica), pending (pendiente o esperando reintento), done (listo) o error (falló; se reintenta con «Resumir»).$d$);
+select pg_temp.describe_col('public','calls','memory_status', $d$Si el resumen actualizó la memoria del contacto: none (no aplica), applied (se aplicó), conflict (otro cambio la tocó al mismo tiempo y no se pisó) o skipped (se salteó).$d$);
+select pg_temp.describe_col('public','calls','memory_applied_at', $d$Cuándo se actualizó la memoria del contacto con esta grabación (UTC).$d$);
+select pg_temp.describe_col('public','calls','ideas_created_at', $d$Sistema anterior: cuándo se crearon solas ideas de contenido desde esta grabación (UTC). Hoy no se escribe (las ideas van como propuestas); si tiene valor, no se vuelven a proponer.$d$);
+select pg_temp.describe_col('public','calls','knowledge_document_id', $d$Documento de Conocimiento (knowledge_base) creado a partir de esta grabación; siempre es interno.$d$);
+select pg_temp.describe_col('public','calls','objections', $d$Objeciones de quien grabó al análisis, en jsonb: [{id, section, by, at, note, resolved_at, resolved_by}]. No cambian ningún puntaje. [] si no hay.$d$);
+select pg_temp.describe_col('public','calls','raw_payload', $d$Datos originales de la reunión tal como los mandó Fathom, sin la transcripción. Null en las grabaciones cargadas a mano.$d$);
+select pg_temp.describe_col('public','calls','created_by', $d$Usuario que cargó la grabación a mano (id de auth.users). Null en las que entran desde Fathom.$d$);
+select pg_temp.describe_col('public','calls','archived_at', $d$Cuándo se archivó la grabación (UTC). Las grabaciones no se borran: se archivan.$d$);
+select pg_temp.describe_col('public','calls','archived_by', $d$Usuario que archivó la grabación (id de auth.users).$d$);
+select pg_temp.describe_col('public','calls','created_at', $d$Cuándo se guardó la grabación en el sistema (UTC). No es la fecha de la reunión: esa es recorded_at.$d$);
+select pg_temp.describe_col('public','calls','updated_at', $d$Última modificación de la fila (UTC); la pone un trigger.$d$);
+-- event_types
+select pg_temp.describe_col('public','event_types','id', $d$Identificador del tipo de evento.$d$);
+select pg_temp.describe_col('public','event_types','workspace_id', $d$Negocio (workspace) al que pertenece el evento.$d$);
+select pg_temp.describe_col('public','event_types','category_id', $d$Área o tipo de agenda (booking_categories) del evento; se copia a cada reunión que se agenda.$d$);
+select pg_temp.describe_col('public','event_types','owner_user_id', $d$Anfitrión dueño del evento (auth.users). Null solo en los eventos rotatorios (scheduling_type round_robin), que son del negocio.$d$);
+select pg_temp.describe_col('public','event_types','title', $d$Nombre del evento que ve la persona al agendar.$d$);
+select pg_temp.describe_col('public','event_types','slug', $d$Final del link público (/calendario/<usuario>/<slug>): minúsculas, números y guiones, hasta 60 caracteres. Único por persona, o por negocio en los rotatorios.$d$);
+select pg_temp.describe_col('public','event_types','description_md', $d$Descripción del evento en Markdown, visible en la página pública.$d$);
+select pg_temp.describe_col('public','event_types','duration_minutes', $d$Duración de cada reunión en minutos (5 a 480).$d$);
+select pg_temp.describe_col('public','event_types','color', $d$Color del evento para el calendario y las tarjetas. Null = sin color propio.$d$);
+select pg_temp.describe_col('public','event_types','location_type', $d$Dónde es la reunión: google_meet (se crea un link de Meet) o manual (texto en location_text).$d$);
+select pg_temp.describe_col('public','event_types','location_text', $d$Ubicación escrita (dirección, link o instrucciones) cuando location_type es manual.$d$);
+select pg_temp.describe_col('public','event_types','hide_location_until_booked', $d$Si es true, la ubicación no se muestra en la página pública: la persona la ve recién después de agendar.$d$);
+select pg_temp.describe_col('public','event_types','status', $d$Estado: active (visible en la página de la persona y agendable), hidden (agendable solo con el link directo) o inactive (el link muestra «no disponible»). Un evento nuevo nace inactive.$d$);
+select pg_temp.describe_col('public','event_types','scheduling_type', $d$Tipo de evento: individual (un anfitrión) o round_robin (rotatorio: reparte cada reserva entre participantes, reglas en round_robin). collective está en la lista pero otra restricción no lo permite hoy.$d$);
+select pg_temp.describe_col('public','event_types','schedule_id', $d$Horario de disponibilidad (availability_schedules) del evento. Null = el horario por defecto del anfitrión.$d$);
+select pg_temp.describe_col('public','event_types','destination_calendar_id', $d$Calendario de Google (calendars) donde se crean las reuniones. Null = el calendario destino del perfil del anfitrión.$d$);
+select pg_temp.describe_col('public','event_types','before_buffer_minutes', $d$Minutos libres que se reservan antes de cada reunión (0 = ninguno).$d$);
+select pg_temp.describe_col('public','event_types','after_buffer_minutes', $d$Minutos libres que se reservan después de cada reunión (0 = ninguno).$d$);
+select pg_temp.describe_col('public','event_types','minimum_notice_minutes', $d$Aviso mínimo: con cuántos minutos de anticipación se puede agendar (por defecto 120). Agendar a mano lo ignora.$d$);
+select pg_temp.describe_col('public','event_types','slot_interval_minutes', $d$Cada cuántos minutos se ofrecen horarios. Null = igual a la duración.$d$);
+select pg_temp.describe_col('public','event_types','max_per_day', $d$Tope de reuniones de este evento por día. Null = sin tope.$d$);
+select pg_temp.describe_col('public','event_types','max_per_week', $d$Tope de reuniones de este evento por semana. Null = sin tope.$d$);
+select pg_temp.describe_col('public','event_types','period_type', $d$Hasta cuándo se puede agendar: rolling_calendar (próximos N días corridos), rolling_business (próximos N días hábiles), range (entre period_start_date y period_end_date) o unlimited (sin límite).$d$);
+select pg_temp.describe_col('public','event_types','period_days', $d$Cantidad de días de la ventana para rolling_calendar o rolling_business (por defecto 60).$d$);
+select pg_temp.describe_col('public','event_types','period_start_date', $d$Primer día agendable cuando period_type es range (fecha, sin hora).$d$);
+select pg_temp.describe_col('public','event_types','period_end_date', $d$Último día agendable cuando period_type es range (fecha, sin hora).$d$);
+select pg_temp.describe_col('public','event_types','contact_assignment', $d$Al agendar, asigna al anfitrión en el contacto: none (no asigna), setter_if_empty (como setter si está vacío) o vendedor_if_empty (como vendedor si está vacío).$d$);
+select pg_temp.describe_col('public','event_types','success_redirect_url', $d$Página https a la que se lleva a la persona después de agendar. Null = la confirmación propia del sistema.$d$);
+select pg_temp.describe_col('public','event_types','redirect_with_params', $d$Si es true, la redirección de success_redirect_url lleva los datos de la reunión como parámetros en la URL.$d$);
+select pg_temp.describe_col('public','event_types','change_min_notice_minutes', $d$Reservada para un aviso mínimo al cancelar o reagendar. Hoy no se usa: no hay límite.$d$);
+select pg_temp.describe_col('public','event_types','deleted_at', $d$Borrado lógico (UTC). Null = vigente. Los borrados se purgan a los 30 días, salvo los que tienen reuniones.$d$);
+select pg_temp.describe_col('public','event_types','created_at', $d$Cuándo se creó el evento (UTC).$d$);
+select pg_temp.describe_col('public','event_types','updated_at', $d$Última modificación de la fila (UTC); la pone un trigger.$d$);
+-- flow_sessions
+select pg_temp.describe_table('public','flow_sessions', $d$Una fila por ejecución de una automatización (flujo): para qué contacto u origen corre, en qué paso está, sus variables y si está esperando. El detalle de cada paso está en flow_session_steps.$d$);
+select pg_temp.describe_col('public','flow_sessions','id', $d$Identificador de la ejecución.$d$);
+select pg_temp.describe_col('public','flow_sessions','contact_id', $d$Contacto para el que corre la ejecución. Null en flujos sin contacto (de una persona del equipo, de un webhook o del sistema).$d$);
+select pg_temp.describe_col('public','flow_sessions','flow_id', $d$Automatización (flows) que se ejecuta.$d$);
+select pg_temp.describe_col('public','flow_sessions','status', $d$Estado: active (en curso o esperando), completed (terminó, también al derivar a una persona o al vencer una espera) o cancelled (cancelada). expired está en la lista pero el código actual no lo usa.$d$);
+select pg_temp.describe_col('public','flow_sessions','current_node_id', $d$Id del paso (nodo del lienzo) en el que está la ejecución o en el que quedó esperando.$d$);
+select pg_temp.describe_col('public','flow_sessions','variables', $d$Variables de la ejecución en jsonb: datos del contacto, del disparador, respuestas y resultados de pasos. Puede tener datos personales; la sesión de un usuario no tiene permiso para leerla.$d$);
+select pg_temp.describe_col('public','flow_sessions','flow_stack', $d$Pila de flujos pensada para volver de «Ir a otro flujo». Viene del fork y nunca se usó: queda [].$d$);
+select pg_temp.describe_col('public','flow_sessions','waiting_until', $d$Hasta cuándo está en pausa por un «Esperar» o un paso dejado para después (UTC). Null si no espera por tiempo.$d$);
+select pg_temp.describe_col('public','flow_sessions','waiting_for_input', $d$true mientras espera la respuesta del contacto (paso «Esperar respuesta»).$d$);
+select pg_temp.describe_col('public','flow_sessions','human_takeover_at', $d$Cuándo el flujo derivó la conversación a una persona (UTC); en ese momento la ejecución pasa a completed.$d$);
+select pg_temp.describe_col('public','flow_sessions','created_at', $d$Cuándo arrancó la ejecución (UTC).$d$);
+select pg_temp.describe_col('public','flow_sessions','updated_at', $d$Última modificación de la fila (UTC).$d$);
+select pg_temp.describe_col('public','flow_sessions','inbound_webhook_id', $d$Envío de webhook entrante (inbound_webhooks) que arrancó la ejecución, si arrancó por un webhook.$d$);
+-- tasks
+select pg_temp.describe_col('public','tasks','id', $d$Identificador de la tarea.$d$);
+select pg_temp.describe_col('public','tasks','workspace_id', $d$Negocio (workspace) al que pertenece la tarea.$d$);
+select pg_temp.describe_col('public','tasks','title', $d$Título de la tarea (1 a 200 caracteres).$d$);
+select pg_temp.describe_col('public','tasks','description', $d$Descripción en texto (hasta 5000 caracteres).$d$);
+select pg_temp.describe_col('public','tasks','status', $d$Estado: pending (pendiente), in_progress (en curso) o completed (completada).$d$);
+select pg_temp.describe_col('public','tasks','priority', $d$Prioridad: low (baja), normal, high (alta) o urgent (urgente).$d$);
+select pg_temp.describe_col('public','tasks','start_date', $d$Fecha de inicio, sin hora, en la zona del negocio (workspaces.timezone). No puede ser posterior a due_date.$d$);
+select pg_temp.describe_col('public','tasks','due_date', $d$Fecha de vencimiento, sin hora, en la zona del negocio (workspaces.timezone). La hora opcional está en due_time.$d$);
+select pg_temp.describe_col('public','tasks','completed_at', $d$Cuándo se completó la tarea (UTC). Lo pone un trigger al pasar a completed y lo borra al reabrirla.$d$);
+select pg_temp.describe_col('public','tasks','owner_id', $d$Usuario responsable de la tarea. Null si no tiene responsable o si dejó de ser miembro del negocio.$d$);
+select pg_temp.describe_col('public','tasks','follower_ids', $d$Usuarios que siguen la tarea y reciben sus avisos (hasta 20). El responsable no puede estar también en esta lista.$d$);
+select pg_temp.describe_col('public','tasks','project', $d$Proyecto como texto libre, tal como se escribió (hasta 80 caracteres). No hay tabla de proyectos.$d$);
+select pg_temp.describe_col('public','tasks','project_key', $d$Clave normalizada del proyecto (minúsculas, sin acentos ni espacios repetidos) para agrupar y filtrar.$d$);
+select pg_temp.describe_col('public','tasks','contact_id', $d$Contacto relacionado con la tarea, si lo hay.$d$);
+select pg_temp.describe_col('public','tasks','conversation_id', $d$Conversación de la bandeja relacionada con la tarea, si se creó desde ahí.$d$);
+select pg_temp.describe_col('public','tasks','source', $d$Quién originó la tarea: manual (una persona), flow (una automatización), agent (el agente de IA), cx (un paso del camino de un servicio) o call (una reunión grabada).$d$);
+select pg_temp.describe_col('public','tasks','position', $d$Orden de la tarea dentro de su columna del tablero (número decimal, para reordenar sin renumerar).$d$);
+select pg_temp.describe_col('public','tasks','created_by', $d$Usuario que creó la tarea. Null si la creó una automatización o si el usuario ya no existe.$d$);
+select pg_temp.describe_col('public','tasks','created_at', $d$Cuándo se creó la tarea (UTC).$d$);
+select pg_temp.describe_col('public','tasks','updated_at', $d$Última modificación de la fila (UTC); la pone un trigger.$d$);
+select pg_temp.describe_col('public','tasks','deleted_at', $d$Borrado lógico (UTC), hecho con delete_task. Null = vigente.$d$);
+select pg_temp.describe_col('public','tasks','due_time', $d$Hora de vencimiento opcional, en la zona del negocio. Solo puede existir si hay due_date.$d$);
+select pg_temp.describe_col('public','tasks','duration_minutes', $d$Duración opcional en minutos (5 a 1440), para ubicar la tarea en el calendario.$d$);
+
+-- broadcasts
+select pg_temp.describe_table('public','broadcasts', $d$Envíos masivos (broadcasts): un mensaje a muchos contactos por un canal de WhatsApp (Evolution) o de email (Resend), con la audiencia armada con los filtros de Contactos. Los destinatarios de cada envío están en broadcast_recipients. Escribe solo el servidor.$d$);
+select pg_temp.describe_col('public','broadcasts','id', $d$Identificador del broadcast (uuid).$d$);
+select pg_temp.describe_col('public','broadcasts','workspace_id', $d$Negocio (workspace) al que pertenece el broadcast.$d$);
+select pg_temp.describe_col('public','broadcasts','name', $d$Nombre interno del broadcast (hasta 120 caracteres); si no se escribe, «Broadcast sin nombre». No lo ve el destinatario.$d$);
+select pg_temp.describe_col('public','broadcasts','status', $d$Estado: draft (borrador, se edita), scheduled (en cola esperando scheduled_for), sending (enviándose), paused (pausado), completed (no quedan destinatarios pendientes) o cancelled (cancelado).$d$);
+select pg_temp.describe_col('public','broadcasts','message_content', $d$Heredada del sistema original (ZernFlow). Desde la migración 00285 no se usa: el texto del mensaje va en message_variants.$d$);
+select pg_temp.describe_col('public','broadcasts','segment_filter', $d$Heredada del sistema original (filtro de audiencia viejo). Desde la 00285 no se usa: la audiencia va en audience_params.$d$);
+select pg_temp.describe_col('public','broadcasts','scheduled_for', $d$Fecha y hora (UTC) en que tiene que empezar a salir. Null = sale apenas se pone en cola. Mientras no llega, el broadcast queda en status scheduled.$d$);
+select pg_temp.describe_col('public','broadcasts','total_recipients', $d$Cantidad de destinatarios a los que se les puede mandar, calculada al poner el broadcast en cola (sin contar los salteados).$d$);
+select pg_temp.describe_col('public','broadcasts','sent', $d$Cantidad de destinatarios con el mensaje enviado (broadcast_recipients en sent). La recalcula refresh_broadcast_counts a partir de los destinatarios.$d$);
+select pg_temp.describe_col('public','broadcasts','delivered', $d$Hoy es igual a sent (refresh_broadcast_counts copia el mismo número): no es una confirmación de entrega del proveedor. Los resultados de email (entregados, abiertos) están en email_log.$d$);
+select pg_temp.describe_col('public','broadcasts','failed', $d$Cantidad de destinatarios cuyo envío falló después de los reintentos (broadcast_recipients en failed). La recalcula refresh_broadcast_counts.$d$);
+select pg_temp.describe_col('public','broadcasts','created_at', $d$Fecha y hora (UTC) en que se creó el broadcast (el borrador).$d$);
+select pg_temp.describe_col('public','broadcasts','updated_at', $d$Fecha y hora (UTC) del último cambio de la fila (edición del borrador, cambio de estado o recálculo de contadores).$d$);
+select pg_temp.describe_col('public','broadcasts','channel_id', $d$Canal por el que sale (un número de WhatsApp o el canal de email del negocio). Null en un borrador al que todavía no se le eligió canal.$d$);
+select pg_temp.describe_col('public','broadcasts','audience_params', $d$La audiencia: los mismos parámetros de URL de la lista de Contactos (filtros), como objeto clave → valor. Se re-planifica con la RLS de quien lo pone en cola y se congela en broadcast_recipients al confirmar.$d$);
+select pg_temp.describe_col('public','broadcasts','include_phone_only', $d$Solo WhatsApp: si es true, también incluye contactos que tienen teléfono pero nunca le escribieron a ese número. Si es false, esos quedan salteados (phone_only_excluded).$d$);
+select pg_temp.describe_col('public','broadcasts','message_variants', $d$Array de hasta 5 textos (hasta 4000 caracteres cada uno) con variantes del mensaje; cada destinatario recibe siempre la misma variante. Admiten variables como {{contact.first_name}} o {{x|respaldo}}.$d$);
+select pg_temp.describe_col('public','broadcasts','email_subject', $d$Asunto del email (solo broadcasts por email; hasta 200 caracteres). Admite variables. Null en WhatsApp.$d$);
+select pg_temp.describe_col('public','broadcasts','skip_missing_variables', $d$Si es true, a un destinatario al que le falta un dato de una variable del mensaje se lo saltea (motivo missing_variables) en vez de mandarle el texto sin ese dato.$d$);
+select pg_temp.describe_col('public','broadcasts','pace', $d$Ritmo propio del broadcast: {minGapSeconds, maxGapSeconds, perHour, perDay}. Solo puede ir más lento que el techo del canal (channels.send_policy); {} = el ritmo del canal.$d$);
+select pg_temp.describe_col('public','broadcasts','skipped', $d$Cantidad de destinatarios salteados (sin canal válido, dados de baja, no contactar, sin WhatsApp, salieron de la audiencia, etc.). Se fija al poner en cola y la recalcula refresh_broadcast_counts.$d$);
+select pg_temp.describe_col('public','broadcasts','created_by', $d$Persona del equipo (usuario de auth) que creó el broadcast.$d$);
+select pg_temp.describe_col('public','broadcasts','started_at', $d$Fecha y hora (UTC) en que empezó a enviarse (al ponerlo en cola sin fecha, o cuando el despachador arranca uno programado). Null mientras no empezó.$d$);
+select pg_temp.describe_col('public','broadcasts','paused_at', $d$Fecha y hora (UTC) en que se pausó. Se vuelve null al reanudarlo.$d$);
+select pg_temp.describe_col('public','broadcasts','cancelled_at', $d$Fecha y hora (UTC) en que se canceló. Null si no se canceló.$d$);
+select pg_temp.describe_col('public','broadcasts','completed_at', $d$Fecha y hora (UTC) en que terminó: cuando ya no quedan destinatarios pendientes ni enviándose (lo pone refresh_broadcast_counts).$d$);
+
+-- contact_status_changes
+select pg_temp.describe_table('public','contact_status_changes', $d$Historial de cambios del estado de setter y del estado de vendedor (closer) de cada contacto. Una fila por cambio; la escribe solo la función set_contact_status. La lee quien puede ver el contacto.$d$);
+select pg_temp.describe_col('public','contact_status_changes','id', $d$Identificador del cambio (uuid).$d$);
+select pg_temp.describe_col('public','contact_status_changes','workspace_id', $d$Negocio (workspace) al que pertenece el cambio.$d$);
+select pg_temp.describe_col('public','contact_status_changes','contact_id', $d$Contacto cuyo estado cambió.$d$);
+select pg_temp.describe_col('public','contact_status_changes','role', $d$Qué estado cambió: setter (estado de setter) o closer (estado de vendedor).$d$);
+select pg_temp.describe_col('public','contact_status_changes','old_status', $d$Clave del estado anterior (de las listas de workspaces.contact_status_settings). Null = no tenía estado.$d$);
+select pg_temp.describe_col('public','contact_status_changes','new_status', $d$Clave del estado nuevo (de las listas de workspaces.contact_status_settings). Null = se le quitó el estado.$d$);
+select pg_temp.describe_col('public','contact_status_changes','changed_by', $d$Persona del equipo que hizo el cambio. Null si lo hizo el agente de IA (ver changed_by_agent_id), una automatización o el sistema.$d$);
+select pg_temp.describe_col('public','contact_status_changes','changed_by_agent_id', $d$Agente de IA que hizo el cambio (herramienta cambiar_estado_setter). Null si no fue un agente.$d$);
+select pg_temp.describe_col('public','contact_status_changes','reason', $d$Motivo del cambio, hasta 300 caracteres: la justificación del agente de IA o la nota de una reversión. Suele ser null en cambios manuales.$d$);
+select pg_temp.describe_col('public','contact_status_changes','created_at', $d$Fecha y hora (UTC) del cambio de estado.$d$);
+
+-- contact_touches
+select pg_temp.describe_col('public','contact_touches','id', $d$Identificador del toque (uuid).$d$);
+select pg_temp.describe_col('public','contact_touches','workspace_id', $d$Negocio (workspace) al que pertenece el toque.$d$);
+select pg_temp.describe_col('public','contact_touches','contact_id', $d$Contacto que hizo el toque.$d$);
+select pg_temp.describe_col('public','contact_touches','occurred_at', $d$Fecha y hora (UTC) en que pasó la interacción (el mensaje, el comentario, la reserva, la respuesta). Es la que ordena el primer y el último toque; puede ser anterior a created_at.$d$);
+select pg_temp.describe_col('public','contact_touches','source', $d$Dónde pasó el toque (taxonomía de lib/contacts/taxonomy.ts): instagram, tiktok, youtube, linkedin, threads, whatsapp, email, google, web, referral, direct, manual, csv. Un valor desconocido se guarda crudo en minúsculas.$d$);
+select pg_temp.describe_col('public','contact_touches','medium', $d$Cómo llegó: dm, comment, story_reply, story_mention, mention, link_in_bio, paid_social, organic_social, email, form, booking, qr, import, dm_link, referral_person, whatsapp_group, dm_external. Otro valor se guarda crudo (medium_raw).$d$);
+select pg_temp.describe_col('public','contact_touches','campaign', $d$Campaña u oferta (en general el utm_campaign normalizado). Null si no vino.$d$);
+select pg_temp.describe_col('public','contact_touches','content_label', $d$La pieza concreta que lo trajo (el utm_content). En un comentario o DM orgánico suele ser el título de la publicación. Equivale al campo content de la taxonomía.$d$);
+select pg_temp.describe_col('public','contact_touches','term', $d$Palabra clave (utm_term). Null si no vino.$d$);
+select pg_temp.describe_col('public','contact_touches','medium_raw', $d$true si medium no es uno de los valores conocidos de la taxonomía y se guardó tal cual llegó.$d$);
+select pg_temp.describe_col('public','contact_touches','social_post_id', $d$Publicación de una red (social_posts) relacionada con el toque, cuando se conoce (por ejemplo, la publicación comentada).$d$);
+select pg_temp.describe_col('public','contact_touches','content_post_id', $d$Pieza de contenido (content_posts) a la que se atribuye el toque, cuando se conoce (por la publicación o por el código de atribución en utm_content).$d$);
+select pg_temp.describe_col('public','contact_touches','ad_id', $d$Id de anuncio tal como llegó en el toque (parámetro de URL o referencia del mensaje). El anuncio de Meta ya resuelto contra el catálogo está en meta_ad_id.$d$);
+select pg_temp.describe_col('public','contact_touches','adset_id', $d$Id de conjunto de anuncios tal como llegó en el toque. El resuelto contra el catálogo de Meta está en meta_adset_id.$d$);
+select pg_temp.describe_col('public','contact_touches','campaign_id', $d$Id de campaña tal como llegó en el toque (por ejemplo utm_id). La campaña de Meta resuelta contra el catálogo está en meta_campaign_id.$d$);
+select pg_temp.describe_col('public','contact_touches','fbclid', $d$Identificador de clic de Meta (fbclid) que traía la URL de entrada. Solo no alcanza para decir que vino de un anuncio.$d$);
+select pg_temp.describe_col('public','contact_touches','gclid', $d$Identificador de clic de Google Ads (gclid) que traía la URL de entrada.$d$);
+select pg_temp.describe_col('public','contact_touches','ttclid', $d$Identificador de clic de TikTok Ads (ttclid) que traía la URL de entrada.$d$);
+select pg_temp.describe_col('public','contact_touches','li_fat_id', $d$Identificador de clic de LinkedIn Ads (li_fat_id) que traía la URL de entrada.$d$);
+select pg_temp.describe_col('public','contact_touches','ctwa_clid', $d$Identificador de clic de un anuncio «Click to WhatsApp» de Meta (ctwa_clid).$d$);
+select pg_temp.describe_col('public','contact_touches','referrer_url', $d$Página desde la que llegó la persona (referrer), cuando el toque viene de una web (formulario, agenda).$d$);
+select pg_temp.describe_col('public','contact_touches','landing_page', $d$Página de entrada a la web (sin los parámetros sensibles), cuando el toque viene de una web. La URL completa con parámetros está en entry_url.$d$);
+select pg_temp.describe_col('public','contact_touches','origin', $d$Camino técnico por el que entró: dm (mensaje directo), comment (comentario), booking (reserva de agenda), form (formulario), manual (lo cargó una persona), import (importación), webhook, link_click (clic en link medido) o whatsapp_group (se unió a un grupo).$d$);
+select pg_temp.describe_col('public','contact_touches','dedupe_key', $d$Clave que evita guardar dos veces el mismo toque; única por workspace. Es el id del mensaje, comentario o evento, o formas como form:<id>, booking:<id> o wa-group:<grupo>:<contacto>.$d$);
+select pg_temp.describe_col('public','contact_touches','raw', $d$La carga original del toque recortada a una lista blanca (por ejemplo raw.utm en una reserva o raw.utm_id en un formulario). Nunca guarda tokens ni secretos.$d$);
+select pg_temp.describe_col('public','contact_touches','created_at', $d$Fecha y hora (UTC) en que se guardó la fila. La fecha de la interacción es occurred_at.$d$);
+select pg_temp.describe_col('public','contact_touches','updated_at', $d$Fecha y hora (UTC) del último cambio de la fila (por ejemplo, al re-vincular el anuncio de Meta).$d$);
+select pg_temp.describe_col('public','contact_touches','meta_campaign_id', $d$Id de la campaña de Meta a la que quedó vinculado el toque, resuelto contra el catálogo de anuncios (trigger contact_touches_meta_match o vínculo manual). Null si no hay vínculo.$d$);
+select pg_temp.describe_col('public','contact_touches','meta_adset_id', $d$Id del conjunto de anuncios de Meta vinculado al toque (resuelto contra el catálogo). Null si no hay vínculo.$d$);
+select pg_temp.describe_col('public','contact_touches','meta_ad_id', $d$Id del anuncio de Meta vinculado al toque (resuelto contra el catálogo). Es el que usan Anuncios y la tabla Meta vs CRM. Null si no hay vínculo.$d$);
+select pg_temp.describe_col('public','contact_touches','meta_match_method', $d$Cómo se encontró el vínculo con Meta: por id (ad_id, utm_content_id…), por nombre exacto o parecido (utm_content_name, utm_content_similar_adset…), adset_single_ad, rule (regla) o manual.$d$);
+select pg_temp.describe_col('public','contact_touches','meta_match_reason', $d$Por qué no se pudo vincular con Meta, o qué advertencia hay (por ejemplo id_not_in_catalog o ambiguous_ad_name).$d$);
+select pg_temp.describe_col('public','contact_touches','meta_matched_at', $d$Fecha y hora (UTC) en que el toque quedó vinculado a Meta (estado matched). Null si no está vinculado.$d$);
+select pg_temp.describe_col('public','contact_touches','meta_match_by', $d$Persona que vinculó, ignoró o quitó el vínculo con Meta a mano. Null en los vínculos automáticos.$d$);
+
+-- contacts
+select pg_temp.describe_table('public','contacts', $d$Contactos (leads y clientes) de cada negocio: la entidad central del CRM. Uno por persona, deduplicado por datos fuertes (teléfono, email, usuario de red o id del canal), nunca por nombre. Borrado lógico con deleted_at.$d$);
+select pg_temp.describe_col('public','contacts','id', $d$Identificador del contacto (uuid).$d$);
+select pg_temp.describe_col('public','contacts','workspace_id', $d$Negocio (workspace) al que pertenece el contacto.$d$);
+select pg_temp.describe_col('public','contacts','display_name', $d$Nombre que se muestra. Puede ser un relleno (un id o un @usuario) hasta que llega el nombre real; display_name_source dice si lo editó una persona.$d$);
+select pg_temp.describe_col('public','contacts','email', $d$Email principal. Dato de identidad: no puede repetirse entre contactos vivos del mismo negocio. Su estado de suscripción está en email_status.$d$);
+select pg_temp.describe_col('public','contacts','avatar_url', $d$URL de la foto de perfil (la de Instagram/WhatsApp, una subida a mano o una copia en nuestro Storage; ver avatar_source).$d$);
+select pg_temp.describe_col('public','contacts','is_subscribed', $d$Si recibe difusiones por chat (no email). Pasa a false o true cuando el contacto escribe una palabra clave global de baja o alta; un broadcast lo saltea si es false. No confundir con email_status.$d$);
+select pg_temp.describe_col('public','contacts','last_interaction_at', $d$Fecha y hora (UTC) de la última interacción entrante del contacto por un canal (mensaje o comentario), sellada por find_or_link_contact. Las importaciones de historial no la mueven.$d$);
+select pg_temp.describe_col('public','contacts','metadata', $d$Datos extra en jsonb libre. Hoy guarda link_suggestions: sugerencias de unir con otro contacto que tiene el mismo @usuario ({contact_id, reason, handle, at}).$d$);
+select pg_temp.describe_col('public','contacts','created_at', $d$Fecha y hora (UTC) en que se creó el contacto en el sistema (primer mensaje, formulario, reserva, importación o alta manual).$d$);
+select pg_temp.describe_col('public','contacts','updated_at', $d$Fecha y hora (UTC) del último cambio de la fila del contacto.$d$);
+select pg_temp.describe_col('public','contacts','secondary_email', $d$Segundo email del contacto. También sirve para identificarlo y comparte el estado de suscripción (email_status).$d$);
+-- Nota: el filtro y la lista lo tratan como código ISO de 2 letras, pero la columna es texto libre editable; no verifiqué qué hay cargado.
+select pg_temp.describe_col('public','contacts','country', $d$País del contacto. La lista y el filtro lo tratan como código ISO de dos letras (por ejemplo AR) y muestran el nombre; es texto editable a mano.$d$);
+select pg_temp.describe_col('public','contacts','tiktok_username', $d$Usuario de TikTok, sin «@» y en minúsculas.$d$);
+select pg_temp.describe_col('public','contacts','youtube_channel_id', $d$Canal de YouTube del contacto (usuario o id). Solo se guarda: no se usa para buscar ni unir contactos.$d$);
+select pg_temp.describe_col('public','contacts','linkedin_profile_url', $d$Perfil de LinkedIn, guardado como URL (https://www.linkedin.com/in/<slug>).$d$);
+select pg_temp.describe_col('public','contacts','twitter_username', $d$Usuario de X (Twitter), sin «@» y en minúsculas.$d$);
+select pg_temp.describe_col('public','contacts','facebook_id', $d$Usuario o id de Facebook del contacto.$d$);
+select pg_temp.describe_col('public','contacts','do_not_contact', $d$Marca «No contactar»: pausa las secuencias y frena los envíos automáticos. Se pone sola (palabras de baja en un mensaje) o a mano.$d$);
+select pg_temp.describe_col('public','contacts','do_not_contact_reason', $d$Motivo de «No contactar»: «auto: <palabra detectada>» si se marcó solo, «manual» o el texto que escribió la persona. Null si no está marcado.$d$);
+select pg_temp.describe_col('public','contacts','do_not_contact_at', $d$Fecha y hora (UTC) en que se marcó «No contactar».$d$);
+select pg_temp.describe_col('public','contacts','lead_temperature', $d$Temperatura del lead: cold (frío), warm (tibio) o hot (caliente). Null = sin definir. La pone una persona o el agente de IA. Convive con qualification_level.$d$);
+select pg_temp.describe_col('public','contacts','referred_by_user_id', $d$Persona del equipo que refirió al contacto (regla «Referido» de Ventas o carga manual en una venta). Excluyente en la práctica con referred_by_contact_id. No es lo mismo que el afiliado.$d$);
+select pg_temp.describe_col('public','contacts','referred_by_contact_id', $d$Otro contacto que refirió a este (regla «Referido» de Ventas o carga manual en una venta). No es lo mismo que el afiliado (affiliate_contact_id).$d$);
+select pg_temp.describe_col('public','contacts','setter_status', $d$Clave del estado actual de setter (lista setter de workspaces.contact_status_settings). Null = sin estado. Solo cambia con set_contact_status, que deja la fila en contact_status_changes.$d$);
+select pg_temp.describe_col('public','contacts','setter_status_at', $d$Fecha y hora (UTC) en que se puso el estado de setter actual. Null si no tiene estado.$d$);
+select pg_temp.describe_col('public','contacts','setter_status_by_agent', $d$true si el estado de setter actual lo puso el agente de IA (por defecto el agente no pisa uno puesto por una persona).$d$);
+select pg_temp.describe_col('public','contacts','closer_status', $d$Clave del estado actual de vendedor/closer (lista closer de workspaces.contact_status_settings). Null = sin estado. Solo cambia con set_contact_status.$d$);
+select pg_temp.describe_col('public','contacts','closer_status_at', $d$Fecha y hora (UTC) en que se puso el estado de vendedor actual. Null si no tiene estado.$d$);
+select pg_temp.describe_col('public','contacts','last_status_role', $d$De cuál de los dos estados es el último: setter o closer (el de fecha más reciente; si empatan, closer). Lo calcula set_contact_status.$d$);
+select pg_temp.describe_col('public','contacts','last_status', $d$Copia del estado más reciente entre setter_status y closer_status (el «último estado» que muestra la lista). Lo calcula set_contact_status.$d$);
+select pg_temp.describe_col('public','contacts','last_status_at', $d$Fecha y hora (UTC) del último estado (last_status).$d$);
+select pg_temp.describe_col('public','contacts','interest_product_id', $d$Producto que le interesa al contacto (products). Un trigger valida que sea del mismo negocio.$d$);
+select pg_temp.describe_col('public','contacts','interest_variant_id', $d$Variante del producto de interés (product_variants), opcional. Tiene que ser de interest_product_id.$d$);
+select pg_temp.describe_col('public','contacts','known_marked_by', $d$Persona que marcó al contacto como «Conocido» (is_known). Se vacía al quitar la marca.$d$);
+select pg_temp.describe_col('public','contacts','known_marked_at', $d$Fecha y hora (UTC) en que se marcó como «Conocido». Se vacía al quitar la marca.$d$);
+select pg_temp.describe_col('public','contacts','customer_marked_by', $d$Persona que marcó al contacto como «Cliente». Null si la marca vino sola al cobrarse un pago (customer_source = sale) o si no es cliente.$d$);
+select pg_temp.describe_col('public','contacts','customer_marked_at', $d$Fecha y hora (UTC) en que se marcó como «Cliente» (a mano o al cobrarse un pago de una venta). Se vacía al quitar la marca.$d$);
+select pg_temp.describe_col('public','contacts','email_status_at', $d$Fecha y hora (UTC) en que el email pasó al estado actual (email_status). En una importación, la fecha original del otro sistema.$d$);
+select pg_temp.describe_col('public','contacts','email_status_source', $d$De dónde vino el estado de email: unsubscribe_page, one_click, admin, flow, form_consent, resend_bounce, resend_complaint, import:<origen>, inherit, merge o backfill.$d$);
+select pg_temp.describe_col('public','contacts','email_subscribed_at', $d$Fecha y hora (UTC) en que dio el consentimiento para recibir emails (la original si vino de una importación).$d$);
+select pg_temp.describe_col('public','contacts','qualification_level', $d$Nivel de calificación del lead, de 1 a 5 (los nombres de cada nivel están en workspaces.qualification_settings). Null = sin calificar. Solo cambia con set_contact_qualification.$d$);
+select pg_temp.describe_col('public','contacts','qualification_at', $d$Fecha y hora (UTC) en que se puso el nivel de calificación actual. Null si está sin calificar.$d$);
+select pg_temp.describe_col('public','contacts','qualification_by_agent', $d$true si el nivel de calificación actual lo puso el agente de IA.$d$);
+select pg_temp.describe_col('public','contacts','affiliate_user_id', $d$Afiliado vigente del contacto cuando es una persona del equipo. Lo asigna un link con ?ref= o un administrador; se vacía al vencer. Excluyente con affiliate_contact_id.$d$);
+select pg_temp.describe_col('public','contacts','affiliate_contact_id', $d$Afiliado vigente del contacto cuando es un afiliado externo (otro contacto). Lo asigna un link con ?ref= o un administrador; se vacía al vencer.$d$);
+select pg_temp.describe_col('public','contacts','affiliate_kind', $d$Tipo de asignación al afiliado: originated (lo trajo: fue su primer toque y nació con él) o influenced (influyó en un contacto que ya existía).$d$);
+select pg_temp.describe_col('public','contacts','affiliate_assigned_at', $d$Fecha y hora (UTC) en que se asignó el afiliado vigente.$d$);
+select pg_temp.describe_col('public','contacts','affiliate_expires_at', $d$Fecha y hora (UTC) en que vence la asignación al afiliado (originated: meses desde la asignación; influenced: días desde el clic). Null con afiliado = no vence. El cron diario la vacía al vencer.$d$);
+select pg_temp.describe_col('public','contacts','affiliate_last_ref_at', $d$Fecha y hora (UTC) del último clic en un link del afiliado vigente (toque con ?ref=).$d$);
+select pg_temp.describe_col('public','contacts','affiliate_source', $d$Cómo se asignó el afiliado: link (por un toque con ?ref=) o manual (un administrador).$d$);
+
+-- conversations
+select pg_temp.describe_table('public','conversations', $d$Conversaciones de la bandeja: una por contacto y canal (cuenta conectada de Instagram, número de WhatsApp o email). Los mensajes están en messages. Los grupos de WhatsApp no son conversaciones (están en whatsapp_groups).$d$);
+select pg_temp.describe_col('public','conversations','id', $d$Identificador de la conversación (uuid).$d$);
+select pg_temp.describe_col('public','conversations','workspace_id', $d$Negocio (workspace) al que pertenece la conversación.$d$);
+select pg_temp.describe_col('public','conversations','channel_id', $d$Canal (cuenta conectada) de la conversación. Junto con contact_id es único: una conversación por contacto y canal.$d$);
+select pg_temp.describe_col('public','conversations','contact_id', $d$Contacto con el que es la conversación.$d$);
+select pg_temp.describe_col('public','conversations','late_conversation_id', $d$Id de la conversación en Zernio (ex Late), solo en Instagram. Null en WhatsApp y email.$d$);
+select pg_temp.describe_col('public','conversations','platform', $d$Plataforma del canal, copiada de channels.platform: instagram, whatsapp, email (o facebook, twitter, telegram, bluesky, reddit del sistema original).$d$);
+select pg_temp.describe_col('public','conversations','status', $d$Estado en la bandeja: open (abierta), closed (cerrada a mano o por inactividad; ver closed_at) o snoozed (pospuesta). Un mensaje nuestro que sale reabre una cerrada.$d$);
+select pg_temp.describe_col('public','conversations','assigned_to', $d$Persona del equipo responsable del chat. Con ella, el contacto cuenta como «suyo» para el alcance de leads. Se asigna a mano o por reglas de asignación por cuenta.$d$);
+select pg_temp.describe_col('public','conversations','last_message_at', $d$Fecha y hora (UTC) del último mensaje de la conversación, entrante o saliente que salió (no fallido ni pendiente). La mantiene el trigger de messages; ordena la bandeja.$d$);
+select pg_temp.describe_col('public','conversations','last_message_preview', $d$Texto corto del último mensaje (o la etiqueta del adjunto, como «Nota de voz»), sea del contacto o nuestro. Lo mantiene el trigger de messages; el «Vos: » lo agrega la pantalla.$d$);
+select pg_temp.describe_col('public','conversations','unread_count', $d$Cantidad de mensajes del contacto sin leer (también suma una llamada de WhatsApp perdida). Vuelve a 0 al abrir el chat o si el último mensaje es una respuesta nuestra.$d$);
+select pg_temp.describe_col('public','conversations','is_automation_paused', $d$true si las automatizaciones (flows) no corren en esta conversación porque se derivó a una persona (paso «Derivar a una persona»). El agente de IA se controla con agent_enabled.$d$);
+select pg_temp.describe_col('public','conversations','created_at', $d$Fecha y hora (UTC) en que se creó la conversación en el sistema (primer mensaje o importación).$d$);
+select pg_temp.describe_col('public','conversations','updated_at', $d$Fecha y hora (UTC) del último cambio de la fila.$d$);
+select pg_temp.describe_col('public','conversations','last_agent_error_run_id', $d$Corrida del agente (agent_runs) que falló y dejó la marca last_agent_error_at. Se borra junto con esa marca.$d$);
+select pg_temp.describe_col('public','conversations','needs_human_at', $d$Fecha y hora (UTC) en que la conversación se marcó como «necesita humano» (needs_human).$d$);
+select pg_temp.describe_col('public','conversations','no_reply_needed_by', $d$Persona que marcó a mano «No necesita respuesta». Null si la marca la puso una regla o el agente, o si no hay marca.$d$);
+
+-- email_log
+select pg_temp.describe_col('public','email_log','id', $d$Identificador del registro de email (uuid). Va en el link de baja (?e=) para atribuirle la baja a este email.$d$);
+select pg_temp.describe_col('public','email_log','workspace_id', $d$Negocio (workspace) desde el que se mandó (o se intentó mandar) el email.$d$);
+select pg_temp.describe_col('public','email_log','to_email', $d$Dirección de email del destinatario.$d$);
+select pg_temp.describe_col('public','email_log','subject', $d$Asunto del email.$d$);
+select pg_temp.describe_col('public','email_log','kind', $d$Para qué era el email, en texto libre: por ejemplo team_invite, channel_disconnected, flow, broadcast, notification:<tipo>, unsubscribe_link, portal_invite o sale_contract_link.$d$);
+select pg_temp.describe_col('public','email_log','status', $d$Resultado: sent (salió), failed (falló), reserved (lugar apartado por la guardia de marketing, todavía sin cerrar) o skipped_* (no se mandó): not_configured, unsubscribed, bounced, complained, do_not_contact, unverifiable, not_subscribed, no_email.$d$);
+select pg_temp.describe_col('public','email_log','provider_message_id', $d$Id del email en Resend. Con él se ubican los eventos de entrega, aperturas, clics, rebotes y quejas que manda el webhook.$d$);
+select pg_temp.describe_col('public','email_log','attempts', $d$Cantidad de intentos de envío al proveedor (0 si no se llegó a intentar, por ejemplo un salteado).$d$);
+select pg_temp.describe_col('public','email_log','last_error', $d$Último error del envío o motivo del salteo, en texto. Null si salió bien.$d$);
+select pg_temp.describe_col('public','email_log','related_entity_type', $d$Tipo de la cosa a la que se refiere el email: por ejemplo flow, broadcast, sequence, contact, sale, contract_signature o workspace_invite.$d$);
+select pg_temp.describe_col('public','email_log','related_entity_id', $d$Id de la cosa a la que se refiere el email (según related_entity_type). Sin clave foránea.$d$);
+select pg_temp.describe_col('public','email_log','created_by', $d$Persona que disparó el email. Null si lo mandó el sistema (automatización, cron, webhook).$d$);
+select pg_temp.describe_col('public','email_log','created_at', $d$Fecha y hora (UTC) del intento de envío (o de la reserva, en marketing). Cuenta para el tope diario de marketing.$d$);
+select pg_temp.describe_col('public','email_log','delivered_at', $d$Fecha y hora (UTC) en que Resend informó el email como entregado (primer evento email.delivered).$d$);
+select pg_temp.describe_col('public','email_log','open_count', $d$Cantidad de aperturas informadas por Resend (aproximada: depende del píxel y del cliente de correo).$d$);
+select pg_temp.describe_col('public','email_log','clicked_at', $d$Fecha y hora (UTC) del primer clic en un link del email, informado por Resend.$d$);
+select pg_temp.describe_col('public','email_log','click_count', $d$Cantidad de clics en links del email informados por Resend.$d$);
+select pg_temp.describe_col('public','email_log','last_clicked_url', $d$URL del último link clickeado en el email (hasta 2000 caracteres).$d$);
+select pg_temp.describe_col('public','email_log','bounced_at', $d$Fecha y hora (UTC) en que el email rebotó de forma permanente (rebote duro), informado por Resend.$d$);
+select pg_temp.describe_col('public','email_log','complained_at', $d$Fecha y hora (UTC) en que el destinatario marcó el email como spam, informado por Resend.$d$);
+select pg_temp.describe_col('public','email_log','flow_node_id', $d$Id del paso de la automatización (nodo del flujo) que mandó el email. Sirve para agrupar resultados por paso. Null si no salió de un flujo.$d$);
+select pg_temp.describe_col('public','email_log','automation_run_id', $d$Reservada para agrupar resultados por disparo programado de una automatización. Sin clave foránea; hoy el código no la completa y queda null.$d$);
+
+-- messages
+select pg_temp.describe_col('public','messages','id', $d$Identificador del mensaje (uuid).$d$);
+select pg_temp.describe_col('public','messages','conversation_id', $d$Conversación a la que pertenece el mensaje.$d$);
+select pg_temp.describe_col('public','messages','direction', $d$Sentido: inbound (lo mandó el contacto) u outbound (salió de nuestro lado: una persona, el agente, una automatización, un broadcast o desde fuera del sistema; ver origin).$d$);
+select pg_temp.describe_col('public','messages','text', $d$Texto del mensaje. En un email entrante, solo lo que escribió la persona (la cita va en email_quoted_text). En un envío fallido, lo que se quiso mandar.$d$);
+select pg_temp.describe_col('public','messages','attachments', $d$Adjuntos en jsonb. Formato actual {v: 2, items: [...]} (cada item con tipo, mime, ruta en Storage, etc.); también hay formatos viejos que lee parseAttachments.$d$);
+select pg_temp.describe_col('public','messages','quick_reply_payload', $d$Valor del botón de respuesta rápida que tocó el contacto, si el mensaje llegó así (Instagram vía Zernio). Null en el resto.$d$);
+select pg_temp.describe_col('public','messages','postback_payload', $d$Payload de un botón (postback) que tocó el contacto, si el mensaje llegó así (Instagram vía Zernio). Null en el resto.$d$);
+select pg_temp.describe_col('public','messages','callback_data', $d$Datos de un botón de callback que tocó el contacto, si el proveedor los manda. Heredada del sistema original; casi siempre null.$d$);
+select pg_temp.describe_col('public','messages','platform_message_id', $d$Id del mensaje en el proveedor: en Instagram el de Zernio, en WhatsApp el de Evolution (key.id), en email el de Resend. Único por conversación; evita duplicados.$d$);
+select pg_temp.describe_col('public','messages','sent_by_flow_id', $d$Automatización (flows) que mandó el mensaje. Null si no salió de un flujo.$d$);
+select pg_temp.describe_col('public','messages','sent_by_node_id', $d$Id del paso (nodo) del flujo que mandó el mensaje. Null si no salió de un flujo.$d$);
+select pg_temp.describe_col('public','messages','sent_by_user_id', $d$Persona del equipo que mandó el mensaje desde la bandeja o aprobó el borrador del agente. Null si salió solo (agente directo, automatización) o es entrante.$d$);
+select pg_temp.describe_col('public','messages','status', $d$Estado del envío: pending (saliendo), sent (enviado), delivered (entregado; también los importados del historial) o failed (falló; motivo en send_error).$d$);
+select pg_temp.describe_col('public','messages','created_at', $d$Fecha y hora (UTC) del mensaje: la que informa el proveedor al recibirlo, la del envío, o la original en una importación de historial.$d$);
+select pg_temp.describe_col('public','messages','text_norm', $d$Columna generada: el texto normalizado (minúsculas, sin acentos ni signos, sin letras repetidas) con normalize_for_grouping. Se usa para agrupar mensajes parecidos en Patrones.$d$);
+select pg_temp.describe_col('public','messages','email_subject', $d$Asunto, si el mensaje es un email. Null en chats.$d$);
+select pg_temp.describe_col('public','messages','email_in_reply_to', $d$Cabecera In-Reply-To del email: el Message-ID del correo al que responde. Null en chats.$d$);
+select pg_temp.describe_col('public','messages','email_from', $d$Remitente del email (cabecera From). Null en chats.$d$);
+select pg_temp.describe_col('public','messages','email_to', $d$Destinatarios del email (cabecera To), como array de direcciones. Null en chats.$d$);
+select pg_temp.describe_col('public','messages','email_cc', $d$Destinatarios en copia del email (cabecera Cc), como array de direcciones. Null en chats.$d$);
+select pg_temp.describe_col('public','messages','transcript_status', $d$Estado de la transcripción de un audio: none (no hay nada que transcribir), pending (en curso), ready (lista, en transcript) o failed (falló; motivo en transcript_error).$d$);
+select pg_temp.describe_col('public','messages','transcript_error', $d$Motivo por el que falló la transcripción del audio. Null si no falló.$d$);
+
+-- commissions
+select pg_temp.describe_col('public','commissions','id', $d$Identificador único de la comisión.$d$);
+select pg_temp.describe_col('public','commissions','workspace_id', $d$Negocio (workspace) al que pertenece la comisión.$d$);
+select pg_temp.describe_col('public','commissions','kind', $d$Tipo: earned (generada sola por un pago cobrado según una regla) o adjustment (ajuste a mano, positivo o negativo, con motivo en notes y sin regla).$d$);
+select pg_temp.describe_col('public','commissions','role', $d$Clave del rol de comisión (de workspaces.commission_settings), por ejemplo vendedor, setter, contenido o pauta. Obligatoria en las earned; única por pago entre las earned vivas.$d$);
+select pg_temp.describe_col('public','commissions','user_id', $d$Persona del equipo que cobra la comisión. NULL si el destinatario es un contacto externo (contact_id) o si no hay persona (por ejemplo, la pieza de contenido no tiene responsable).$d$);
+select pg_temp.describe_col('public','commissions','payment_id', $d$Pago cobrado que generó la comisión (payments). Obligatorio en las earned; opcional en un ajuste.$d$);
+select pg_temp.describe_col('public','commissions','sale_id', $d$Venta del pago que generó la comisión (sales).$d$);
+select pg_temp.describe_col('public','commissions','rule_id', $d$Regla de comisión que se aplicó (commission_rules). Obligatoria en las earned; NULL en los ajustes.$d$);
+select pg_temp.describe_col('public','commissions','rule_snapshot', $d$Foto de la regla al generar: {name, role, calc_type, rate, fixed_amount, base, conditions, position, on_departure, when_also_seller}. Editar la regla después no la cambia.$d$);
+select pg_temp.describe_col('public','commissions','base_amount', $d$Base de cálculo congelada, en USD con 2 decimales: lo cobrado o el neto del procesador (cobrado menos su comisión), según la regla. NULL en los ajustes.$d$);
+select pg_temp.describe_col('public','commissions','amount', $d$Monto de la comisión en USD con 2 decimales. En las earned es 0 o más; un ajuste puede ser negativo. No se edita: para cambiarlo se anula y se genera otra.$d$);
+select pg_temp.describe_col('public','commissions','currency', $d$Moneda del monto. Siempre USD (CHECK).$d$);
+select pg_temp.describe_col('public','commissions','attribution_touch_id', $d$Toque de atribución de la venta (contact_touches) usado al generar la comisión, si había.$d$);
+select pg_temp.describe_col('public','commissions','attribution_snapshot', $d$Foto de la atribución al generar: {channel, source, content_post_id, content_title, meta_ad_id, ad_name}. NULL si la venta no tenía toque.$d$);
+select pg_temp.describe_col('public','commissions','paid_on', $d$Fecha civil (zona del negocio) del cobro del pago que la generó; en un ajuste, el día en que se creó.$d$);
+select pg_temp.describe_col('public','commissions','available_on', $d$Fecha civil desde la que se puede liquidar: fecha del cobro más los días de retención de la regla. Mientras sea futura la comisión está «Retenida».$d$);
+select pg_temp.describe_col('public','commissions','expense_id', $d$Gasto de liquidación (expenses, origin commission_payout) en el que se pagó o se va a pagar. NULL = todavía no liquidada; el estado de pago se lee del gasto.$d$);
+select pg_temp.describe_col('public','commissions','voided_at', $d$Momento (UTC) en que se anuló la comisión: a mano, al revertirse el cobro o al editarla (se anula y se crea otra). NULL = viva.$d$);
+select pg_temp.describe_col('public','commissions','voided_by', $d$Usuario que anuló la comisión. NULL si la anuló el sistema o si no está anulada.$d$);
+select pg_temp.describe_col('public','commissions','void_reason', $d$Motivo de la anulación. Obligatorio cuando voided_at tiene valor.$d$);
+select pg_temp.describe_col('public','commissions','notes', $d$Notas. Obligatorias en un ajuste (su motivo); en una comisión editada a mano guardan el motivo de la edición.$d$);
+select pg_temp.describe_col('public','commissions','created_by', $d$Usuario que creó la fila (ajustes y ediciones a mano). NULL en las generadas por el sistema.$d$);
+select pg_temp.describe_col('public','commissions','created_at', $d$Momento de creación de la fila (UTC).$d$);
+select pg_temp.describe_col('public','commissions','updated_at', $d$Último cambio de la fila (UTC), lo actualiza un trigger.$d$);
+select pg_temp.describe_col('public','commissions','contact_id', $d$Contacto externo que cobra la comisión (un afiliado que no es del equipo). Excluyente con user_id.$d$);
+
+-- expenses
+select pg_temp.describe_col('public','expenses','id', $d$Identificador único del gasto.$d$);
+select pg_temp.describe_col('public','expenses','workspace_id', $d$Negocio (workspace) al que pertenece el gasto.$d$);
+select pg_temp.describe_col('public','expenses','concept', $d$Concepto o descripción del gasto (1 a 200 caracteres).$d$);
+select pg_temp.describe_col('public','expenses','vendor_id', $d$Proveedor del gasto (vendors). En una liquidación de comisiones por persona es la persona que cobra.$d$);
+select pg_temp.describe_col('public','expenses','category_key', $d$Clave de la categoría del gasto, de workspaces.finance_settings.expense_categories (por ejemplo ads_meta, software, commissions, processor_fees). Lo valida un trigger.$d$);
+select pg_temp.describe_col('public','expenses','amount', $d$Monto en USD con 2 decimales. 0 solo en por_revisar o anulado; negativo solo en un ajuste (origin adjustment).$d$);
+select pg_temp.describe_col('public','expenses','currency', $d$Moneda del monto. Siempre USD (CHECK).$d$);
+select pg_temp.describe_col('public','expenses','status', $d$Estado: por_revisar (sin monto, lo dejó una plantilla variable), programado (fecha hoy o futura), vencido (fecha pasada sin pagar), pagado (con paid_date) o anulado (final).$d$);
+select pg_temp.describe_col('public','expenses','scheduled_date', $d$Fecha civil (zona del negocio) en que vence o se programa el pago. En los automáticos, el último día del mes que cubren.$d$);
+select pg_temp.describe_col('public','expenses','paid_date', $d$Fecha civil (zona del negocio) en que se pagó. Tiene valor si y solo si status = pagado; el Resumen de Finanzas cuenta los gastos por esta fecha.$d$);
+select pg_temp.describe_col('public','expenses','paid_by', $d$Usuario que marcó el gasto como pagado.$d$);
+select pg_temp.describe_col('public','expenses','origin', $d$De dónde salió: manual (cargado a mano), recurring (de una plantilla recurrente), processor_fee (comisión mensual de un método de pago), meta_ads (pauta mensual de una cuenta de Meta), adjustment (ajuste de otro gasto) o commission_payout (liquidación de comisiones).$d$);
+select pg_temp.describe_col('public','expenses','recurring_expense_id', $d$Plantilla recurrente que generó el gasto (recurring_expenses). Tiene valor si y solo si origin = recurring; única por plantilla y fecha.$d$);
+select pg_temp.describe_col('public','expenses','auto_key', $d$Clave de un gasto automático: origen:método-o-cuenta:AAAA-MM (por ejemplo processor_fee:wise:2026-10). Única por negocio; solo en origin processor_fee o meta_ads.$d$);
+select pg_temp.describe_col('public','expenses','source_ref', $d$Datos de origen. Automáticos: {kind, ref, month, payment_count o days_with_data, computed_at}. Liquidación de comisiones: {mode: per_person|single, user_id, commission_ids, count}.$d$);
+select pg_temp.describe_col('public','expenses','auto_drift_amount', $d$En un automático ya pagado: diferencia en USD entre el total recalculado y lo registrado (monto más ajustes). Se resuelve creando un ajuste o ignorándola.$d$);
+select pg_temp.describe_col('public','expenses','auto_drift_detected_at', $d$Momento (UTC) en que el recálculo diario detectó la diferencia de un automático pagado.$d$);
+select pg_temp.describe_col('public','expenses','auto_drift_resolved_at', $d$Momento (UTC) en que una persona resolvió la diferencia («Crear ajuste» o «Ignorar»). NULL = pendiente si hay auto_drift_amount.$d$);
+select pg_temp.describe_col('public','expenses','adjusts_expense_id', $d$Gasto original que corrige este ajuste. Tiene valor si y solo si origin = adjustment.$d$);
+select pg_temp.describe_col('public','expenses','receipt_path', $d$Ruta del comprobante en el bucket privado expense-receipts. NULL si no se subió.$d$);
+select pg_temp.describe_col('public','expenses','receipt_name', $d$Nombre original del archivo del comprobante, para mostrarlo.$d$);
+select pg_temp.describe_col('public','expenses','responsible_id', $d$Persona del equipo responsable del gasto (en los recurrentes se copia de la plantilla).$d$);
+select pg_temp.describe_col('public','expenses','notes', $d$Notas libres del gasto (hasta 2000 caracteres).$d$);
+select pg_temp.describe_col('public','expenses','void_reason', $d$Motivo de la anulación. Obligatorio cuando status = anulado.$d$);
+select pg_temp.describe_col('public','expenses','void_kind', $d$Cómo se anuló: manual (una persona) o auto_zero (un automático cuyo total quedó en 0, anulado por el sistema; se reactiva si vuelve a tener monto).$d$);
+select pg_temp.describe_col('public','expenses','voided_at', $d$Momento (UTC) de la anulación. Tiene valor si y solo si status = anulado.$d$);
+select pg_temp.describe_col('public','expenses','voided_by', $d$Usuario que anuló el gasto. NULL si lo anuló el sistema.$d$);
+select pg_temp.describe_col('public','expenses','created_by', $d$Usuario que creó el gasto. NULL si lo creó el sistema (recurrentes y automáticos).$d$);
+select pg_temp.describe_col('public','expenses','updated_by', $d$Último usuario que modificó el gasto.$d$);
+select pg_temp.describe_col('public','expenses','created_at', $d$Momento de creación (UTC).$d$);
+select pg_temp.describe_col('public','expenses','updated_at', $d$Último cambio (UTC), lo actualiza un trigger.$d$);
+
+-- form_submissions
+select pg_temp.describe_col('public','form_submissions','id', $d$Identificador único de la respuesta.$d$);
+select pg_temp.describe_col('public','form_submissions','workspace_id', $d$Negocio (workspace) dueño del formulario.$d$);
+select pg_temp.describe_col('public','form_submissions','form_id', $d$Formulario respondido (forms).$d$);
+select pg_temp.describe_col('public','form_submissions','form_version_id', $d$Versión publicada del formulario que se respondió (form_versions): define las preguntas y el texto de un contrato.$d$);
+select pg_temp.describe_col('public','form_submissions','idempotency_key', $d$Clave única de cada envío, generada por el navegador. Única por formulario: un doble clic o un reintento no crea dos respuestas.$d$);
+select pg_temp.describe_col('public','form_submissions','status', $d$Estado: received (guardada y vinculada a un contacto), no_contact (sin contacto: vínculo apagado o sin datos para identificar a la persona) o spam (marcada como spam a mano).$d$);
+select pg_temp.describe_col('public','form_submissions','answers', $d$Respuestas por clave de pregunta: {<clave>: {label, type, value}}. label y type son los de la versión respondida.$d$);
+select pg_temp.describe_col('public','form_submissions','contact_id', $d$Contacto vinculado a la respuesta (creado o encontrado por teléfono, email o redes; nunca por nombre). NULL si no se vinculó.$d$);
+select pg_temp.describe_col('public','form_submissions','contact_created', $d$true si esta respuesta creó el contacto; false si se vinculó a uno que ya existía o no tiene contacto.$d$);
+select pg_temp.describe_col('public','form_submissions','dedupe', $d$Cómo se encontró el contacto: {matched_by, conflict_contact_id, conflicts: [{by, contact_id}]}. Un conflicto es un dato que pertenece a otro contacto.$d$);
+select pg_temp.describe_col('public','form_submissions','score', $d$Puntaje de una encuesta (campo de estrellas o NPS 0-10), calculado por la base al guardar. NULL en otros formularios.$d$);
+select pg_temp.describe_col('public','form_submissions','nps_category', $d$Categoría NPS calculada del puntaje: promoter (9-10), passive (7-8) o detractor (0-6). NULL si no es NPS.$d$);
+select pg_temp.describe_col('public','form_submissions','once_key', $d$Clave de «una vez por contacto»: contact:<id> o, sin contacto, email:<email>. Única por formulario entre las respuestas que no son spam.$d$);
+select pg_temp.describe_col('public','form_submissions','attribution', $d$Atribución de la visita que envió el formulario: UTM (utm_source, utm_medium...), ids de clic (fbclid, gclid...), ids de anuncio, cookies (fbp, fbc), landing_page y entry_url. {} si no llegó nada.$d$);
+select pg_temp.describe_col('public','form_submissions','meta', $d$Datos técnicos del envío: ip_hash, user_agent, origin, timezone, locale y, si corresponde, site_path, meta_event_id, meta_external_id, contact_notes, service_item_id, contract_render o sale_id_discarded.$d$);
+select pg_temp.describe_col('public','form_submissions','upload_prefix', $d$Prefijo de ruta de los archivos subidos en esta respuesta (bucket form-uploads): <workspace>/<formulario>/<clave de envío>. NULL si no hubo archivos.$d$);
+-- Nota: el código actual de vincular a mano (linkSubmissionToContact) no completa linked_by ni linked_at
+select pg_temp.describe_col('public','form_submissions','linked_by', $d$Pensada para el usuario que vinculó a mano la respuesta a un contacto. Hoy el código no la completa (el vínculo manual queda en audit_log).$d$);
+-- Nota: el código actual de vincular a mano (linkSubmissionToContact) no completa linked_by ni linked_at
+select pg_temp.describe_col('public','form_submissions','linked_at', $d$Pensada para el momento (UTC) del vínculo manual a un contacto. Hoy el código no la completa (el vínculo manual queda en audit_log).$d$);
+select pg_temp.describe_col('public','form_submissions','marked_spam_by', $d$Usuario que marcó la respuesta como spam. Se limpia al sacarla de spam.$d$);
+select pg_temp.describe_col('public','form_submissions','marked_spam_at', $d$Momento (UTC) en que se marcó como spam. Se limpia al sacarla de spam.$d$);
+select pg_temp.describe_col('public','form_submissions','sale_id', $d$Venta asociada (sales). Solo llega dentro de un link firmado válido y si la venta es del mismo contacto; si no, se descarta.$d$);
+select pg_temp.describe_col('public','form_submissions','service_id', $d$Servicio del cliente asociado (módulo de Servicios, sin clave foránea). Solo llega dentro de un link firmado válido.$d$);
+select pg_temp.describe_col('public','form_submissions','created_at', $d$Momento (UTC) en que se recibió la respuesta.$d$);
+select pg_temp.describe_col('public','form_submissions','updated_at', $d$Último cambio (UTC): vínculo, spam o revisión. Lo actualiza un trigger.$d$);
+select pg_temp.describe_col('public','form_submissions','grade', $d$Nota de una evaluación o actividad del portal. Evaluación (la corrige la base): {total, earned, pct, passed, counted, per_question}. Actividad revisada: {scale, value, passed}.$d$);
+select pg_temp.describe_col('public','form_submissions','attempt', $d$Número de intento de esa persona en una evaluación o actividad del portal (1 + sus entregas anteriores recibidas). NULL en otros formularios.$d$);
+select pg_temp.describe_col('public','form_submissions','review_status', $d$Revisión (solo evaluaciones y actividades del portal): pending (espera revisión), graded (corregida sola), reviewed (revisada), needs_changes (a corregir, habilita otra entrega) o superseded (reemplazada antes de revisarse).$d$);
+select pg_temp.describe_col('public','form_submissions','review_comment', $d$Comentario de la revisión de una actividad, visible para el estudiante en el portal (la nota interna va en internal_note).$d$);
+select pg_temp.describe_col('public','form_submissions','reviewed_by', $d$Usuario del equipo que revisó la entrega.$d$);
+select pg_temp.describe_col('public','form_submissions','reviewed_at', $d$Momento (UTC) de la revisión.$d$);
+select pg_temp.describe_col('public','form_submissions','context', $d$portal si la respuesta es de un formulario del portal (términos, evaluación o actividad); NULL en los formularios comunes.$d$);
+
+-- payments
+select pg_temp.describe_col('public','payments','id', $d$Identificador único del pago.$d$);
+select pg_temp.describe_col('public','payments','workspace_id', $d$Negocio (workspace) al que pertenece el pago.$d$);
+select pg_temp.describe_col('public','payments','sale_id', $d$Venta a la que pertenece el pago (sales).$d$);
+select pg_temp.describe_col('public','payments','type', $d$Tipo: full (pago completo), reservation (reserva), installment (cuota) o refund (reembolso: fila nueva con monto negativo y status paid).$d$);
+select pg_temp.describe_col('public','payments','amount', $d$Monto en USD con 2 decimales (no céntimos). Negativo solo en un reembolso. Al cobrar se reemplaza por lo que entró de verdad.$d$);
+select pg_temp.describe_col('public','payments','currency', $d$Moneda del monto. Siempre USD (CHECK).$d$);
+select pg_temp.describe_col('public','payments','status', $d$Estado: scheduled (programado), paid (cobrado), overdue (moroso, lo marca el barrido de mora), uncollectible (incobrable, no baja el saldo) o cancelled (anulado). refunded existe en la lista pero otro CHECK lo prohíbe.$d$);
+select pg_temp.describe_col('public','payments','due_date', $d$Fecha civil (zona del negocio) de vencimiento vigente. Reprogramar la mueve.$d$);
+select pg_temp.describe_col('public','payments','original_due_date', $d$Primer vencimiento del pago: un trigger lo copia de due_date al crear y no deja cambiarlo. Contra él se mide el atraso.$d$);
+select pg_temp.describe_col('public','payments','reschedule_count', $d$Cantidad de veces que se reprogramó el vencimiento.$d$);
+select pg_temp.describe_col('public','payments','paid_at', $d$Momento (UTC) del cobro. Si se registra el mismo día es la hora real; con una fecha pasada, las 12:00 de ese día en la zona del negocio. Se limpia al revertir.$d$);
+select pg_temp.describe_col('public','payments','delay_days', $d$Calculada: paid_on menos original_due_date, en días. Positivo = se cobró tarde; negativo = antes; NULL si falta alguna de las dos fechas.$d$);
+select pg_temp.describe_col('public','payments','payment_method', $d$Clave del método con el que se cobró (de workspaces.payment_methods; lo valida un trigger). Se completa al cobrar y se limpia al revertir.$d$);
+select pg_temp.describe_col('public','payments','payment_option_snapshot', $d$Foto del método al cobrar: {method_key, method_name, provider_fee_percent, provider_fee_fixed}. Cambiar el método después no la altera; se limpia al revertir.$d$);
+select pg_temp.describe_col('public','payments','receipt_path', $d$Ruta del comprobante en el bucket privado payment-receipts. NULL si no se subió.$d$);
+select pg_temp.describe_col('public','payments','notes', $d$Notas del cobro escritas por quien lo registró.$d$);
+select pg_temp.describe_col('public','payments','reschedule_reason', $d$Motivo de la última reprogramación del vencimiento.$d$);
+select pg_temp.describe_col('public','payments','uncollectible_reason', $d$Motivo por el que se marcó el pago como incobrable.$d$);
+select pg_temp.describe_col('public','payments','refund_reason', $d$Motivo del reembolso (en la fila de tipo refund).$d$);
+select pg_temp.describe_col('public','payments','revert_reason', $d$Motivo de la última reversión de un cobro o de un incobrable (el pago vuelve a programado o moroso).$d$);
+select pg_temp.describe_col('public','payments','refund_of_payment_id', $d$En un reembolso, el pago cobrado que se devuelve (payments). Opcional.$d$);
+select pg_temp.describe_col('public','payments','created_by', $d$Usuario que creó el pago. NULL si lo creó el sistema.$d$);
+select pg_temp.describe_col('public','payments','updated_by', $d$Último usuario que modificó el pago.$d$);
+select pg_temp.describe_col('public','payments','created_at', $d$Momento de creación (UTC).$d$);
+select pg_temp.describe_col('public','payments','updated_at', $d$Último cambio (UTC), lo actualiza un trigger.$d$);
+
+-- product_variants
+select pg_temp.describe_col('public','product_variants','id', $d$Identificador único de la variante.$d$);
+select pg_temp.describe_col('public','product_variants','workspace_id', $d$Negocio (workspace) al que pertenece la variante.$d$);
+select pg_temp.describe_col('public','product_variants','product_id', $d$Producto al que pertenece la variante (products).$d$);
+select pg_temp.describe_col('public','product_variants','name', $d$Nombre de la variante (1 a 120 caracteres), por ejemplo la duración o la modalidad.$d$);
+select pg_temp.describe_col('public','product_variants','duration_type', $d$Unidad de la duración del acceso o servicio: days, weeks, months o lifetime (de por vida, sin duration_value). Cuenta desde el día de la compra; en un evento, desde su fecha.$d$);
+select pg_temp.describe_col('public','product_variants','duration_value', $d$Cantidad de unidades de duration_type (entero positivo). NULL si duration_type = lifetime.$d$);
+select pg_temp.describe_col('public','product_variants','billing_type', $d$Cómo se factura: one_time (pago único) o recurring (recurrente, con billing_interval).$d$);
+select pg_temp.describe_col('public','product_variants','billing_interval', $d$Frecuencia de cobro de una variante recurring: monthly, quarterly o yearly. NULL si es one_time.$d$);
+select pg_temp.describe_col('public','product_variants','display_order', $d$Orden de la variante dentro de su producto (menor primero).$d$);
+select pg_temp.describe_col('public','product_variants','archived_at', $d$Momento (UTC) en que se archivó la variante. NULL = vigente. Nada se borra.$d$);
+select pg_temp.describe_col('public','product_variants','created_by', $d$Usuario que creó la variante.$d$);
+select pg_temp.describe_col('public','product_variants','updated_by', $d$Último usuario que modificó la variante.$d$);
+select pg_temp.describe_col('public','product_variants','created_at', $d$Momento de creación (UTC).$d$);
+select pg_temp.describe_col('public','product_variants','updated_at', $d$Último cambio (UTC), lo actualiza un trigger.$d$);
+select pg_temp.describe_col('public','product_variants','journey_template_rev', $d$Contador de revisiones de journey_template (módulo de Servicios): sube 1 en cada guardado y evita que dos personas se pisen.$d$);
+select pg_temp.describe_col('public','product_variants','service_settings_rev', $d$Contador de revisiones de service_settings (módulo de Servicios): sube 1 en cada guardado y evita que dos personas se pisen.$d$);
+select pg_temp.describe_col('public','product_variants','portal_settings_rev', $d$Contador de revisiones de portal_settings de la variante: sube 1 en cada guardado y evita que dos personas se pisen.$d$);
+
+-- products
+select pg_temp.describe_col('public','products','id', $d$Identificador único del producto.$d$);
+select pg_temp.describe_col('public','products','workspace_id', $d$Negocio (workspace) al que pertenece el producto.$d$);
+select pg_temp.describe_col('public','products','name', $d$Nombre del producto (1 a 120 caracteres), único entre los no archivados del negocio.$d$);
+select pg_temp.describe_col('public','products','description', $d$Descripción libre del producto.$d$);
+select pg_temp.describe_col('public','products','product_type', $d$Tipo: programa, mentoria (mentoría, consultoría o asesoría), curso, evento (variantes con fecha fija), servicio o producto (sin duración).$d$);
+select pg_temp.describe_col('public','products','display_order', $d$Orden del producto en el catálogo (menor primero).$d$);
+select pg_temp.describe_col('public','products','status', $d$Estado: active (se vende), inactive o discontinued. Solo active tiene archived_at en NULL.$d$);
+select pg_temp.describe_col('public','products','archived_at', $d$Momento (UTC) en que el producto dejó de estar activo (inactivo o discontinuado). NULL si está activo. Nada se borra.$d$);
+select pg_temp.describe_col('public','products','created_by', $d$Usuario que creó el producto.$d$);
+select pg_temp.describe_col('public','products','updated_by', $d$Último usuario que modificó el producto.$d$);
+select pg_temp.describe_col('public','products','created_at', $d$Momento de creación (UTC).$d$);
+select pg_temp.describe_col('public','products','updated_at', $d$Último cambio (UTC), lo actualiza un trigger.$d$);
+select pg_temp.describe_col('public','products','portal_settings_rev', $d$Contador de revisiones de portal_settings del producto: sube 1 en cada guardado y evita que dos personas se pisen.$d$);
+select pg_temp.describe_col('public','products','links_rev', $d$Contador de revisiones de links (links del producto para afiliados): sube 1 en cada guardado y evita que dos personas se pisen.$d$);
+select pg_temp.describe_col('public','products','tutor_agent_id', $d$Agente de IA tutor del programa en el portal de estudiantes (agents). Único por agente; NULL si el programa no tiene tutor.$d$);
+
+-- sales
+select pg_temp.describe_col('public','sales','id', $d$Identificador único de la venta.$d$);
+select pg_temp.describe_col('public','sales','workspace_id', $d$Negocio (workspace) al que pertenece la venta.$d$);
+select pg_temp.describe_col('public','sales','contact_id', $d$Contacto que compró (contacts).$d$);
+select pg_temp.describe_col('public','sales','product_snapshot', $d$Foto del producto al vender: {product_id, product_name, product_type, variant_id, variant_name, price, currency, duration_type, duration_value, billing_type, billing_interval, event_date}. No cambia si cambia el catálogo.$d$);
+select pg_temp.describe_col('public','sales','base_amount', $d$Precio antes del descuento, en USD con 2 decimales (no céntimos).$d$);
+select pg_temp.describe_col('public','sales','discount_amount', $d$Descuento aplicado, en USD con 2 decimales. 0 si no hubo.$d$);
+select pg_temp.describe_col('public','sales','final_amount', $d$Total a cobrar en USD con 2 decimales: siempre base_amount menos discount_amount (CHECK). El saldo es este total menos los pagos cobrados.$d$);
+select pg_temp.describe_col('public','sales','discount_reason', $d$Motivo del descuento.$d$);
+select pg_temp.describe_col('public','sales','currency', $d$Moneda de los montos. Siempre USD (CHECK).$d$);
+select pg_temp.describe_col('public','sales','status', $d$Estado. Derivados de los pagos: pending_payment, reserved (reserva cobrada con saldo), paid, overdue (algún pago moroso), subscription_active. Escritos a mano y finales: cancelled, refunded, disputed, subscription_cancelled.$d$);
+select pg_temp.describe_col('public','sales','financing_type', $d$Cómo se paga: full (pago completo), reservation_balance (reserva + saldo), installments (cuotas), reservation_installments (reserva + cuotas) o subscription (suscripción).$d$);
+select pg_temp.describe_col('public','sales','subscription_interval', $d$Frecuencia de una suscripción: monthly, quarterly o yearly. Obligatoria si financing_type = subscription; NULL en los demás.$d$);
+select pg_temp.describe_col('public','sales','sale_date', $d$Fecha civil (zona del negocio) de la venta, la que se elige en el asistente. Un cobro no puede ser anterior a ella.$d$);
+select pg_temp.describe_col('public','sales','setter_id', $d$Setter de la venta: la persona del equipo que contactó al lead.$d$);
+select pg_temp.describe_col('public','sales','vendedor_id', $d$Vendedor (closer) de la venta: la persona del equipo que la cerró.$d$);
+select pg_temp.describe_col('public','sales','attribution_touch_id', $d$Toque del contacto (contact_touches) del que sale la atribución congelada en sales.attribution. NULL sin atribución.$d$);
+select pg_temp.describe_col('public','sales','attribution_type', $d$Origen de la atribución: last_touch (un toque del contacto, por defecto el último), manual (cargada a mano) o none (sin atribución; entonces attribution es NULL).$d$);
+select pg_temp.describe_col('public','sales','booking_id', $d$Reunión de la agenda (bookings) de la que salió la venta, si se eligió una en el asistente.$d$);
+select pg_temp.describe_col('public','sales','notes', $d$Notas libres de la venta.$d$);
+select pg_temp.describe_col('public','sales','plan_unbalanced', $d$true si el plan de pagos dejó de sumar el total (por ejemplo, al cambiar el precio con pagos ya cobrados). Se apaga al rearmar el plan.$d$);
+select pg_temp.describe_col('public','sales','cancelled_at', $d$Momento (UTC) en que se canceló la venta. NULL si no está cancelada.$d$);
+select pg_temp.describe_col('public','sales','cancelled_by', $d$Usuario que canceló la venta. NULL si la canceló un flujo o no está cancelada.$d$);
+select pg_temp.describe_col('public','sales','cancellation_reason', $d$Motivo de la cancelación de la venta.$d$);
+select pg_temp.describe_col('public','sales','subscription_cancelled_at', $d$Momento (UTC) en que se dio de baja la suscripción.$d$);
+select pg_temp.describe_col('public','sales','subscription_cancel_reason', $d$Motivo de la baja de la suscripción.$d$);
+-- Nota: ningún código ni función escribe refunded_at; el reembolso total solo cambia status a refunded
+select pg_temp.describe_col('public','sales','refunded_at', $d$Pensada para el momento (UTC) del reembolso total. Hoy no se completa: el reembolso cambia status a refunded y crea un pago negativo con su fecha.$d$);
+select pg_temp.describe_col('public','sales','stage_entered_at', $d$Reservada para un pipeline comercial futuro (junto con opportunity_stage). Hoy no se usa.$d$);
+select pg_temp.describe_col('public','sales','created_by', $d$Usuario que cargó la venta.$d$);
+select pg_temp.describe_col('public','sales','updated_by', $d$Último usuario que modificó la venta.$d$);
+select pg_temp.describe_col('public','sales','created_at', $d$Momento de creación (UTC).$d$);
+select pg_temp.describe_col('public','sales','updated_at', $d$Último cambio (UTC), lo actualiza un trigger.$d$);
+select pg_temp.describe_col('public','sales','product_variant_id', $d$Variante vendida (product_variants). El precio y las condiciones de ese momento quedan en product_snapshot.$d$);
+select pg_temp.describe_col('public','sales','affiliate_user_id', $d$Afiliado de la venta cuando es una persona del equipo. Se hereda del afiliado vigente del contacto al crear la venta; excluyente con affiliate_contact_id.$d$);
+select pg_temp.describe_col('public','sales','affiliate_contact_id', $d$Afiliado de la venta cuando es un contacto externo (contacts). Se hereda del afiliado vigente del contacto al crear la venta.$d$);
+select pg_temp.describe_col('public','sales','affiliate_kind', $d$Tipo de afiliado: originated (lo trajo: el contacto nació con su link) o influenced (influyó: llegó por su link ya existiendo). NULL sin afiliado.$d$);
+
+-- app_servicio.service_items
+select pg_temp.describe_table('app_servicio','service_items', $d$Pasos del camino de cada servicio: copia de los pasos de la plantilla de la variante (product_variants.journey_template) hecha al crear el servicio, más las vueltas de los pasos que se repiten. Solo la escriben las funciones svc_*; la lee quien ve el servicio.$d$);
+select pg_temp.describe_col('app_servicio','service_items','id', $d$Identificador del paso (uuid).$d$);
+select pg_temp.describe_col('app_servicio','service_items','workspace_id', $d$Negocio (workspaces.id) al que pertenece el paso; es el mismo que el de su servicio.$d$);
+select pg_temp.describe_col('app_servicio','service_items','service_id', $d$Servicio (app_servicio.services.id) al que pertenece el paso.$d$);
+select pg_temp.describe_col('app_servicio','service_items','phase_id', $d$Fase del servicio (app_servicio.service_phases.id) en la que está el paso.$d$);
+select pg_temp.describe_col('app_servicio','service_items','template_key', $d$Clave estable del paso en la plantilla de la variante (formato it_xxxxxx). No cambia al renombrar ni reordenar; las vueltas de un paso que se repite comparten la clave de su molde. Es la que usan las automatizaciones para nombrar un paso.$d$);
+select pg_temp.describe_col('app_servicio','service_items','kind', $d$Tipo de paso: form = formulario; survey = encuesta; contract = contrato; booking = reunión (agenda); quiz = evaluación; activity = actividad; program_item = módulo o clase del programa; team_task = tarea del equipo; student_task = tarea del cliente; certificate = certificado; open_section = se abre una sección del portal; open_module = se abre un módulo o clase; checkbox = casilla.$d$);
+select pg_temp.describe_col('app_servicio','service_items','name', $d$Nombre del paso, copiado de la plantilla.$d$);
+select pg_temp.describe_col('app_servicio','service_items','description', $d$Descripción del paso, copiada de la plantilla. Si el paso crea una tarea, va como descripción de la tarea.$d$);
+select pg_temp.describe_col('app_servicio','service_items','required', $d$true = obligatorio: cuenta para el avance del servicio (progress_pct) y para que la fase avance sola en modo auto. Los opcionales solo pesan en modo auto_all.$d$);
+select pg_temp.describe_col('app_servicio','service_items','assignee', $d$Quién lo tiene que hacer: student = el cliente; owner = el responsable del servicio; user = la persona del equipo de assignee_user_id. En una tarea del equipo define a quién se le asigna la tarea.$d$);
+select pg_temp.describe_col('app_servicio','service_items','assignee_user_id', $d$Persona del equipo (auth.users) que hace el paso cuando assignee = 'user'; NULL en los demás casos.$d$);
+select pg_temp.describe_col('app_servicio','service_items','visible_to_client', $d$true = el cliente ve el paso en el portal. Apagado, tampoco se muestra su botón.$d$);
+select pg_temp.describe_col('app_servicio','service_items','portal_button', $d$true = el paso muestra un botón en el portal mientras está pendiente; su texto y destino se configuran en ref.button.$d$);
+select pg_temp.describe_col('app_servicio','service_items','ref', $d$Configuración del paso según su tipo (objeto JSON copiado de la plantilla). Claves posibles: form_id y complete_on (formularios, encuestas, contratos, actividades, evaluaciones), event_type_id y schedule (reuniones), program_item_id y lesson_types (módulo o clase), template_id o templates (certificado), section (sección del portal), button {label, url}, show_response, lock, evidence y checklist.$d$);
+select pg_temp.describe_col('app_servicio','service_items','due_rule', $d$Regla del plazo copiada de la plantilla: {from, days, item_key?}. from = service_created, service_start, phase_start o item_completed (con item_key del paso de referencia); days = días después de ese ancla. NULL = sin plazo. Con ella la base calcula due_on.$d$);
+select pg_temp.describe_col('app_servicio','service_items','due_on', $d$Fecha límite civil del paso (date, en la zona del negocio). La calcula la base desde due_rule al abrirse la fase; en una vuelta de un paso que se repite es su día de vencimiento. Se corre los días pausados al reanudar. NULL = sin plazo.$d$);
+select pg_temp.describe_col('app_servicio','service_items','due_at', $d$Instante límite (UTC), solo en las vueltas de un paso que se repite: fin del día de vencimiento en la zona del cliente más las horas de gracia, o la hora de la reunión en una vuelta de Reunión agendada. En los pasos comunes queda NULL y vale due_on.$d$);
+select pg_temp.describe_col('app_servicio','service_items','recurrence', $d$Regla de repetición, solo en el molde (is_recurring_template = true): {every: day|week|n_weeks|month|n_days, n, weekdays, day_of_month, from, until: phase_end|service_end|n_days|n_times|item_completed, n_until, item_key, phase_key, max_days}. NULL = no se repite.$d$);
+select pg_temp.describe_col('app_servicio','service_items','late', $d$Cómo se tratan las entregas atrasadas de un paso que se repite: {accept, early, grace_hours, grace_days, counts, message}. grace_hours se suma al vencimiento (due_at) de cada vuelta. NULL = sin regla.$d$);
+-- Nota: no encontré ninguna función ni pantalla que use reminders; solo se copia
+select pg_temp.describe_col('app_servicio','service_items','reminders', $d$Lista de recordatorios del paso (array JSON) copiada de la plantilla y de ahí a cada vuelta. Hoy no hay código que la lea.$d$);
+select pg_temp.describe_col('app_servicio','service_items','is_recurring_template', $d$true = es el molde de un paso que se repite: no se completa ni cuenta para el avance; sus vueltas son filas hijas (parent_item_id apunta a él).$d$);
+select pg_temp.describe_col('app_servicio','service_items','parent_item_id', $d$En una vuelta de un paso que se repite, el molde del que salió (service_items.id con is_recurring_template = true). NULL en los pasos comunes y en el molde.$d$);
+select pg_temp.describe_col('app_servicio','service_items','occurrence_index', $d$Número de orden de la vuelta dentro de la serie de su molde. NULL si la fila no es una vuelta; siempre va junto con parent_item_id.$d$);
+select pg_temp.describe_col('app_servicio','service_items','status', $d$Estado del paso: pending = pendiente; completed = completado (a mano, por algo que hizo el cliente o por una automatización).$d$);
+select pg_temp.describe_col('app_servicio','service_items','completed_at', $d$Cuándo se completó el paso (UTC). NULL mientras está pendiente; vuelve a NULL si se destilda.$d$);
+select pg_temp.describe_col('app_servicio','service_items','completed_by_kind', $d$Quién lo completó: user = una persona del equipo (tildar, completar su tarea, marcar una vuelta); system = la base (automatización, grabación, regla automática); client = algo que hizo el cliente (formulario, reunión, portal). NULL si está pendiente.$d$);
+select pg_temp.describe_col('app_servicio','service_items','completed_by', $d$Usuario del equipo (auth.users.id, sin clave foránea) que lo completó, cuando completed_by_kind = 'user' y se conoce. NULL si lo completó el sistema o el cliente.$d$);
+select pg_temp.describe_col('app_servicio','service_items','completed_source', $d$Origen técnico de la completitud (texto libre). Ejemplos: manual, task, portal, booking_booked, booking_attended, booking_recorded, call, auto, round_lost, o el origen del formulario o contrato que lo completó. NULL si está pendiente.$d$);
+-- Nota: no encontré función que la ponga en true; solo la lee la pantalla
+select pg_temp.describe_col('app_servicio','service_items','needs_attention', $d$Marca de que el paso requiere atención porque su formulario o clase ya no existe; la ficha del servicio lo avisa mientras esté pendiente. Nace en false.$d$);
+select pg_temp.describe_col('app_servicio','service_items','yellow_after_days', $d$Días de atraso (contados desde el vencimiento) a partir de los cuales este paso pendiente pone el semáforo del servicio en amarillo. NULL = no afecta el semáforo por atraso.$d$);
+select pg_temp.describe_col('app_servicio','service_items','red_after_days', $d$Días de atraso (contados desde el vencimiento) a partir de los cuales este paso pendiente pone el semáforo del servicio en rojo. NULL = no afecta el semáforo por atraso.$d$);
+select pg_temp.describe_col('app_servicio','service_items','task_id', $d$Tarea (public.tasks) creada para el paso: un paso Tarea del equipo crea una al abrirse su fase (tasks.source_ref = svc_item:<id>). NULL si no tiene.$d$);
+select pg_temp.describe_col('app_servicio','service_items','position', $d$Orden del paso dentro del servicio, copiado de la plantilla. Las vueltas comparten la posición de su molde.$d$);
+select pg_temp.describe_col('app_servicio','service_items','created_at', $d$Cuándo se creó la fila (UTC): al crear el servicio o, en una vuelta, al generarse.$d$);
+select pg_temp.describe_col('app_servicio','service_items','updated_at', $d$Última modificación de la fila (UTC); la mantiene un trigger.$d$);
+select pg_temp.describe_col('app_servicio','service_items','series_end_reason', $d$En el molde de un paso que se repite, por qué terminó la serie: manual = la terminó una persona; service_end = el servicio terminó, se canceló o se renovó; n_times = se cumplieron las vueltas pedidas. NULL = la serie sigue.$d$);
+select pg_temp.describe_col('app_servicio','service_items','series_ended_by', $d$Persona (auth.users) que terminó la serie a mano (series_end_reason = 'manual'); NULL en los demás casos.$d$);
+select pg_temp.describe_col('app_servicio','service_items','series_end_note', $d$Motivo opcional (hasta 500 caracteres) que escribió quien terminó la serie a mano.$d$);
+select pg_temp.describe_col('app_servicio','service_items','booking_id', $d$En una vuelta de un paso Reunión que se repite, la reunión (public.bookings) unida a esa vuelta. Se llena al agendarse y vuelve a NULL si se cancela. NULL en los demás pasos.$d$);
+-- app_servicio.service_phases
+select pg_temp.describe_table('app_servicio','service_phases', $d$Fases del camino de cada servicio, copiadas de la plantilla de la variante al crearlo. Hay una sola fase en curso por servicio. Solo la escriben las funciones svc_*; la lee quien ve el servicio.$d$);
+select pg_temp.describe_col('app_servicio','service_phases','id', $d$Identificador de la fase (uuid).$d$);
+select pg_temp.describe_col('app_servicio','service_phases','workspace_id', $d$Negocio (workspaces.id) al que pertenece la fase; es el mismo que el de su servicio.$d$);
+select pg_temp.describe_col('app_servicio','service_phases','service_id', $d$Servicio (app_servicio.services.id) al que pertenece la fase.$d$);
+select pg_temp.describe_col('app_servicio','service_phases','template_key', $d$Clave estable de la fase en la plantilla de la variante (formato ph_xxxxxx). No cambia al renombrar ni reordenar; única por servicio.$d$);
+select pg_temp.describe_col('app_servicio','service_phases','name', $d$Nombre de la fase, copiado de la plantilla.$d$);
+select pg_temp.describe_col('app_servicio','service_phases','position', $d$Orden de la fase dentro del camino del servicio.$d$);
+select pg_temp.describe_col('app_servicio','service_phases','status', $d$Estado de la fase: pending = todavía no empezó; in_progress = la fase actual (una sola por servicio); completed = cerrada.$d$);
+select pg_temp.describe_col('app_servicio','service_phases','duration_days', $d$Duración esperada de la fase en días, copiada de la plantilla. La usan el semáforo y las repeticiones que van hasta el fin de la fase. NULL = sin duración.$d$);
+select pg_temp.describe_col('app_servicio','service_phases','yellow_day', $d$Día de la fase (contado desde started_at) desde el cual, si la fase sigue en curso, el semáforo del servicio pasa a amarillo. NULL = no aplica.$d$);
+select pg_temp.describe_col('app_servicio','service_phases','red_day', $d$Día de la fase (contado desde started_at) desde el cual, si la fase sigue en curso, el semáforo del servicio pasa a rojo. NULL = no aplica.$d$);
+select pg_temp.describe_col('app_servicio','service_phases','advance', $d$Cómo avanza la fase: auto = se cierra sola al completar todos los pasos obligatorios; auto_all = al completar todos los pasos, también los opcionales; manual = solo la cambia una persona.$d$);
+select pg_temp.describe_col('app_servicio','service_phases','challenge', $d$Configuración del Reto si la fase lo es: {enabled, start: previous_phase|student|automation|fixed_date, fixed_date, acceptance, weekly, start_by}. NULL = fase común.$d$);
+select pg_temp.describe_col('app_servicio','service_phases','awaiting_start', $d$true = la fase es un Reto que ya le tocaría, pero espera que lo arranque el cliente, una automatización o su fecha fija; sigue en status pending hasta entonces.$d$);
+select pg_temp.describe_col('app_servicio','service_phases','late_light', $d$Semáforo por entregas atrasadas de la fase: {enabled, yellow_at, red_at} = cuántas vueltas obligatorias vencidas sin entregar ponen el servicio en amarillo o en rojo. NULL = no aplica.$d$);
+select pg_temp.describe_col('app_servicio','service_phases','started_at', $d$Cuándo empezó la fase (UTC). Al reanudar una pausa se corre los días pausados para no contarlos. NULL si no empezó.$d$);
+select pg_temp.describe_col('app_servicio','service_phases','completed_at', $d$Cuándo se cerró la fase (UTC). NULL si no está completa.$d$);
+select pg_temp.describe_col('app_servicio','service_phases','completed_via', $d$Cómo se cerró: auto = avanzó sola al cumplirse sus pasos; manual_move = se cerró al cambiar de fase a mano; manual = admitido por el CHECK, hoy no lo escribe ninguna función. NULL si no está completa.$d$);
+select pg_temp.describe_col('app_servicio','service_phases','created_at', $d$Cuándo se creó la fila (UTC), al crear el servicio.$d$);
+select pg_temp.describe_col('app_servicio','service_phases','updated_at', $d$Última modificación de la fila (UTC); la mantiene un trigger.$d$);
+-- app_servicio.services
+select pg_temp.describe_col('app_servicio','services','id', $d$Identificador del servicio (uuid).$d$);
+select pg_temp.describe_col('app_servicio','services','workspace_id', $d$Negocio (workspaces.id) dueño del servicio.$d$);
+select pg_temp.describe_col('app_servicio','services','contact_id', $d$Cliente (public.contacts.id) que recibe el servicio. Al fusionar contactos se reapunta al principal.$d$);
+select pg_temp.describe_col('app_servicio','services','product_id', $d$Producto comprado (public.products.id).$d$);
+select pg_temp.describe_col('app_servicio','services','product_variant_id', $d$Variante del producto (public.product_variants.id) de la que salen la configuración y el camino del servicio.$d$);
+select pg_temp.describe_col('app_servicio','services','sale_id', $d$Venta (public.sales.id) que originó el servicio; única: una venta, un servicio. NULL si se creó sin venta (cortesía, prueba, manual) o si la venta se borró.$d$);
+select pg_temp.describe_col('app_servicio','services','origin', $d$De dónde salió: sale = de una venta cobrada; courtesy = cortesía; test = prueba (is_test); manual = creado a mano sin venta; recovery = el cliente volvió a comprar más de 60 días después de terminar el anterior.$d$);
+select pg_temp.describe_col('app_servicio','services','origin_reason', $d$Motivo escrito cuando el servicio no sale de una venta o se crea fuera de la regla de la variante (obligatorio sin venta). En una recuperación automática dice «Volvió a comprar».$d$);
+select pg_temp.describe_col('app_servicio','services','previous_service_id', $d$Servicio anterior del mismo cliente del que este es renovación o continuación. NULL si no tiene uno anterior enlazado.$d$);
+select pg_temp.describe_col('app_servicio','services','status', $d$Estado: pending_confirmation = creado, espera que alguien confirme inicio y responsable; active = en curso; paused = pausado; completed = terminó el camino; cancelled = cancelado; renewed = lo reemplazó otro servicio (una renovación que empezó o una variante que lo cierra).$d$);
+select pg_temp.describe_col('app_servicio','services','starts_on', $d$Fecha civil de inicio del servicio (en la zona del negocio). Un producto tipo Evento con fecha cargada arranca siempre ese día.$d$);
+select pg_temp.describe_col('app_servicio','services','ends_on', $d$Fecha civil de fin, calculada con la duración de la variante (o la que se cargó) y corrida por pausas y extensiones. NULL = sin fecha de fin.$d$);
+select pg_temp.describe_col('app_servicio','services','owner_user_id', $d$Responsable del servicio en el equipo (auth.users). Solo puede ser NULL si el servicio está por confirmar o cancelado.$d$);
+select pg_temp.describe_col('app_servicio','services','product_snapshot', $d$Foto del producto al crear el servicio: {product_name, product_type, variant_name, duration_type, duration_value, event_date}. No cambia si después se edita el producto.$d$);
+select pg_temp.describe_col('app_servicio','services','price_cents', $d$Precio del servicio en céntimos (entero) de la moneda de currency: el monto final de la venta, o el precio de la variante si se creó sin venta.$d$);
+select pg_temp.describe_col('app_servicio','services','currency', $d$Moneda de price_cents: la de la venta, o USD si no hay venta.$d$);
+select pg_temp.describe_col('app_servicio','services','progress_pct', $d$Avance del camino en porcentaje (0 a 100, dos decimales): pasos obligatorios completados sobre el total, sin contar los moldes de repetición. Lo recalcula un trigger con cada cambio de pasos. NULL si no tiene pasos obligatorios.$d$);
+select pg_temp.describe_col('app_servicio','services','light', $d$Semáforo del servicio: green = en tiempo; yellow y red = alerta por fase demorada, pasos vencidos, entregas atrasadas o pago vencido; grey = no aplica (no activo, de prueba o todavía no empezó). Lo calcula la base.$d$);
+select pg_temp.describe_col('app_servicio','services','light_reason', $d$Por qué el semáforo tiene ese color, en texto legible (por ejemplo «Pago vencido hace 15 días» o la fase y los días que lleva). Lo escribe la base junto con light.$d$);
+select pg_temp.describe_col('app_servicio','services','light_at', $d$Cuándo se recalculó el semáforo por última vez (UTC).$d$);
+select pg_temp.describe_col('app_servicio','services','paused_at', $d$Cuándo se pausó el servicio (UTC). NULL si no está pausado.$d$);
+select pg_temp.describe_col('app_servicio','services','paused_days', $d$Días acumulados en pausa. Al reanudar se suman y la fecha de fin (ends_on) se corre esos días.$d$);
+select pg_temp.describe_col('app_servicio','services','pause_cut_access', $d$Durante una pausa: true = se cortaron los accesos al portal; false = se mantuvieron. NULL si no está pausado.$d$);
+select pg_temp.describe_col('app_servicio','services','pause_resume_on', $d$Fecha civil en la que la pausa se reanuda sola (la revisa el barrido diario). NULL si no se fijó o no está pausado.$d$);
+select pg_temp.describe_col('app_servicio','services','extension_sale_ids', $d$Ventas (public.sales.id) que extendieron este servicio en lugar de crear uno nuevo. Arreglo vacío si nunca se extendió.$d$);
+select pg_temp.describe_col('app_servicio','services','cancel_reason', $d$Motivo escrito al cancelar el servicio. NULL si no se canceló.$d$);
+select pg_temp.describe_col('app_servicio','services','completed_at', $d$Cuándo terminó (UTC): al completar el camino o al pasar a renewed. NULL si no terminó.$d$);
+select pg_temp.describe_col('app_servicio','services','cancelled_at', $d$Cuándo se canceló (UTC). NULL si no se canceló.$d$);
+select pg_temp.describe_col('app_servicio','services','is_test', $d$true = servicio de prueba; siempre igual a origin = 'test'. Su semáforo queda gris.$d$);
+select pg_temp.describe_col('app_servicio','services','flags', $d$Marcas internas (objeto JSON). Claves que usa el sistema: owner_fallback (quedó a nombre del respaldo), owner_departed (el responsable dejó el equipo), possible_duplicate, renewal_choice_pending, renews_previous, sale_changed (la venta cambió después de crearlo), started_emitted, closed_reason y closed_by_service_id.$d$);
+select pg_temp.describe_col('app_servicio','services','created_by', $d$Persona (auth.users.id, sin clave foránea) que creó el servicio a mano; NULL si lo creó el sistema, por ejemplo al cobrarse una venta.$d$);
+select pg_temp.describe_col('app_servicio','services','created_at', $d$Cuándo se creó el servicio (UTC).$d$);
+select pg_temp.describe_col('app_servicio','services','updated_at', $d$Última modificación (UTC); la mantiene un trigger.$d$);
+-- content_posts
+select pg_temp.describe_col('public','content_posts','id', $d$Identificador de la pieza (uuid).$d$);
+select pg_temp.describe_col('public','content_posts','workspace_id', $d$Negocio (workspaces.id) dueño de la pieza.$d$);
+select pg_temp.describe_col('public','content_posts','idea_id', $d$Idea (content_ideas) de la que salió la pieza al aprobarla. NULL si la pieza se creó directo.$d$);
+select pg_temp.describe_col('public','content_posts','title', $d$Título de la pieza (uso interno del equipo).$d$);
+select pg_temp.describe_col('public','content_posts','format', $d$Formato de la pieza como clasificación: texto libre con sugerencias (ej. Reel, Carrusel). El formato real por red vive en networks[].format y el de cada publicación en social_posts.media_type.$d$);
+select pg_temp.describe_col('public','content_posts','caption', $d$Caption base de la pieza. Cada red puede tener el suyo en networks[], que lo reemplaza para esa red.$d$);
+select pg_temp.describe_col('public','content_posts','ai_unreviewed', $d$true = el guion o los captions los escribió la IA (copywriter) y nadie los revisó; pasa a false cuando una persona edita el guion o las notas, o aprueba la pieza.$d$);
+select pg_temp.describe_col('public','content_posts','status', $d$Estado: draft = borrador; in_production = en producción; in_review = en revisión; approved = aprobada; scheduled = programada; publishing = publicándose; published = publicada; partially_published = publicada solo en algunas redes; failed = falló. Desde scheduled se deriva de sus filas en social_posts.$d$);
+select pg_temp.describe_col('public','content_posts','current_version', $d$Número de la última versión guardada en content_post_versions (0 = sin versiones).$d$);
+select pg_temp.describe_col('public','content_posts','position', $d$Orden de la pieza en el tablero; una pieza nueva se crea con la posición más alta + 10.$d$);
+select pg_temp.describe_col('public','content_posts','created_by', $d$Quien creó la pieza (auth.users); no cambia nunca. El responsable actual es assigned_to.$d$);
+select pg_temp.describe_col('public','content_posts','approved_by', $d$Persona (auth.users) que aprobó la pieza. Vuelve a NULL si se devuelve desde revisión.$d$);
+select pg_temp.describe_col('public','content_posts','approved_at', $d$Cuándo se aprobó la pieza (UTC). Vuelve a NULL si se devuelve desde revisión.$d$);
+select pg_temp.describe_col('public','content_posts','review_note', $d$Comentario de quien devolvió la pieza desde revisión. Se borra al aprobarla o al mandarla de nuevo a revisión.$d$);
+select pg_temp.describe_col('public','content_posts','source', $d$Quién creó la pieza: manual = una persona; agent = un agente de IA.$d$);
+select pg_temp.describe_col('public','content_posts','archived_at', $d$Cuándo se archivó la pieza (UTC). NULL = no archivada.$d$);
+select pg_temp.describe_col('public','content_posts','deleted_at', $d$Borrado lógico (UTC): la pieza no se muestra y se purga después de la retención (30 días). NULL = viva.$d$);
+select pg_temp.describe_col('public','content_posts','created_at', $d$Cuándo se creó la pieza (UTC).$d$);
+select pg_temp.describe_col('public','content_posts','updated_at', $d$Última modificación (UTC); la mantiene un trigger.$d$);
+select pg_temp.describe_col('public','content_posts','offer_id', $d$Producto u oferta que promociona la pieza (public.products.id); es parte de su clasificación. NULL = sin asignar.$d$);
+select pg_temp.describe_col('public','content_posts','pillar_id', $d$Pilar de contenido (content_pillars) de la pieza. NULL = sin asignar.$d$);
+select pg_temp.describe_col('public','content_posts','funnel_stage', $d$Etapa del embudo: tofu = descubrimiento; mofu = consideración; bofu = decisión. NULL = sin asignar.$d$);
+select pg_temp.describe_col('public','content_posts','reference', $d$Referencia libre de la pieza (un link o una nota de inspiración), heredada de la idea al aprobarla.$d$);
+-- meta_ads
+select pg_temp.describe_col('public','meta_ads','id', $d$Identificador interno de la fila (uuid).$d$);
+select pg_temp.describe_col('public','meta_ads','workspace_id', $d$Negocio (workspaces.id) dueño de la cuenta publicitaria.$d$);
+select pg_temp.describe_col('public','meta_ads','ad_account_id', $d$Cuenta publicitaria de Meta, con formato act_<número>.$d$);
+select pg_temp.describe_col('public','meta_ads','campaign_id', $d$Id de Meta de la campaña del anuncio (texto; cruza con meta_campaigns.campaign_id).$d$);
+select pg_temp.describe_col('public','meta_ads','adset_id', $d$Id de Meta del conjunto de anuncios (texto; cruza con meta_adsets.adset_id).$d$);
+select pg_temp.describe_col('public','meta_ads','ad_id', $d$Id del anuncio en Meta (texto). Único por negocio y cuenta publicitaria.$d$);
+select pg_temp.describe_col('public','meta_ads','name', $d$Nombre del anuncio en Meta, tal como lo devuelve el sync.$d$);
+select pg_temp.describe_col('public','meta_ads','name_key', $d$Nombre normalizado (minúsculas, sin tildes, espacios colapsados; función meta_name_key). Se usa para vincular toques del CRM por nombre.$d$);
+select pg_temp.describe_col('public','meta_ads','status', $d$Estado configurado del anuncio en Meta, tal como lo da la API (ej. ACTIVE, PAUSED, ARCHIVED, DELETED).$d$);
+select pg_temp.describe_col('public','meta_ads','effective_status', $d$Estado efectivo en Meta, que tiene en cuenta la campaña y el conjunto (ej. ACTIVE, PAUSED, CAMPAIGN_PAUSED, ADSET_PAUSED, DISAPPROVED, PENDING_REVIEW, WITH_ISSUES).$d$);
+select pg_temp.describe_col('public','meta_ads','created_time', $d$Cuándo se creó el anuncio en Meta (UTC).$d$);
+select pg_temp.describe_col('public','meta_ads','creative_id', $d$Id de Meta del creativo del anuncio.$d$);
+select pg_temp.describe_col('public','meta_ads','creative', $d$Datos principales del creativo: {title, body, cta, link_url, object_type}; solo las claves que Meta devolvió. {} si no hay datos.$d$);
+select pg_temp.describe_col('public','meta_ads','thumbnail_source_url', $d$URL de la miniatura que da Meta (vence). Se usa para bajarla una vez al bucket propio.$d$);
+select pg_temp.describe_col('public','meta_ads','thumbnail_path', $d$Ruta de la miniatura guardada en el bucket privado ad-creatives ({workspace_id}/{ad_id}.{ext}). NULL hasta que se baja.$d$);
+select pg_temp.describe_col('public','meta_ads','thumbnail_attempts', $d$Intentos hechos para bajar la miniatura; con 3 intentos fallidos ya no se reintenta.$d$);
+select pg_temp.describe_col('public','meta_ads','instagram_media_id', $d$Id de la publicación de Instagram que promociona el anuncio (effective_instagram_media_id del creativo). Se usa para vincularlo con social_posts.$d$);
+select pg_temp.describe_col('public','meta_ads','object_story_id', $d$Id de la publicación (story) del creativo en Meta (effective_object_story_id u object_story_id).$d$);
+select pg_temp.describe_col('public','meta_ads','social_post_id', $d$Publicación orgánica guardada (social_posts) que promociona el anuncio; la vincula el sync por el id de la publicación.$d$);
+select pg_temp.describe_col('public','meta_ads','content_post_id', $d$Pieza de Contenido (content_posts) que promociona el anuncio: la de su publicación vinculada o la elegida a mano.$d$);
+select pg_temp.describe_col('public','meta_ads','content_link_manual', $d$true = una persona eligió la pieza a mano; el vínculo automático del sync no la pisa.$d$);
+select pg_temp.describe_col('public','meta_ads','raw', $d$Reservado para la respuesta cruda de Meta; el sync actual no la llena y queda {}.$d$);
+select pg_temp.describe_col('public','meta_ads','synced_at', $d$Última vez que el sync del catálogo escribió la fila (UTC).$d$);
+select pg_temp.describe_col('public','meta_ads','created_at', $d$Cuándo se creó la fila en el sistema (UTC).$d$);
+select pg_temp.describe_col('public','meta_ads','updated_at', $d$Última modificación de la fila (UTC); la mantiene un trigger.$d$);
+select pg_temp.describe_col('public','meta_ads','transcript_updated_at', $d$Cuándo se cargó o editó la transcripción del video del anuncio (UTC). NULL si no tiene.$d$);
+select pg_temp.describe_col('public','meta_ads','transcript_updated_by', $d$Persona (auth.users) que cargó o editó la transcripción a mano.$d$);
+-- meta_ads_insights_daily
+select pg_temp.describe_col('public','meta_ads_insights_daily','id', $d$Identificador interno de la fila (uuid).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','workspace_id', $d$Negocio (workspaces.id) dueño de la cuenta publicitaria.$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','ad_account_id', $d$Cuenta publicitaria de Meta, con formato act_<número>.$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','level', $d$Nivel de la fila: account = cuenta; campaign = campaña; adset = conjunto; ad = anuncio. Son las mismas métricas con distinto detalle: no sumar niveles entre sí.$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','object_id', $d$Id de Meta del objeto según level: la cuenta (act_...), la campaña, el conjunto o el anuncio. Único junto con workspace_id, level y date.$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','object_name', $d$Nombre del objeto según Meta en esa fila. NULL en nivel cuenta.$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','parent_name', $d$Nombre del objeto padre: la campaña para un conjunto, el conjunto para un anuncio. NULL en cuenta y campaña.$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','campaign_id', $d$Id de Meta de la campaña (en niveles campaign, adset y ad).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','adset_id', $d$Id de Meta del conjunto (en niveles adset y ad).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','date', $d$Día civil de las métricas, según la zona horaria de la cuenta publicitaria (así lo informa Meta).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','spend', $d$Gasto del día en la moneda de la cuenta publicitaria, en unidades (no céntimos), tal como lo da Meta. NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','impressions', $d$Impresiones del día. NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','reach', $d$Alcance (personas únicas) del día. No se suma entre días: el alcance de un período se pide en vivo a Meta. NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','clicks', $d$Clics de todo tipo (clicks de Meta). NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','outbound_clicks', $d$Clics salientes (que llevan fuera de Meta). NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','link_clicks', $d$Clics en el enlace (acción link_click). NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','ctr', $d$CTR que informa Meta, en porcentaje (clics sobre impresiones × 100). NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','cpc', $d$Costo por clic que informa Meta, en la moneda de la cuenta (unidades). NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','cpm', $d$Costo por mil impresiones que informa Meta, en la moneda de la cuenta (unidades). NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','leads', $d$Leads del día contando un solo evento canónico por lead (Meta informa el mismo lead con varios nombres). NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','purchases', $d$Compras del día contando un solo nombre de evento de compra. NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','purchase_value', $d$Valor de las compras del día en la moneda de la cuenta (unidades), del mismo evento que purchases. NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','video_p25', $d$Reproducciones del video que llegaron al 25 % de su duración. NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','video_p50', $d$Reproducciones del video que llegaron al 50 % de su duración. NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','video_p75', $d$Reproducciones del video que llegaron al 75 % de su duración. NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','video_p95', $d$Reproducciones del video que llegaron al 95 % de su duración. NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','video_p100', $d$Reproducciones del video que llegaron al 100 % de su duración. NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','thruplays', $d$ThruPlays: reproducciones de 15 segundos o del video completo si dura menos. NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','video_avg_time_seconds', $d$Tiempo promedio de reproducción del video, en segundos. NULL = Meta no lo informó (nunca se guarda un cero inventado).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','quality_ranking', $d$Ranking de calidad que da Meta, solo en nivel anuncio (ej. ABOVE_AVERAGE, AVERAGE, BELOW_AVERAGE_35, UNKNOWN). NULL en los otros niveles o si no lo dio.$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','engagement_ranking', $d$Ranking de tasa de interacción que da Meta (engagement_rate_ranking), solo en nivel anuncio. NULL en los otros niveles o si no lo dio.$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','conversion_ranking', $d$Ranking de tasa de conversión que da Meta (conversion_rate_ranking), solo en nivel anuncio. NULL en los otros niveles o si no lo dio.$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','status', $d$Estado configurado del objeto, copiado del catálogo (meta_campaigns, meta_adsets o meta_ads) al guardar la fila. NULL en nivel cuenta o sin catálogo.$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','effective_status', $d$Estado efectivo del objeto, copiado del catálogo al guardar la fila. NULL en nivel cuenta o sin catálogo.$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','actions', $d$Todas las acciones de Meta del día como mapa {action_type: valor}, más los resultados del objetivo con clave result:<indicador> (ej. visitas al perfil). Se interpretan al leer.$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','created_at', $d$Cuándo se creó la fila en el sistema (UTC).$d$);
+select pg_temp.describe_col('public','meta_ads_insights_daily','updated_at', $d$Última vez que el sync reescribió la fila (UTC); la mantiene un trigger.$d$);
+-- social_posts
+select pg_temp.describe_col('public','social_posts','id', $d$Identificador de la publicación (uuid).$d$);
+select pg_temp.describe_col('public','social_posts','workspace_id', $d$Negocio (workspaces.id) dueño de la publicación.$d$);
+select pg_temp.describe_col('public','social_posts','content_post_id', $d$Pieza de Contenido (content_posts) a la que pertenece. NULL en las publicaciones traídas de la red que no se vincularon a ninguna pieza.$d$);
+select pg_temp.describe_col('public','social_posts','social_account_id', $d$Cuenta conectada (social_accounts) por la que salió o de la que se leyó la publicación.$d$);
+select pg_temp.describe_col('public','social_posts','platform', $d$Red social: instagram, tiktok, youtube, linkedin o threads.$d$);
+select pg_temp.describe_col('public','social_posts','publisher', $d$Por dónde se publica: zernio (Instagram y TikTok), postproxy o youtube_api (YouTube), linkedin_api o threads_api. NULL en las publicaciones que no salieron por el sistema.$d$);
+select pg_temp.describe_col('public','social_posts','publisher_ref', $d$Id de la publicación del lado del publicador o proveedor (ej. el post de Zernio). Se borra al cancelar.$d$);
+select pg_temp.describe_col('public','social_posts','scheduled_at', $d$Fecha y hora (UTC) para la que se programó. NULL si se publicó en el momento o si es externa.$d$);
+select pg_temp.describe_col('public','social_posts','attempts', $d$Intentos de publicación hechos por el despachador; solo los errores temporales se reintentan.$d$);
+select pg_temp.describe_col('public','social_posts','last_error', $d$Último error al publicar, en castellano y listo para mostrar. NULL si no hubo.$d$);
+select pg_temp.describe_col('public','social_posts','requested_visibility', $d$Visibilidad pedida al programar (de las opciones de la red; en YouTube: public, unlisted o private). Se compara con actual_visibility.$d$);
+select pg_temp.describe_col('public','social_posts','actual_visibility', $d$Visibilidad con la que quedó la publicación según la red, leída después de publicar.$d$);
+select pg_temp.describe_col('public','social_posts','warning', $d$Advertencia del publicador sobre cómo salió (ej. YouTube la dejó con otra visibilidad que la pedida). NULL si no hubo.$d$);
+select pg_temp.describe_col('public','social_posts','external_post_id', $d$Id de la publicación en la red social. Único por cuenta conectada.$d$);
+select pg_temp.describe_col('public','social_posts','url', $d$Link público de la publicación en la red.$d$);
+select pg_temp.describe_col('public','social_posts','published_at', $d$Cuándo salió publicada (UTC), según la red o el publicador. NULL si todavía no salió.$d$);
+select pg_temp.describe_col('public','social_posts','caption', $d$Texto de la publicación; la lectura de métricas lo completa con lo que devuelve la red.$d$);
+select pg_temp.describe_col('public','social_posts','media_type', $d$Tipo de publicación: image, carousel, reel, story, video, short, text o document. Al programar sale del formato elegido; la lectura de la red lo corrige con el real. Se usa para comparar piezas del mismo formato.$d$);
+select pg_temp.describe_col('public','social_posts','thumbnail_url', $d$URL de la miniatura que da la red o el proveedor (puede vencer).$d$);
+select pg_temp.describe_col('public','social_posts','last_synced_at', $d$Última vez que la lectura de métricas actualizó la fila (UTC).$d$);
+select pg_temp.describe_col('public','social_posts','sync_error', $d$Último error al leer las métricas de la publicación. Hoy el código solo lo limpia al sincronizar, así que queda NULL.$d$);
+select pg_temp.describe_col('public','social_posts','engagement_d7', $d$Engagement a 7 días en porcentaje (2 decimales): interacciones sobre alcance × 100 (o sobre vistas si no hay alcance), con las métricas del día 7 desde publicada o la primera posterior cercana. Se congela una vez. NULL si faltan datos o tiempo.$d$);
+select pg_temp.describe_col('public','social_posts','interactions_d7', $d$Interacciones a 7 días: suma de likes, comentarios, compartidos y guardados que dio la red ese día. NULL si no dio ninguno.$d$);
+select pg_temp.describe_col('public','social_posts','reach_d7', $d$Alcance acumulado a los 7 días, congelado junto con engagement_d7. NULL si la red no lo dio.$d$);
+select pg_temp.describe_col('public','social_posts','views_d7', $d$Vistas acumuladas a los 7 días, congeladas junto con engagement_d7. NULL si la red no las dio.$d$);
+select pg_temp.describe_col('public','social_posts','d7_computed_at', $d$Cuándo se congelaron las métricas a 7 días (UTC). NULL = todavía no (en curso).$d$);
+select pg_temp.describe_col('public','social_posts','deleted_at', $d$Borrado lógico (UTC): la fila no cuenta. Pasa, por ejemplo, cuando una publicación marcada a mano se une con la misma que trajo la red. NULL = viva.$d$);
+select pg_temp.describe_col('public','social_posts','created_at', $d$Cuándo se creó la fila (UTC): al programar la red o al traerla de la red.$d$);
+select pg_temp.describe_col('public','social_posts','updated_at', $d$Última modificación (UTC); la mantiene un trigger.$d$);
+
+-- Que PostgREST (y el MCP) vean las descripciones nuevas.
+NOTIFY pgrst, 'reload schema';

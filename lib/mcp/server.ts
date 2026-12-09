@@ -45,7 +45,7 @@ Todo corre con los permisos de la persona conectada: si algo no aparece o da «n
 
 Cómo trabajar:
 1. Empezá por negocio_actual (y mis_permisos si dudás de lo que puede hacer).
-2. Para leer datos: listar_tablas → describir_tabla → consultar (con columnas explícitas). Para análisis, agrupar_por y metricas. El Owner tiene además sql_owner (solo lectura).
+2. Para leer datos: listar_tablas → describir_tabla → consultar (con columnas explícitas). Para análisis, agrupar_por y metricas; por día, semana o mes, agrupar_por_fecha (corta los días en la zona del negocio). El Owner tiene además sql_owner (solo lectura).
 3. Para hacer algo: hacelo por el conector, que es más rápido y seguro que la pantalla. Primero fijate si hay una herramienta guiada; si no, listar_acciones (buscá por palabras) → describir_accion → ejecutar_accion.
 4. Las acciones delicadas (borrar, enviar, invitar, permisos, publicar) devuelven primero un resumen y un token: mostrale el resumen a la persona y, solo si está de acuerdo, repetí la llamada con el token en «confirmacion».
 5. Respondé en español rioplatense (vos). Las fechas de la base están en UTC; la persona las ve en su zona horaria.
@@ -173,23 +173,29 @@ export function buildMcpServer(env: McpEnv, mode: McpMode = "full"): McpServer {
     {
       title: "Consultar datos",
       description:
-        "Lee filas de una tabla con los permisos de la persona (la RLS decide qué ve). Columnas explícitas, filtros, orden y paginación; o agrupar_por + metricas para análisis (cuenta, suma, promedio…). Por defecto filtra por el negocio activo.",
+        "Lee filas de una tabla con los permisos de la persona (la RLS decide qué ve). Columnas explícitas, filtros, orden y paginación; o agrupar_por + metricas para análisis (cuenta, suma, promedio…), y agrupar_por_fecha para por hora, día, semana o mes en la zona del negocio. Leé la descripción de cada columna con describir_tabla. Por defecto filtra por el negocio activo.",
       inputSchema: queryInputShape,
       annotations: { readOnlyHint: true },
     },
     async (input) => {
       const table = findTable(await loadTables(), input.tabla);
       if (!table) return fail(`No encuentro la tabla «${input.tabla}». Mirá listar_tablas.`);
-      const planned = planQuery(input, table);
+      const planned = planQuery(input, table, ctx.workspace.timezone ?? "UTC");
       if (!planned.ok) return fail(planned.error);
       const r = await runQuery(ctx.supabase, planned.plan, ctx.workspace.id);
       if (!r.ok) return fail(r.error);
+      const bucket = planned.plan.dateBucket;
       const note = r.truncated
-        ? planned.plan.groupBy.length > 0 || planned.plan.metrics.length > 0
+        ? planned.plan.groupBy.length > 0 || planned.plan.metrics.length > 0 || bucket !== null
           ? `Ojo: se analizaron las primeras ${r.scanned?.toLocaleString("es-ES")} filas; hay más. Filtrá para que el resultado sea exacto.`
           : `Hay más filas: seguí con desde = ${planned.plan.offset + planned.plan.limit}.`
         : undefined;
-      return ok({ filas: r.rows, cantidad: r.rows.length }, note);
+      return ok(
+        bucket
+          ? { filas: r.rows, cantidad: r.rows.length, fechas_agrupadas_en: bucket.wallClock ? "la fecha tal como está guardada (sin zona)" : bucket.timeZone }
+          : { filas: r.rows, cantidad: r.rows.length },
+        note,
+      );
     },
   );
 
