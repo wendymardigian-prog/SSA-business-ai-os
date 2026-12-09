@@ -18,6 +18,7 @@ import { canDeleteBroadcast, STATUS_FILTERS } from "@/lib/broadcasts/list";
 import { createBroadcast, deleteBroadcastAction } from "@/lib/actions/broadcasts";
 import { useInboxUrl } from "@/components/inbox/use-inbox-url";
 import { Tip } from "@/components/ui/tooltip";
+import { useReturnTo } from "@/components/ui/return-link";
 
 export interface BroadcastListItem {
   id: string;
@@ -51,6 +52,8 @@ export function BroadcastsView({
   hasChannels: boolean;
   timeZone: string;
 }) {
+  // La ficha abierta desde acá vuelve con los filtros puestos (`?volver=`).
+  const withReturn = useReturnTo();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -185,7 +188,7 @@ export function BroadcastsView({
               const deletable = canDeleteBroadcast(b);
               return (
                 <li key={b.id} className="group flex items-center hover:bg-accent/50">
-                  <Link href={`/dashboard/broadcasts/${b.id}`} className="flex min-w-0 flex-1 flex-col gap-2 py-4 pl-4 pr-2 sm:flex-row sm:items-center sm:gap-6 md:pl-8">
+                  <Link href={withReturn(`/dashboard/broadcasts/${b.id}`)} className="flex min-w-0 flex-1 flex-col gap-2 py-4 pl-4 pr-2 sm:flex-row sm:items-center sm:gap-6 md:pl-8">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <h3 className="truncate text-sm font-medium">{b.name}</h3>

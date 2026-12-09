@@ -49,6 +49,7 @@ import { DataTable, type DataColumn } from "@/components/ui/data-table/data-tabl
 import { useTablePrefs } from "@/components/ui/data-table/use-table-prefs";
 import { Tip } from "@/components/ui/tooltip";
 import { PersonAvatar } from "@/components/ui/person-avatar";
+import { useReturnTo } from "@/components/ui/return-link";
 
 /**
  * La lista de llamadas (F12). Que se ve lo decide la base (RLS) y los filtros
@@ -157,6 +158,8 @@ function writeViews(key: string, value: string): void {
 const selectClass = "h-8 w-full rounded-lg border border-input bg-background px-2 text-sm";
 
 export function CallsList(props: Props) {
+  // La ficha abierta desde acá vuelve con los filtros puestos (`?volver=`).
+  const withReturn = useReturnTo();
   const { rows, total, page, pageSize, filters, closers, outcomes, canEdit } = props;
   const canDelete = props.canDelete === true;
   // Las casillas sirven para analizar (calls.edit) o para eliminar (calls.delete).
@@ -267,7 +270,7 @@ export function CallsList(props: Props) {
         onPrev: openIndex > 0 ? () => openDetail(rows[openIndex - 1].id) : null,
         onNext: openIndex >= 0 && openIndex < rows.length - 1 ? () => openDetail(rows[openIndex + 1].id) : null,
         position: openIndex >= 0 ? { index: openIndex, total: rows.length } : null,
-        openHref: `/dashboard/llamadas/${openId}${panelTab === "actividad" ? "?tab=actividad" : ""}`,
+        openHref: withReturn(`/dashboard/llamadas/${openId}${panelTab === "actividad" ? "?tab=actividad" : ""}`),
         closeHref: (() => {
           const qs = callFiltersToParams(filters).toString();
           return qs ? `${pathname}?${qs}` : pathname;
@@ -625,7 +628,7 @@ export function CallsList(props: Props) {
                   rowKey={(r) => r.id}
                   state={tablePrefs}
                   caption="Llamadas"
-                  rowHref={(r) => `/dashboard/llamadas/${r.id}`}
+                  rowHref={(r) => withReturn(`/dashboard/llamadas/${r.id}`)}
                   onRowClick={(r) => openDetail(r.id)}
                   selection={canSelect ? { selected: new Set(selectedOnPage), onChange: (next) => setSelected([...next]), rowLabel: (r) => `Elegir ${r.title}` } : undefined}
                 />
@@ -634,7 +637,7 @@ export function CallsList(props: Props) {
                   {rows.map((r) => (
                     <li key={r.id}>
                       <Link
-                        href={`/dashboard/llamadas/${r.id}`}
+                        href={withReturn(`/dashboard/llamadas/${r.id}`)}
                         onClick={(e) => {
                           // Un clic simple abre el panel; con Cmd/Ctrl o el botón del medio, el link normal.
                           if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;

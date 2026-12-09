@@ -31,6 +31,7 @@ import { NONE } from "@/lib/contacts/list-query";
 import { interestLabel, type InterestCatalog } from "@/lib/contacts/interest";
 import { PersonAvatar } from "@/components/ui/person-avatar";
 import { Tip } from "@/components/ui/tooltip";
+import { useReturnTo } from "@/components/ui/return-link";
 
 export function ContactsKanban({
   columns: fromServer,
@@ -256,6 +257,8 @@ function ContactKanbanCard({
   onDragEnd: () => void;
   onMove: (to: string) => void;
 }) {
+  // La ficha abierta desde acá vuelve con los filtros puestos (`?volver=`).
+  const withReturn = useReturnTo();
   const timeZone = useViewerTimezone();
   const name = card.displayName ?? "Sin nombre";
   const setter = card.setterId ? memberLabel.get(card.setterId) : null;
@@ -277,7 +280,7 @@ function ContactKanbanCard({
         dragging && "opacity-50",
       )}
     >
-      <Link href={`/dashboard/contacts/${card.id}`} className="flex flex-wrap items-center gap-1.5 font-medium hover:underline" draggable={false}>
+      <Link href={withReturn(`/dashboard/contacts/${card.id}`)} className="flex flex-wrap items-center gap-1.5 font-medium hover:underline" draggable={false}>
         <span className="min-w-0 truncate">{name}</span>
         {axis !== "qualification" && <QualificationBadge settings={qualificationSettings} level={card.qualificationLevel} compact />}
         <TemperatureBadge value={card.temperature} />

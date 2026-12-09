@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { BarChart2, ChevronLeft } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import type { DetailLevel } from "@/lib/dashboards/ads-detail";
@@ -9,6 +8,7 @@ import { periodQuery } from "@/lib/dashboards/period-filter";
 import { HeaderFilters, RefreshButton } from "./header-controls";
 import { useAdsNavigation } from "./use-ads-navigation";
 import { Tip } from "@/components/ui/tooltip";
+import { ReturnLink } from "@/components/ui/return-link";
 
 const ROUTE: Record<DetailLevel, string> = {
   campaign: "/dashboard/dashboards/ads/campaigns/[id]",
@@ -29,13 +29,13 @@ export function AdsDetailEmpty({ level, adAccountId, period }: { level: DetailLe
         route={ROUTE[level]}
         backHref={
           <Tip asChild content="Volver a Meta Ads">
-            <Link
-              href={`/dashboard/dashboards/ads?${periodQuery(period, { cuenta: adAccountId })}`}
-              aria-label="Volver a Meta Ads"
+            <ReturnLink
+              fallback={`/dashboard/dashboards/ads?${periodQuery(period, { cuenta: adAccountId })}`}
+              aria-label="Volver"
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden />
-            </Link>
+            </ReturnLink>
           </Tip>
         }
         filters={<HeaderFilters accounts={[]} adAccountId={adAccountId} period={period} onChange={navigate} onApplyPeriod={applyPeriod} />}

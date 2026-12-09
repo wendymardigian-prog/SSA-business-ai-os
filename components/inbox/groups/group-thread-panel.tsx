@@ -11,6 +11,7 @@ import { groupDisplayName } from "@/lib/whatsapp-groups/settings";
 import { GroupMessageBubble } from "./group-message-bubble";
 import { GroupComposer } from "./group-composer";
 import { GroupManagePanel } from "./group-manage-panel";
+import { useReturnTo } from "@/components/ui/return-link";
 
 /**
  * El hilo de un grupo de WhatsApp en la bandeja (00280): quién escribió, reacciones y encuestas. Lo que llega se ve
@@ -28,6 +29,8 @@ export function GroupThreadPanel({
   /** Teléfono: volver del hilo a la lista. */
   onBack: () => void;
 }) {
+  // Lo que se abre desde acá vuelve acá (`?volver=`).
+  const withReturn = useReturnTo();
   const router = useRouter();
   const [membersOpen, setMembersOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
@@ -137,7 +140,7 @@ export function GroupThreadPanel({
                 group.members.map((m) => (
                   <li key={m.key} className="truncate rounded px-2 py-1 hover:bg-muted">
                     {m.contactId ? (
-                      <Link href={`/dashboard/contacts/${m.contactId}`} className="text-primary-ink hover:underline">
+                      <Link href={withReturn(`/dashboard/contacts/${m.contactId}`)} className="text-primary-ink hover:underline">
                         {m.label}
                       </Link>
                     ) : (

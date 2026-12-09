@@ -72,6 +72,7 @@ import {
 } from "@/lib/contacts/sort";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Tip } from "@/components/ui/tooltip";
+import { useReturnTo } from "@/components/ui/return-link";
 
 /**
  * Lista de contactos.
@@ -173,6 +174,8 @@ export function ContactsView({
   qualificationSettings: QualificationSettings;
   interestCatalog: InterestCatalog;
 }) {
+  // La ficha abierta desde acá vuelve con los filtros puestos (`?volver=`).
+  const withReturn = useReturnTo();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -484,7 +487,7 @@ export function ContactsView({
               rowKey={(contact) => contact.id}
               state={tablePrefs}
               caption="Contactos"
-              rowHref={(contact) => `/dashboard/contacts/${contact.id}`}
+              rowHref={(contact) => withReturn(`/dashboard/contacts/${contact.id}`)}
               rowClassName={(contact) => (picked.has(contact.id) ? "bg-primary/5" : undefined)}
               selection={{ selected: picked, onChange: setPicked, rowLabel: (contact) => `Seleccionar a ${contact.displayName ?? "este contacto"}` }}
             />

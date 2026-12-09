@@ -36,6 +36,7 @@ import type { AdContentLink } from "@/lib/meta/content-ad-summary";
 import type { AdMedia } from "@/lib/meta/ad-transcript";
 import { AdMediaCard } from "@/components/dashboards/ads/ad-media-card";
 import { Tip } from "@/components/ui/tooltip";
+import { ReturnLink } from "@/components/ui/return-link";
 
 /**
  * El detalle de una campaña, un conjunto o un anuncio (F57).
@@ -228,13 +229,13 @@ export function AdsDetailView({
         title={detail.objectName || detail.objectId}
         backHref={
           <Tip asChild content={`Volver a ${parentLabel}`}>
-            <Link
-              href={parentHref}
+            <ReturnLink
+              fallback={parentHref}
               aria-label={`Volver a ${parentLabel}`}
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden />
-            </Link>
+            </ReturnLink>
           </Tip>
         }
         left={

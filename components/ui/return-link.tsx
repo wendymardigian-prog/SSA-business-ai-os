@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, type MouseEvent, type ReactNode } from "react";
+import { useEffect, type ComponentProps, type MouseEvent } from "react";
 import { RETURN_PARAM, currentPath, returnHref, safeInternalPath, withReturnTo } from "@/lib/ui/return-to";
 
 const STORAGE_PREFIX = "ssa:return:";
@@ -15,19 +15,7 @@ const STORAGE_PREFIX = "ssa:return:";
  * `sessionStorage` de esa pestaña del navegador y se usa al hacer clic. El link que se dibuja es siempre el mismo en el
  * servidor y en el navegador (no hay diferencias al hidratar).
  */
-export function ReturnLink({
-  fallback,
-  className,
-  children,
-  "aria-label": ariaLabel,
-  title,
-}: {
-  fallback: string;
-  className?: string;
-  children: ReactNode;
-  "aria-label"?: string;
-  title?: string;
-}) {
+export function ReturnLink({ fallback, onClick: onClickProp, ...rest }: Omit<ComponentProps<typeof Link>, "href"> & { fallback: string }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const router = useRouter();
@@ -45,6 +33,7 @@ export function ReturnLink({
   }, [fromUrl, pathname]);
 
   function onClick(e: MouseEvent<HTMLAnchorElement>) {
+    onClickProp?.(e);
     if (fromUrl || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     let stored: string | null = null;
     try {
@@ -58,9 +47,8 @@ export function ReturnLink({
   }
 
   return (
-    <Link href={href} onClick={onClick} className={className} aria-label={ariaLabel} title={title}>
-      {children}
-    </Link>
+    // El resto de las props (y el ref, que en React 19 es una prop) van al link: así sirve adentro de un `Tip asChild`.
+    <Link {...rest} href={href} onClick={onClick} />
   );
 }
 

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { ChevronLeft, HelpCircle, Loader2, MoreHorizontal, Redo2, Settings, Undo2, Zap } from "lucide-react";
 import { Popover } from "@/components/ui/popover";
@@ -12,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { inputClass, primaryButton, secondaryButton } from "./overlays";
 import { useUrlParam } from "./use-url-param";
 import { Tip } from "@/components/ui/tooltip";
+import { ReturnLink } from "@/components/ui/return-link";
 
 const STATUS_TONE: Record<EditorActions["status"]["tone"], string> = {
   ok: "bg-good/15 text-good",
@@ -133,10 +133,11 @@ export function TopBar({
   return (
     <header className="shrink-0 border-b border-border bg-card">
       <div className="flex h-14 items-center gap-2 px-3 sm:px-4">
-        <Link href={actions.back.href} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground" aria-label={actions.back.label.startsWith("Volver") ? actions.back.label : `Volver a ${actions.back.label}`}>
+        {/* Vuelve a la lista con sus filtros si se abrió desde ahí (`?volver=`); si no, a donde dice el modelo. */}
+        <ReturnLink fallback={actions.back.href} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground" aria-label={actions.back.label.startsWith("Volver") ? actions.back.label : `Volver a ${actions.back.label}`}>
           <ChevronLeft className="h-4 w-4" aria-hidden />
           <span className="hidden md:inline">{actions.back.label}</span>
-        </Link>
+        </ReturnLink>
         <input
           value={draft}
           readOnly={readOnly}

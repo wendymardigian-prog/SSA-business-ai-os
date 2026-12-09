@@ -16,6 +16,7 @@ import { ColumnsMenu } from "./ads/columns-menu";
 import { CrmLevelBody, ExportCsvButton, UnmatchedLink, useCrmLevelTable } from "./ads/crm-table";
 import { HeaderFilters, RefreshButton, SyncedPill } from "./ads/header-controls";
 import { detailHref } from "./ads/hierarchy-tables";
+import { useReturnTo } from "@/components/ui/return-link";
 import type { RowAction } from "./ads/row-actions-menu";
 import { useAdsNavigation } from "./ads/use-ads-navigation";
 import { useAdsTableUrl } from "./ads/use-ads-table-url";
@@ -125,6 +126,8 @@ function AdsTableScreen({
 }) {
   const { level, filters, setFilters, setLevel, drillTo } = useAdsTableUrl();
   const { adAccountId, period, currency } = data;
+  // El detalle de una campaña, AdSet o anuncio abierto desde acá vuelve a Anuncios con la barra como estaba (`?volver=`).
+  const withReturn = useReturnTo();
 
   const ctx = useMemo<FilterContext>(() => {
     const campaignOfAdset = new Map<string, string>();
@@ -145,9 +148,9 @@ function AdsTableScreen({
       drillTargets(level, row).map((target) =>
         target.kind === "drill"
           ? { label: target.label, onSelect: () => drillTo(target.level, target.campaignIds, target.adsetIds) }
-          : { label: target.label, href: detailHref(level, row.objectId, adAccountId, period) },
+          : { label: target.label, href: withReturn(detailHref(level, row.objectId, adAccountId, period)) },
       ),
-    [level, drillTo, adAccountId, period],
+    [level, drillTo, adAccountId, period, withReturn],
   );
 
   const campaignOptions = useMemo(() => nameOptions(data, crm, "campaign", []), [data, crm]);
@@ -214,7 +217,7 @@ function AdsTableScreen({
             state={state}
             crm={crm}
             currency={currency}
-            hrefOf={(id) => detailHref(level, id, adAccountId, period)}
+            hrefOf={(id) => withReturn(detailHref(level, id, adAccountId, period))}
             rowActions={rowActions}
             sort={filters.sort}
             onSort={(sort) => setFilters({ ...filters, sort })}

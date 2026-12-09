@@ -24,6 +24,7 @@ import { formatInZone } from "@/lib/forms/responses-query";
 import { cn } from "@/lib/utils";
 import { InlineSelect } from "@/components/ui/inline-select";
 import { setSubmissionSpam } from "@/lib/actions/forms/forms";
+import { useReturnTo } from "@/components/ui/return-link";
 
 export interface ResponseTableRow {
   id: string;
@@ -93,6 +94,8 @@ export function ResponsesTable({
   canExport?: boolean;
   timeZone: string;
 }) {
+  // La ficha abierta desde acá vuelve con los filtros puestos (`?volver=`).
+  const withReturn = useReturnTo();
   const url = useUrlFilters();
   const [exporting, startExport] = useTransition();
   const [message, setMessage] = useState<{ tone: "success" | "error" | "warning"; text: string } | null>(null);
@@ -228,14 +231,14 @@ export function ResponsesTable({
               rowKey={(row) => row.id}
               state={tablePrefs}
               caption="Respuestas"
-              rowHref={(row) => `/dashboard/formularios/${formId}/respuestas/${row.id}`}
+              rowHref={(row) => withReturn(`/dashboard/formularios/${formId}/respuestas/${row.id}`)}
             />
 
             {/* Tarjetas (celular) */}
             <ul className="space-y-2 md:hidden">
               {rows.map((row) => (
                 <li key={row.id}>
-                  <Link href={`/dashboard/formularios/${formId}/respuestas/${row.id}`} className="block rounded-lg border border-border bg-card p-3">
+                  <Link href={withReturn(`/dashboard/formularios/${formId}/respuestas/${row.id}`)} className="block rounded-lg border border-border bg-card p-3">
                     <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                       <span>{formatInZone(row.createdAt, timeZone)}</span>
                       <span className={cn("rounded-full border px-2 py-0.5 text-[11px]", STATUS_STYLE[row.status])}>{statusLabel(row.status)}</span>

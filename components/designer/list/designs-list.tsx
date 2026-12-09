@@ -34,6 +34,7 @@ import {
 import { cn } from "@/lib/utils";
 import { qaBadge } from "@/lib/designer/screens/thumbs";
 import { LiveThumb } from "./live-thumb";
+import { useReturnTo } from "@/components/ui/return-link";
 
 const BADGE_TONE: Record<BadgeTone, string> = {
   ok: "bg-good/15 text-good",
@@ -229,9 +230,11 @@ export function DesignsList({
 
 /** Una tarjeta: TODA es un link real al editor (clic con la rueda, «abrir en pestaña nueva», Enter con el foco). */
 function DesignCard({ item, view, data }: { item: ListItem; view: ReturnType<typeof cardView>; data: ListData }) {
+  // El editor abierto desde acá vuelve a la lista con la búsqueda y los filtros puestos (`?volver=`).
+  const withReturn = useReturnTo();
   return (
     <Link
-      href={view.href}
+      href={withReturn(view.href)}
       aria-label={`Abrir ${view.name}`}
       className={cn(
         "group flex h-full min-w-0 flex-col overflow-hidden rounded-[14px] border border-border bg-card text-left transition-all",

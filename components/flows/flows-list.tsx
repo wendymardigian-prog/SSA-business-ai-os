@@ -31,6 +31,7 @@ import {
 import type { FlowStatus } from "@/lib/types/database";
 import { cn } from "@/lib/utils";
 import { Tip } from "@/components/ui/tooltip";
+import { useReturnTo } from "@/components/ui/return-link";
 
 const STATUS_CLASSES: Record<FlowStatus, string> = {
   draft: "bg-muted text-disabled-foreground",
@@ -64,6 +65,8 @@ export function FlowsList({
   timeZone: string;
 }) {
   const router = useRouter();
+  // El editor abierto desde acá vuelve a la lista con la búsqueda y los filtros puestos (`?volver=`).
+  const withReturn = useReturnTo();
   const [query, setQueryState] = useState<FlowListQuery>(initialQuery);
   const [editing, setEditing] = useState<FlowListRow | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<FlowListRow | null>(null);
@@ -256,7 +259,7 @@ export function FlowsList({
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {visible.map((flow) => (
                   <div key={flow.id} className="group relative flex flex-col rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary-edge/50">
-                    <Link href={`/dashboard/flows/${flow.id}`} className="absolute inset-0 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-edge" aria-label={`Abrir ${flow.name}`} />
+                    <Link href={withReturn(`/dashboard/flows/${flow.id}`)} className="absolute inset-0 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-edge" aria-label={`Abrir ${flow.name}`} />
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium", STATUS_CLASSES[flow.status])}>{FLOW_STATUS_LABELS[flow.status]}</span>
