@@ -94,3 +94,37 @@ describe("tutorRules", () => {
     expect(r).toContain("no le pidas al estudiante que te pase material");
   });
 });
+
+describe("la Ayuda del portal (00560)", () => {
+  const help = (id: string, content: string): TutorFragment => ({
+    documentId: `kb-${id}`,
+    title: `Artículo ${id}`,
+    content,
+    itemId: null,
+    itemTitle: null,
+    startSecond: null,
+    helpId: id,
+  });
+
+  it("el artículo va con su nombre en el material", () => {
+    const b = fragmentsBlock([help("entrar", "Ponés tu email")], "n1");
+    expect(b).toContain("[1] Artículo de la Ayuda del portal «Artículo entrar»");
+  });
+
+  it("cita el artículo una sola vez, junto con las clases", () => {
+    const frags = [help("entrar", "a"), F[0], help("entrar", "b"), help("bad id", "c")];
+    const r = extractCitations("Ponés el email [1]. El brief [2]. Y el código [3]. Raro [4].", frags);
+    expect(r.citations).toEqual([{ help_id: "entrar" }, { item_id: "a", second: 725 }]);
+  });
+
+  it("no pasa de 3 trozos de la Ayuda: las clases siguen entrando", () => {
+    const found = [help("a", "1"), help("b", "2"), help("c", "3"), help("d", "4"), F[0], F[3]];
+    const r = diversifyFragments(found, 8, 2);
+    expect(r.filter((f) => f.helpId).map((f) => f.helpId)).toEqual(["a", "b", "c"]);
+    expect(r.filter((f) => f.itemId)).toHaveLength(2);
+  });
+
+  it("las reglas mandan a la Ayuda para las preguntas de uso del portal", () => {
+    expect(tutorRules("n")).toMatch(/Ayuda del portal/);
+  });
+});

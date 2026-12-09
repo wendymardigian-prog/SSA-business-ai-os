@@ -12,6 +12,7 @@ import { registerJobHandler, type JobContext } from "@/lib/jobs/registry";
 import { svcRpc, type SvcError } from "@/lib/services/db";
 import { enqueuePortalDigests, enqueuePortalDueToday } from "@/lib/jobs/handlers/portal-digest";
 import { syncWorkspaceSeries } from "@/lib/scheduling/series/run";
+import { syncPortalHelp, workspaceHasTutor } from "@/lib/portal-tutor/help-sync";
 
 export const SVC_DAILY_JOB = "svc_daily";
 
@@ -53,6 +54,16 @@ export async function runSvcDaily({ supabase, job }: JobContext): Promise<void> 
     if (problems.length > 0) console.warn(`[series] ${problems.length} serie(s) no se pudieron leer de Google hoy`);
   } catch (e) {
     console.warn("[series] no pude revisar las series de reuniones:", e instanceof Error ? e.name : "error");
+  }
+  // 00560: la Ayuda del portal para el tutor (solo lo que cambió). Si el portal no responde, se reintenta mañana: no hace
+  // reintentar todo el barrido.
+  try {
+    if (await workspaceHasTutor(supabase, p.workspace_id)) {
+      const help = await syncPortalHelp(supabase, p.workspace_id);
+      if (help.status !== "ok" && help.status !== "no_host") console.warn(`[ayuda] no pude traer la Ayuda del portal: ${help.status}`);
+    }
+  } catch (e) {
+    console.warn("[ayuda] no pude actualizar la Ayuda del portal:", e instanceof Error ? e.message : "error");
   }
   if (errors.length > 0) throw new Error(`svc_daily: ${errors.length} paso(s) fallaron: ${errors.map((e) => e.split(":")[0]).join(", ")}`);
 }
