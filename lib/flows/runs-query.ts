@@ -44,22 +44,23 @@ export interface FlowRunStep {
   finished_at: string;
 }
 
-/** Los mismos cortes que `deriveRunState`, sobre las columnas. Si se cambia uno, se cambian los dos. */
-function applyState(query: any, state: RunState): any {
-  switch (state) {
-    case "en_curso":
-      return query.eq("status", "active").eq("waiting_for_input", false).is("waiting_until", null);
-    case "esperando":
-      return query.eq("status", "active").or("waiting_for_input.eq.true,waiting_until.not.is.null");
-    case "termino":
-      return query.eq("status", "completed").eq("has_failed_step", false);
-    case "con_fallos":
-      return query.eq("status", "completed").eq("has_failed_step", true);
-    case "fallo":
-      return query.eq("status", "cancelled").or("error_message.not.is.null,has_failed_step.eq.true");
-    case "cancelada":
-      return query.neq("status", "active").neq("status", "completed").is("error_message", null).eq("has_failed_step", false);
-  }
+/**
+ * Los mismos cortes que `deriveRunState`, sobre las columnas, como una condicion de PostgREST. Si se cambia uno, se
+ * cambian los dos. Solo valores fijos: nada de la URL entra al texto (el estado ya se valido contra `RUN_STATES`).
+ */
+const STATE_CONDITION: Record<RunState, string> = {
+  en_curso: "and(status.eq.active,waiting_for_input.eq.false,waiting_until.is.null)",
+  esperando: "and(status.eq.active,or(waiting_for_input.eq.true,waiting_until.not.is.null))",
+  termino: "and(status.eq.completed,has_failed_step.eq.false)",
+  con_fallos: "and(status.eq.completed,has_failed_step.eq.true)",
+  fallo: "and(status.eq.cancelled,or(error_message.not.is.null,has_failed_step.eq.true))",
+  cancelada: "and(status.neq.active,status.neq.completed,error_message.is.null,has_failed_step.eq.false)",
+};
+
+/** Varios estados elegidos = cualquiera de ellos: un `or` de las condiciones de cada uno. Vacio = null (sin filtro). */
+export function runStatesFilter(states: readonly RunState[]): string | null {
+  const known = [...new Set(states)].filter((s) => STATE_CONDITION[s]);
+  return known.length > 0 ? known.map((s) => STATE_CONDITION[s]).join(",") : null;
 }
 
 export async function loadFlowRuns(
@@ -76,7 +77,8 @@ export async function loadFlowRuns(
     .select(`${RUN_COLUMNS}, ${contactJoin}`, { count: "exact" })
     .eq("flow_id", flowId);
 
-  if (filters.estado) query = applyState(query, filters.estado);
+  const states = runStatesFilter(filters.estados);
+  if (states) query = query.or(states);
   // Las ejecuciones en las que ese paso fallo. La RLS de los pasos sigue la de las ejecuciones.
   if (filters.pasoFallido) {
     const { data: failed, error: failedError } = await supabase

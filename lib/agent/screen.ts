@@ -22,13 +22,16 @@ export interface RunFilters {
   datePreset: DatePreset | "";
   dateFrom: string;
   dateTo: string;
-  /** id de un agente, "todos" o "sin-agente". */
-  agente: string;
-  canal: string;
+  /**
+   * Agente, canal, origen y resultado (8/12/2026): varios a la vez, «cualquiera de estos». Una lista vacía = todos.
+   * Agentes: ids o "sin-agente" (en la URL, "todos" es la lista vacía puesta a mano).
+   */
+  agentes: string[];
+  canales: string[];
   contacto: string;
   conversacion: string;
   q: string;
-  resultado: string;
+  resultados: string[];
   modelo: string;
   accion: string;
   /** Una regla de respuesta (su id), o "default" para la accion por defecto. */
@@ -37,8 +40,8 @@ export interface RunFilters {
   detalle: string;
   costoMin: number | null;
   costoMax: number | null;
-  /** El `source` de agent_runs (Bloque R, R2). Vacio = cualquiera. */
-  origen: string;
+  /** Los `source` de agent_runs (Bloque R, R2), y el pseudo-valor de la clasificación al cierre. Vacio = cualquiera. */
+  origenes: string[];
   /** Atajo "Sin precio" (R2): cost_usd NULL con tokens > 0. Solo con permiso de costo. */
   sinPrecio: boolean;
   /** Atajo "Más lentas de 30 s" (R2). */

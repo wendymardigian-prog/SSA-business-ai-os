@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 import type { RunFilters, RunRow, RunsScreenOptions } from "@/lib/agent/screen";
 import { RUN_SOURCE_LABELS, RUN_STATUS_LABELS, TRIGGER_LABELS, describeModelError, describeRunDetail } from "@/lib/agent/run-labels";
 import { getAiTask } from "@/lib/ai-tasks/catalog";
-import { AGENT_FILTER_ALL, AGENT_FILTER_NONE, countActiveRunFilters } from "@/lib/agent/runs-query";
+import { AGENT_FILTER_NONE, countActiveRunFilters, runListParamValue } from "@/lib/agent/runs-query";
+import { MultiFilterField } from "@/components/ui/multi-filter-field";
 import { RUN_DETAIL_FILTERS } from "@/lib/agent/runs-filters";
 import { RUN_SHORTCUTS, isShortcutActive, shortcutParams } from "@/lib/agent/runs-shortcuts";
 import { formatDateTime } from "@/components/contacts/ui";
@@ -66,7 +67,7 @@ export function RunsScreen({
       {/* Atajos de un clic (R2) */}
       <div className="flex flex-wrap gap-2">
         {RUN_SHORTCUTS.filter((s) => !s.needsCost || showCost).map((s) => {
-          const active = isShortcutActive(s.key, { resultado: filters.resultado, sinPrecio: filters.sinPrecio, masLentas: filters.masLentas, orden: filters.orden });
+          const active = isShortcutActive(s.key, { resultado: filters.resultados.length === 1 ? filters.resultados[0] : "", sinPrecio: filters.sinPrecio, masLentas: filters.masLentas, orden: filters.orden });
           return (
             <button
               key={s.key}
@@ -99,27 +100,29 @@ export function RunsScreen({
             <div>
               <MenuGroupLabel>Agente y canal</MenuGroupLabel>
               <div className="flex flex-col gap-2 px-1">
-                <select aria-label="Agente" value={filters.agente} onChange={(e) => setParam("agente", e.target.value)} className="rounded-lg border border-input bg-background px-3 py-2 text-sm">
-                  <option value={AGENT_FILTER_ALL}>Agente: todos</option>
-                  {options.agents.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      Agente: {a.name}
-                    </option>
-                  ))}
-                  <option value={AGENT_FILTER_NONE}>Sin agente (flows, secuencias, indexación)</option>
-                </select>
-                <FilterSelect label="Canal" value={filters.canal} onChange={(v) => setParam("canal", v)} options={options.channels.map((c) => ({ value: c.id, label: c.label }))} />
+                <MultiFilterField
+                  label="Agente"
+                  options={[...options.agents.map((a) => ({ value: a.id, label: a.name })), { value: AGENT_FILTER_NONE, label: "Sin agente (flows, secuencias, indexación)" }]}
+                  selected={filters.agentes}
+                  onChange={(v) => setParam("agente", runListParamValue(v, currentAgentId))}
+                />
+                <MultiFilterField label="Canal" options={options.channels.map((c) => ({ value: c.id, label: c.label }))} selected={filters.canales} onChange={(v) => setParam("canal", runListParamValue(v))} />
               </div>
             </div>
             <div>
               <MenuGroupLabel>Qué fue</MenuGroupLabel>
               <div className="flex flex-col gap-2 px-1">
-                <FilterSelect label="Origen" value={filters.origen} onChange={(v) => setParam("origen", v)} options={options.sources.map((s) => ({ value: s, label: originLabel(s) }))} />
-                <FilterSelect
+                <MultiFilterField
+                  label="Origen"
+                  options={options.sources.map((s) => ({ value: s, label: originLabel(s) }))}
+                  selected={filters.origenes}
+                  onChange={(v) => setParam("origen", runListParamValue(v, currentOrigen))}
+                />
+                <MultiFilterField
                   label="Resultado"
-                  value={filters.resultado}
-                  onChange={(v) => setParam("resultado", v)}
                   options={Object.entries(RUN_STATUS_LABELS).map(([value, label]) => ({ value, label }))}
+                  selected={filters.resultados}
+                  onChange={(v) => setParam("resultado", runListParamValue(v))}
                 />
                 <FilterSelect label="Modelo" value={filters.modelo} onChange={(v) => setParam("modelo", v)} options={options.models.map((m) => ({ value: m, label: m }))} />
                 <FilterSelect label="Acción ejecutada" allLabel="cualquiera" value={filters.accion} onChange={(v) => setParam("accion", v)} options={options.tools.map((t) => ({ value: t.name, label: t.label }))} />

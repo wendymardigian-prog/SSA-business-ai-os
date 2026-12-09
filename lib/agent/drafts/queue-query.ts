@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AgentDraftStatus, Database } from "@/lib/types/database";
 import { messagingWindowHours } from "@/lib/messaging-window";
 import { platformLabel } from "@/lib/platforms";
-import { firstParam, pickEnum, pickPage, type SearchParams } from "@/lib/url-params";
+import { csvListParam, csvParamValue, firstParam, pickEnum, pickEnumList, pickPage, type SearchParams } from "@/lib/url-params";
 import {
   LIVE_DRAFT_STATUSES,
   parseAppliedActions,
@@ -39,11 +39,14 @@ export const QUIEN_UNASSIGNED = "sin-asignar";
 export const QUIEN_ALL = "todos";
 
 export interface DraftFilters {
-  /** mios (default) | sin-asignar | todos | <userId> */
-  quien: string;
+  /**
+   * De quién y canal (8/12/2026): varios a la vez, «cualquiera de estos». De quién: `mios` (el default, sin nada en la
+   * URL), `sin-asignar` y/o ids de personas; la lista vacía es «todos» (en la URL, `quien=todos`).
+   */
+  quienes: string[];
   estado: "pendientes" | "todos";
   ventana: "" | "por-vencer" | "cerradas";
-  canal: string;
+  canales: string[];
   contacto: string;
   page: number;
 }
@@ -51,21 +54,57 @@ export interface DraftFilters {
 const UUID = /^[0-9a-f-]{36}$/i;
 
 export function parseDraftFilters(params: SearchParams, known: { memberIds: string[]; channelIds: string[] }): DraftFilters {
-  const quienRaw = firstParam(params.quien);
-  const quien =
-    quienRaw === QUIEN_UNASSIGNED || quienRaw === QUIEN_ALL
-      ? quienRaw
-      : known.memberIds.includes(quienRaw)
-        ? quienRaw
-        : QUIEN_MINE;
   return {
-    quien,
+    quienes: parseQuienes(params.quien, known.memberIds),
     estado: pickEnum(params.estado, ["pendientes", "todos"] as const, "pendientes"),
     ventana: pickEnum(params.ventana, ["por-vencer", "cerradas"] as const),
-    canal: pickEnum(params.canal, known.channelIds),
+    canales: pickEnumList(params.canal, known.channelIds),
     contacto: UUID.test(firstParam(params.contacto)) ? firstParam(params.contacto) : "",
     page: pickPage(params.page),
   };
+}
+
+/**
+ * «De quién», de la URL: sin nada, «los míos»; `todos` (solo o en la lista) es la lista vacía. Cada valor se valida
+ * (un id tiene que ser de una persona del equipo); si no queda ninguno, «los míos» (como antes con un id inventado).
+ */
+function parseQuienes(value: SearchParams[string], memberIds: readonly string[]): string[] {
+  const raw = csvListParam(value);
+  if (raw.length === 0) return [QUIEN_MINE];
+  if (raw.includes(QUIEN_ALL)) return [];
+  const picked = raw.filter((q) => q === QUIEN_MINE || q === QUIEN_UNASSIGNED || memberIds.includes(q));
+  return picked.length > 0 ? picked : [QUIEN_MINE];
+}
+
+/** Lo que se escribe en la URL para «De quién»: «los míos» solo no se escribe (es el default); vacío es `todos`. */
+export function quienesParamValue(quienes: readonly string[]): string {
+  if (quienes.length === 0) return QUIEN_ALL;
+  if (quienes.length === 1 && quienes[0] === QUIEN_MINE) return "";
+  return csvParamValue(quienes) ?? "";
+}
+
+/** «De quién» es el default (solo los míos): no cuenta como filtro puesto. */
+export function isDefaultQuienes(quienes: readonly string[]): boolean {
+  return quienes.length === 1 && quienes[0] === QUIEN_MINE;
+}
+
+/** Algún valor de la lista coincide con el dueño (lista vacía = todos). */
+export function matchesAnyOwner(owner: string | null, quienes: readonly string[], userId: string): boolean {
+  return quienes.length === 0 || quienes.some((q) => matchesOwner(owner, q, userId));
+}
+
+/**
+ * El filtro de dueño del historial, como condiciones sobre `contacts` (un `or` con `referencedTable`): el setter, o
+ * sin setter el vendedor; «sin asignar» es sin los dos. null = no filtra. Los ids ya vienen validados (personas del
+ * equipo o la sesión).
+ */
+export function ownerOrFilter(quienes: readonly string[], userId: string): string | null {
+  if (quienes.length === 0) return null;
+  const ids = [...new Set(quienes.filter((q) => q !== QUIEN_UNASSIGNED).map((q) => (q === QUIEN_MINE ? userId : q)))];
+  const parts: string[] = [];
+  if (ids.length) parts.push(`setter_id.in.(${ids.join(",")})`, `and(setter_id.is.null,vendedor_id.in.(${ids.join(",")}))`);
+  if (quienes.includes(QUIEN_UNASSIGNED)) parts.push("and(setter_id.is.null,vendedor_id.is.null)");
+  return parts.join(",");
 }
 
 /** De quien es un borrador: setter del contacto; sin setter, vendedor; si no, nadie. */
@@ -287,14 +326,14 @@ export async function loadDraftQueue(
       .eq("workspace_id", args.workspaceId)
       .in("status", LIVE_DRAFT_STATUSES)
       .limit(LIVE_FETCH_LIMIT);
-    if (f.canal) query = query.eq("channel_id", f.canal);
+    if (f.canales.length) query = query.in("channel_id", f.canales);
     if (f.contacto) query = query.eq("contact_id", f.contacto);
     const { data, error } = await query;
     if (error) {
       console.error("[drafts] no pude leer la cola:", error.message);
       return { rows: [], total: 0, aboutToExpire: 0, anyDraft };
     }
-    const raws = ((data ?? []) as unknown as RawDraft[]).filter((r) => matchesOwner(draftOwner(r.contacts), f.quien, args.userId));
+    const raws = ((data ?? []) as unknown as RawDraft[]).filter((r) => matchesAnyOwner(draftOwner(r.contacts), f.quienes, args.userId));
     const aboutToExpire = raws.filter((r) => {
       const hours = r.channels ? messagingWindowHours(r.channels) : 0;
       return isAboutToExpire(windowInfo(r.sendable_until, hours, now));
@@ -318,14 +357,10 @@ export async function loadDraftQueue(
     .eq("workspace_id", args.workspaceId)
     .order("created_at", { ascending: false })
     .range((f.page - 1) * DRAFTS_PAGE_SIZE, f.page * DRAFTS_PAGE_SIZE - 1);
-  if (f.canal) query = query.eq("channel_id", f.canal);
+  if (f.canales.length) query = query.in("channel_id", f.canales);
   if (f.contacto) query = query.eq("contact_id", f.contacto);
-  if (f.quien === QUIEN_UNASSIGNED) {
-    query = query.is("contacts.setter_id", null).is("contacts.vendedor_id", null);
-  } else if (f.quien !== QUIEN_ALL) {
-    const who = f.quien === QUIEN_MINE ? args.userId : f.quien;
-    query = query.or(`setter_id.eq.${who},and(setter_id.is.null,vendedor_id.eq.${who})`, { referencedTable: "contacts" });
-  }
+  const owner = ownerOrFilter(f.quienes, args.userId);
+  if (owner) query = query.or(owner, { referencedTable: "contacts" });
   const { data, error, count } = await query;
   if (error) {
     console.error("[drafts] no pude leer el historial:", error.message);

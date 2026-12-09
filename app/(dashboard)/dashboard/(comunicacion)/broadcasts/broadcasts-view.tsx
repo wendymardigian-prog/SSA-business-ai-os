@@ -9,12 +9,14 @@ import { cn } from "@/lib/utils";
 import type { BroadcastStatus } from "@/lib/types/database";
 import { PageHeader } from "@/components/page-header";
 import { FilterMenu, MenuOption } from "@/components/ui/filter-menu";
+import { MenuCheckOption } from "@/components/ui/menu-check-option";
+import { multiFilterSummary } from "@/lib/ui/multi-filter";
 import { SectionTabs } from "@/components/comunicacion/section-tabs";
 import { SectionHeaderSearch } from "@/components/comunicacion/section-search";
 import { NoSearchResults } from "@/components/comunicacion/no-search-results";
 import { matchesSearch } from "@/lib/comunicacion/search";
 import { BROADCAST_STATUS, TONE_CLASS } from "@/lib/broadcasts/status";
-import { canDeleteBroadcast, STATUS_FILTERS } from "@/lib/broadcasts/list";
+import { canDeleteBroadcast, STATUS_FILTERS, statusFiltersParam } from "@/lib/broadcasts/list";
 import { createBroadcast, deleteBroadcastAction } from "@/lib/actions/broadcasts";
 import { useInboxUrl } from "@/components/inbox/use-inbox-url";
 import { Tip } from "@/components/ui/tooltip";
@@ -47,8 +49,8 @@ export function BroadcastsView({
   items: BroadcastListItem[];
   /** Cuántos hay en cada estado (para el desplegable «Estado»). */
   counts: Record<BroadcastStatus, number>;
-  /** El estado de `?estado=`, o null para "Todos". */
-  statusFilter: BroadcastStatus | null;
+  /** Los estados de `?estado=` (cualquiera de ellos); vacío es "Todos". */
+  statusFilter: BroadcastStatus[];
   hasChannels: boolean;
   timeZone: string;
 }) {
@@ -105,10 +107,11 @@ export function BroadcastsView({
           <>
             {totalAll > 0 && (
               // Antes era una fila de píldoras abajo de la barra; sin botón «Filtros», va como desplegable (`?estado=`).
+              // Se marcan varios a la vez («cualquiera de estos»): el menú queda abierto mientras se eligen.
               <FilterMenu
                 label="Estado"
-                value={statusFilter ? BROADCAST_STATUS[statusFilter].label : "Todos"}
-                active={statusFilter !== null}
+                value={multiFilterSummary(statusFilter, (s) => BROADCAST_STATUS[s as BroadcastStatus].label)}
+                active={statusFilter.length > 0}
                 icon={
                   url.pending ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-hidden />
@@ -118,12 +121,17 @@ export function BroadcastsView({
                 }
                 menuClassName="topbar:w-[240px]"
               >
-                <MenuOption checked={statusFilter === null} onSelect={() => url.setParam("estado", "")} title="Todos" trailing={totalAll} />
-                {STATUS_FILTERS.filter((f) => (counts[f.status] ?? 0) > 0 || statusFilter === f.status).map((f) => (
-                  <MenuOption
+                <MenuOption checked={statusFilter.length === 0} onSelect={() => url.setParam("estado", "")} title="Todos" trailing={totalAll} />
+                {STATUS_FILTERS.filter((f) => (counts[f.status] ?? 0) > 0 || statusFilter.includes(f.status)).map((f) => (
+                  <MenuCheckOption
                     key={f.param}
-                    checked={statusFilter === f.status}
-                    onSelect={() => url.setParam("estado", f.param)}
+                    checked={statusFilter.includes(f.status)}
+                    onToggle={() =>
+                      url.setParam(
+                        "estado",
+                        statusFiltersParam(statusFilter.includes(f.status) ? statusFilter.filter((s) => s !== f.status) : [...statusFilter, f.status]) ?? "",
+                      )
+                    }
                     title={BROADCAST_STATUS[f.status].label}
                     trailing={counts[f.status] ?? 0}
                   />
@@ -177,7 +185,7 @@ export function BroadcastsView({
             <NoSearchResults query={query} none="Ningún broadcast" />
           ) : (
             <p className="px-6 py-16 text-center text-sm text-muted-foreground">
-              No hay broadcasts {statusFilter ? `en «${BROADCAST_STATUS[statusFilter].label}»` : ""}.
+              No hay broadcasts{statusFilter.length > 0 ? ` en ${statusFilter.map((s) => `«${BROADCAST_STATUS[s].label}»`).join(" ni ")}` : ""}.
             </p>
           )
         ) : (

@@ -1,6 +1,6 @@
 import { ActivityScreen, type ActivityRow } from "@/components/settings/activity-screen";
 import { requirePermission } from "@/lib/auth/guards";
-import { ACTIVITY_PAGE_SIZE, ACTOR_TYPES, applyAuditFilters, auditFilters } from "@/lib/audit-query";
+import { ACTIVITY_PAGE_SIZE, ACTOR_TYPES, applyAuditFilters, auditFilters, pickEntityTypes, pickPersonIds } from "@/lib/audit-query";
 import { HISTORY_COLUMNS } from "@/lib/audit-history";
 import { isDateOnly } from "@/lib/shared/dates";
 import { addDays } from "@/lib/shared/dates";
@@ -32,10 +32,11 @@ export default async function ActividadPage({ searchParams }: { searchParams: Pr
   const toDay = one(sp.hasta);
   const page = Math.max(1, Math.floor(Number(one(sp.pagina))) || 1);
   const filters = {
-    entityType: one(sp.entidad),
+    // Tipo de entidad y persona admiten varios a la vez (`?entidad=sale,payment`, `?persona=a,b`).
+    entityTypes: pickEntityTypes(sp.entidad),
     action: one(sp.accion),
     actorType: actorRaw && (ACTOR_TYPES as readonly string[]).includes(actorRaw) ? (actorRaw as AuditActorType) : null,
-    performedBy: one(sp.persona),
+    performedByIds: pickPersonIds(sp.persona),
     actorLabel: one(sp.q),
     fromIso: fromDay && isDateOnly(fromDay) ? startOfDayUtc(fromDay, timeZone).toISOString() : null,
     // «Hasta» incluye ese día entero: se corta al inicio del siguiente.
@@ -57,7 +58,7 @@ export default async function ActividadPage({ searchParams }: { searchParams: Pr
       page={page}
       pageSize={ACTIVITY_PAGE_SIZE}
       loadError={!!error}
-      filters={{ entidad: filters.entityType ?? "", accion: filters.action ?? "", actor: filters.actorType ?? "", persona: filters.performedBy ?? "", q: filters.actorLabel ?? "", desde: fromDay ?? "", hasta: toDay ?? "" }}
+      filters={{ entidad: filters.entityTypes, accion: filters.action ?? "", actor: filters.actorType ?? "", persona: filters.performedByIds, q: filters.actorLabel ?? "", desde: fromDay ?? "", hasta: toDay ?? "" }}
       names={Object.fromEntries(members.map((m) => [m.userId, m.name]))}
       members={members.map((m) => ({ id: m.userId, name: m.name }))}
       timeZone={timeZone}

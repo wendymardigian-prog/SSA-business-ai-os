@@ -40,12 +40,21 @@ describe("la lista (F15) y las miniaturas en vivo (F48)", () => {
   it("pagina de a 48 y aplica buscador, formato y origen", async () => {
     const fake = fakeDb({ designs: { data: [], count: 0 } });
     withStorage(fake);
-    await loadList(fake.client, WS, { ...DEFAULT_LIST_FILTERS, q: "carrusel", format: "v45", origin: "manual", page: 2 }, {});
+    await loadList(fake.client, WS, { ...DEFAULT_LIST_FILTERS, q: "carrusel", formats: ["v45"], origins: ["manual"], page: 2 }, {});
     const call = fake.calls.find((c) => c.filters.some((f) => f.method === "range"))!;
     expect(call.filters).toContainEqual({ method: "range", column: 48, value: 95 });
     expect(call.filters.find((f) => f.method === "ilike")?.value).toBe("%carrusel%");
-    expect(call.filters).toContainEqual({ method: "eq", column: "format", value: "v45" });
+    expect(call.filters).toContainEqual({ method: "in", column: "format", value: ["v45"] });
     expect(call.filters).toContainEqual({ method: "in", column: "origin", value: ["blank", "image"] });
+  });
+
+  it("varios formatos y orígenes son «cualquiera de estos»", async () => {
+    const fake = fakeDb({ designs: { data: [], count: 0 } });
+    withStorage(fake);
+    await loadList(fake.client, WS, { ...DEFAULT_LIST_FILTERS, formats: ["v45", "carta_h"], origins: ["ai", "html"] }, {});
+    const call = fake.calls.find((c) => c.filters.some((f) => f.method === "range"))!;
+    expect(call.filters).toContainEqual({ method: "in", column: "format", value: ["v45", "carta_h"] });
+    expect(call.filters).toContainEqual({ method: "in", column: "origin", value: ["ai", "html"] });
   });
 
   it("el buscador no deja pasar comodines ni comas que rompan el filtro", async () => {

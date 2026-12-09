@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Bot, ChevronLeft, ChevronRight, Cog, User, Webhook } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { MultiFilterField } from "@/components/ui/multi-filter-field";
+import { csvParamValue } from "@/lib/url-params";
 import { SettingsTabs } from "@/components/settings/settings-tabs";
 import { ACTOR_TYPE_LABELS, ACTOR_TYPES, ENTITY_TYPE_LABELS, entityHref } from "@/lib/audit-query";
 import {
@@ -23,10 +25,12 @@ import type { AuditActorType } from "@/lib/types/database";
 export type ActivityRow = HistoryRow & { entity_type: string; entity_id: string };
 
 interface Filters {
-  entidad: string;
+  /** Varios tipos de entidad (cualquiera de estos). */
+  entidad: string[];
   accion: string;
   actor: string;
-  persona: string;
+  /** Varias personas (cualquiera de estas). */
+  persona: string[];
   q: string;
   desde: string;
   hasta: string;
@@ -63,12 +67,18 @@ export function ActivityScreen({
   const [text, setText] = useState(filters.q);
   const [action, setAction] = useState(filters.accion);
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  const active = Object.values(filters).some(Boolean);
+  const active = Object.values(filters).some((v) => (Array.isArray(v) ? v.length > 0 : Boolean(v)));
+  const entityOptions = Object.entries(ENTITY_TYPE_LABELS).map(([value, label]) => ({ value, label }));
+  const memberOptions = members.map((m) => ({ value: m.id, label: m.name }));
 
   function go(patch: Partial<Filters & { pagina: string }>) {
     const next = new URLSearchParams();
-    const merged = { ...filters, ...patch } as Record<string, string>;
-    for (const [k, v] of Object.entries(merged)) if (v) next.set(k, v);
+    const merged = { ...filters, ...patch } as Record<string, string | string[]>;
+    // Las listas van con comas (`?entidad=sale,payment`).
+    for (const [k, v] of Object.entries(merged)) {
+      const value = Array.isArray(v) ? csvParamValue(v) : v;
+      if (value) next.set(k, value);
+    }
     if (!("pagina" in patch)) next.delete("pagina");
     const qs = next.toString();
     router.push(qs ? `${pathname}?${qs}` : pathname);
@@ -80,12 +90,7 @@ export function ActivityScreen({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="p-4 md:p-6">
           <div className="grid gap-3 rounded-xl border border-border bg-card p-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="Tipo de entidad">
-              <select className={selectClass} value={filters.entidad} onChange={(e) => go({ entidad: e.target.value })}>
-                <option value="">Todos</option>
-                {Object.entries(ENTITY_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
-            </Field>
+            <MultiFilterField label="Tipo de entidad" options={entityOptions} selected={filters.entidad} onChange={(entidad) => go({ entidad })} />
             <Field label="Acción (ej. sale.created o sale.)">
               <form onSubmit={(e) => { e.preventDefault(); go({ accion: action.trim() }); }}>
                 <input className={selectClass} value={action} onChange={(e) => setAction(e.target.value)} onBlur={() => action.trim() !== filters.accion && go({ accion: action.trim() })} placeholder="payment.paid" />
@@ -97,12 +102,7 @@ export function ActivityScreen({
                 {ACTOR_TYPES.map((t) => <option key={t} value={t}>{ACTOR_TYPE_LABELS[t]}</option>)}
               </select>
             </Field>
-            <Field label="Persona">
-              <select className={selectClass} value={filters.persona} onChange={(e) => go({ persona: e.target.value })}>
-                <option value="">Todas</option>
-                {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
-            </Field>
+            <MultiFilterField label="Persona" options={memberOptions} selected={filters.persona} onChange={(persona) => go({ persona })} />
             <Field label="Desde"><input type="date" className={selectClass} value={filters.desde} onChange={(e) => go({ desde: e.target.value })} /></Field>
             <Field label="Hasta"><input type="date" className={selectClass} value={filters.hasta} onChange={(e) => go({ hasta: e.target.value })} /></Field>
             <Field label="Buscar en el nombre del actor (ej. Job de mora)"> {/* @plantilla-quitar(ventas) */}

@@ -13,7 +13,7 @@ import { metaLinkFromAttribution, metaLinkFromTouch, touchMetaIds } from "@/lib/
 import { EMPTY_META_NAMES, loadMetaNamesByIds, metaIdsFrom } from "@/lib/attribution/meta-names";
 import { formTouchKey, loadTouchesByKey } from "@/lib/attribution/source-touches";
 import { availableDimensions, facetOptions, groupCounts, phoneFieldKey, RESPONSE_DIMENSIONS, type ResponseDimension } from "@/lib/forms/response-index";
-import { parseResponseFilters, responseColumns, type ResponseRow } from "@/lib/forms/responses";
+import { isIncompleteView, parseResponseFilters, responseColumns, type ResponseRow } from "@/lib/forms/responses";
 import { loadFormResponses } from "@/lib/forms/responses-load";
 import type { MultiFilterOption } from "@/lib/ui/multi-filter";
 
@@ -49,7 +49,7 @@ export default async function RespuestasPage({
   const header = barData ? <EditorBar form={barData.form} route="respuestas" canManage={ctx.can("forms.manage")} noContactsWarning={barData.noContactsWarning} /> : null;
 
   // «Incompletas» (00541): lo que se completó sin enviar. Con el cliente de la persona: la RLS decide qué ve.
-  if (sp.estado === "incompletas") {
+  if (isIncompleteView(sp.estado)) {
     const { data: partials, error } = await supabase
       .from("form_partial_responses")
       .select("id, status, updated_at, answered_count, last_field_key, answers, attribution, contact_id, submission_id")
@@ -177,7 +177,7 @@ export default async function RespuestasPage({
       filters={{
         period: filters.period ?? { period: "historico", from: null, to: null },
         legacyRange: !!(filters.from || filters.to),
-        status: filters.status ?? "all",
+        statuses: filters.statuses ?? [],
         contact: filters.contact ?? "all",
         q: filters.q ?? "",
         dims: filters.dims ?? {},

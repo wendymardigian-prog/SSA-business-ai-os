@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { applyOrigenFilter, countActiveRunFilters, loadRuns, orderColumn, parseRunFilters, RUNS_PAGE_SIZE } from "./runs-query";
+import { applyAgentFilter, applyOrigenFilter, countActiveRunFilters, loadRuns, orderColumn, parseRunFilters, runListParamValue, RUNS_PAGE_SIZE } from "./runs-query";
 import type { RunFilters } from "./screen";
 
 /**
@@ -115,9 +115,10 @@ describe("loadRuns — caracterizacion con un agentId (antes de generalizar, R1)
     workspaceId: "ws-1",
     filters: {
       page: 1, datePreset: "30d", dateFrom: "", dateTo: "",
-      agente: "agent-1", canal: "", contacto: "", conversacion: "", q: "",
-      resultado: "", modelo: "", accion: "", regla: "", detalle: "",
-      costoMin: null, costoMax: null, origen: "",
+      agentes: ["agent-1"], canales: [], contacto: "", conversacion: "", q: "",
+      resultados: [], modelo: "", accion: "", regla: "", detalle: "",
+      costoMin: null, costoMax: null, origenes: [],
+      sinPrecio: false, masLentas: false, orden: "recientes",
     } as RunFilters,
     includeCost,
     agentNames: new Map([["agent-1", "Asistente"]]),
@@ -164,7 +165,7 @@ const known = {
 describe("parseRunFilters", () => {
   it("sin nada en la URL: pagina 1 y el agente de la pestana", () => {
     const f = parseRunFilters({}, known);
-    expect(f).toMatchObject({ page: 1, agente: "agent-1", canal: "", resultado: "", modelo: "", accion: "", costoMin: null, costoMax: null });
+    expect(f).toMatchObject({ page: 1, agentes: ["agent-1"], canales: [], resultados: [], modelo: "", accion: "", costoMin: null, costoMax: null });
     expect(countActiveRunFilters(f, "agent-1")).toBe(0);
   });
 
@@ -187,9 +188,9 @@ describe("parseRunFilters", () => {
       known,
     );
     expect(f).toMatchObject({
-      agente: "agent-1",
-      canal: "",
-      resultado: "",
+      agentes: ["agent-1"],
+      canales: [],
+      resultados: [],
       modelo: "",
       accion: "",
       contacto: "",
@@ -203,9 +204,30 @@ describe("parseRunFilters", () => {
   });
 
   it("'todos' y 'sin-agente' son valores especiales del filtro de agente", () => {
-    expect(parseRunFilters({ agente: "todos" }, known).agente).toBe("todos");
-    expect(parseRunFilters({ agente: "sin-agente" }, known).agente).toBe("sin-agente");
-    expect(parseRunFilters({ agente: "agent-2" }, known).agente).toBe("agent-2");
+    expect(parseRunFilters({ agente: "todos" }, known).agentes).toEqual([]);
+    expect(parseRunFilters({ agente: "sin-agente" }, known).agentes).toEqual(["sin-agente"]);
+    expect(parseRunFilters({ agente: "agent-2" }, known).agentes).toEqual(["agent-2"]);
+  });
+
+  it("varias opciones: lista con comas o parametro repetido; lo inventado se descarta", () => {
+    expect(parseRunFilters({ agente: "agent-1,agent-x,sin-agente" }, known).agentes).toEqual(["agent-1", "sin-agente"]);
+    expect(parseRunFilters({ agente: ["agent-1", "agent-2"] }, known).agentes).toEqual(["agent-1", "agent-2"]);
+    expect(parseRunFilters({ canal: "ch-1,ch-9" }, known).canales).toEqual(["ch-1"]);
+    expect(parseRunFilters({ resultado: "error,explotado,escalated" }, known).resultados).toEqual(["error", "escalated"]);
+    expect(parseRunFilters({ origen: "agent,close_classification,inventado" }, { ...known, sources: ["agent"] }).origenes).toEqual(["agent", "close_classification"]);
+    // "todos" en la lista gana: es la lista vacía puesta a mano.
+    expect(parseRunFilters({ agente: "agent-2,todos" }, known).agentes).toEqual([]);
+  });
+
+  it("lo elegido vuelve a la URL: vacio = 'todos' si hay un valor de la pestaña, si no se saca", () => {
+    expect(runListParamValue(["agent-1", "sin-agente"], "agent-1")).toBe("agent-1,sin-agente");
+    expect(runListParamValue([], "agent-1")).toBe("todos");
+    expect(runListParamValue([])).toBe("");
+    const f = parseRunFilters({ agente: runListParamValue(["agent-2", "agent-1"], "agent-1") }, known);
+    expect(f.agentes).toEqual(["agent-2", "agent-1"]);
+    expect(countActiveRunFilters(f, "agent-1")).toBe(1);
+    // El mismo agente de la pestaña, aunque venga escrito, no cuenta.
+    expect(countActiveRunFilters(parseRunFilters({ agente: "agent-1" }, known), "agent-1")).toBe(0);
   });
 
   it("un Member no puede filtrar por costo", () => {
@@ -243,39 +265,65 @@ describe("parseRunFilters", () => {
 
   it("origen admite siempre el pseudo-valor close_classification (no es un source real): quien decide si ofrecerlo como opcion es runs-screen-data.ts", () => {
     const f = parseRunFilters({ origen: "close_classification" }, { ...known, sources: ["agent"] });
-    expect(f.origen).toBe("close_classification");
+    expect(f.origenes).toEqual(["close_classification"]);
   });
 });
 
 describe("applyOrigenFilter", () => {
   function fakeQuery() {
     const calls: Array<{ fn: string; args: unknown[] }> = [];
-    const chain = {
-      eq: (...args: unknown[]) => {
-        calls.push({ fn: "eq", args });
+    const chain: Record<string, (...args: unknown[]) => unknown> = {};
+    for (const fn of ["eq", "in", "is", "like", "or"]) {
+      chain[fn] = (...args: unknown[]) => {
+        calls.push({ fn, args });
         return chain;
-      },
-      like: (...args: unknown[]) => {
-        calls.push({ fn: "like", args });
-        return chain;
-      },
-    };
-    return { chain, calls };
+      };
+    }
+    return { chain: chain as never, calls };
   }
 
-  it("un source real: un solo eq", () => {
+  it("sin origenes no filtra", () => {
     const { chain, calls } = fakeQuery();
-    applyOrigenFilter(chain, "agent");
-    expect(calls).toEqual([{ fn: "eq", args: ["source", "agent"] }]);
+    applyOrigenFilter(chain, []);
+    expect(calls).toEqual([]);
+  });
+
+  it("sources reales: un in", () => {
+    const { chain, calls } = fakeQuery();
+    applyOrigenFilter(chain, ["agent", "flow_ai_node"]);
+    expect(calls).toEqual([{ fn: "in", args: ["source", ["agent", "flow_ai_node"]] }]);
   });
 
   it("close_classification: source=conversation_summary y status_detail LIKE %classified%", () => {
     const { chain, calls } = fakeQuery();
-    applyOrigenFilter(chain, "close_classification");
+    applyOrigenFilter(chain, ["close_classification"]);
     expect(calls).toEqual([
       { fn: "eq", args: ["source", "conversation_summary"] },
       { fn: "like", args: ["status_detail", "%classified%"] },
     ]);
+  });
+
+  it("close_classification junto con otros: un or con las dos condiciones (el comodin del or es *)", () => {
+    const { chain, calls } = fakeQuery();
+    applyOrigenFilter(chain, ["agent", "close_classification", "flow_ai_node"]);
+    expect(calls).toEqual([
+      { fn: "or", args: ["source.in.(agent,flow_ai_node),and(source.eq.conversation_summary,status_detail.like.*classified*)"] },
+    ]);
+  });
+
+  it("agente: ids en un in, 'sin agente' como nulo, o los dos en un or", () => {
+    const a = fakeQuery();
+    applyAgentFilter(a.chain, ["agent-1", "agent-2"]);
+    expect(a.calls).toEqual([{ fn: "in", args: ["agent_id", ["agent-1", "agent-2"]] }]);
+    const b = fakeQuery();
+    applyAgentFilter(b.chain, ["sin-agente"]);
+    expect(b.calls).toEqual([{ fn: "is", args: ["agent_id", null] }]);
+    const c = fakeQuery();
+    applyAgentFilter(c.chain, ["agent-1", "sin-agente"]);
+    expect(c.calls).toEqual([{ fn: "or", args: ["agent_id.is.null,agent_id.in.(agent-1)"] }]);
+    const d = fakeQuery();
+    applyAgentFilter(d.chain, []);
+    expect(d.calls).toEqual([]);
   });
 });
 
@@ -302,13 +350,13 @@ describe("orderColumn", () => {
 describe("parseRunFilters / countActiveRunFilters: currentOrigen (pestaña de una tarea)", () => {
   it("sin origen en la URL, usa el de la tarea; no cuenta como filtro activo", () => {
     const f = parseRunFilters({}, { ...known, currentOrigen: "message_classification" });
-    expect(f.origen).toBe("message_classification");
+    expect(f.origenes).toEqual(["message_classification"]);
     expect(countActiveRunFilters(f, known.currentAgentId, "message_classification")).toBe(0);
   });
 
   it("un origen distinto puesto a mano SI cuenta como filtro activo", () => {
     const f = parseRunFilters({ origen: "agent" }, { ...known, sources: ["agent"], currentOrigen: "message_classification" });
-    expect(f.origen).toBe("agent");
+    expect(f.origenes).toEqual(["agent"]);
     expect(countActiveRunFilters(f, known.currentAgentId, "message_classification")).toBe(1);
   });
 });

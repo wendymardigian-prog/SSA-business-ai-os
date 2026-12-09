@@ -9,6 +9,7 @@ import {
   LIST_PAGE_SIZE,
   listFiltersToQuery,
   originValues,
+  originValuesOf,
   pageCount,
   pageRange,
   parseListFilters,
@@ -22,9 +23,10 @@ describe("filtros de la lista ↔ URL (F15)", () => {
   const sets: ListFilters[] = [
     DEFAULT_LIST_FILTERS,
     { ...DEFAULT_LIST_FILTERS, tab: "plantillas" },
-    { ...DEFAULT_LIST_FILTERS, q: "carrusel", format: "v45", origin: "ai" },
-    { tab: "plantillas", q: "constancia ñandú", format: "carta_h", origin: "manual", archived: true, page: 3 },
-    { ...DEFAULT_LIST_FILTERS, origin: "html", archived: true, page: 2 },
+    { ...DEFAULT_LIST_FILTERS, q: "carrusel", formats: ["v45"], origins: ["ai"] },
+    { tab: "plantillas", q: "constancia ñandú", formats: ["carta_h"], origins: ["manual"], archived: true, page: 3 },
+    { ...DEFAULT_LIST_FILTERS, origins: ["html"], archived: true, page: 2 },
+    { ...DEFAULT_LIST_FILTERS, formats: ["v45", "carta_h"], origins: ["ai", "html"] },
   ];
 
   it("ida y vuelta: lo que se escribe se vuelve a leer igual", () => {
@@ -41,7 +43,20 @@ describe("filtros de la lista ↔ URL (F15)", () => {
   it("lo que no existe vuelve al valor de siempre (nunca rompe)", () => {
     expect(parseListFilters({ tab: "otra", formato: "xx", origen: "raro", pagina: "-4", q: "  hola  " })).toEqual({ ...DEFAULT_LIST_FILTERS, q: "hola" });
     expect(parseListFilters({ pagina: "abc" }).page).toBe(1);
-    expect(parseListFilters({ formato: ["v45", "sq"] }).format).toBe("v45");
+    // Un formato inventado se descarta y el bueno queda.
+    expect(parseListFilters({ formato: ["v45", "zz"] }).formats).toEqual(["v45"]);
+  });
+
+  it("varios formatos y orígenes: con comas, repetidos o un link viejo con uno solo", () => {
+    expect(parseListFilters({ formato: "v45" }).formats).toEqual(["v45"]);
+    expect(parseListFilters({ formato: "v45,carta_h", origen: "ia,cargados" })).toMatchObject({ formats: ["v45", "carta_h"], origins: ["ai", "html"] });
+    expect(parseListFilters(new URLSearchParams("formato=v45&formato=carta_h&origen=mano&origen=ia"))).toMatchObject({ formats: ["v45", "carta_h"], origins: ["ai", "manual"] });
+    expect(parseListFilters({ origen: "raro,mano" }).origins).toEqual(["manual"]);
+  });
+
+  it("varios orígenes son la unión de sus valores en la base", () => {
+    expect(originValuesOf([])).toEqual([]);
+    expect(originValuesOf(["ai", "manual"]).sort()).toEqual(["ai", "blank", "image"]);
   });
 
   it("cambiar un filtro vuelve a la página 1", () => {

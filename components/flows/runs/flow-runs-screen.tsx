@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Activity, Loader2, RefreshCw, Search } from "lucide-react";
-import { DateFilter, EmptyState, FilterBar, FilterSelect, Pagination, useUrlFilters } from "@/components/agents/filters";
+import { DateFilter, EmptyState, FilterBar, Pagination, useUrlFilters } from "@/components/agents/filters";
 import {
   RUN_STATES,
   RUN_STATE_CLASSES,
@@ -15,6 +15,7 @@ import {
   formatRunDuration,
   runSourceLabel,
   type FlowRunFilters,
+  type RunState,
 } from "@/lib/flows/runs";
 import type { FlowRunRow, FlowRunStep } from "@/lib/flows/runs-query";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,10 @@ import { FlowRunSheet } from "./flow-run-sheet";
 import type { RunAudit } from "@/lib/flows/run-audit";
 import { ClickableTr } from "@/components/ui/clickable-row";
 import { Tip } from "@/components/ui/tooltip";
+import { FilterMenu, MenuOption } from "@/components/ui/filter-menu";
+import { MenuCheckOption } from "@/components/ui/menu-check-option";
+import { csvParamValue } from "@/lib/url-params";
+import { multiFilterSummary } from "@/lib/ui/multi-filter";
 
 export function RunStateBadge({ run }: { run: FlowRunRow }) {
   const state = deriveRunState(run);
@@ -105,12 +110,29 @@ export function FlowRunsScreen({
         <FilterBar activeCount={activeCount} onClear={() => clearAll([])} pending={pending}>
           {/* La clave lo reinicia cuando la busqueda cambia desde afuera (por ejemplo, «Limpiar filtros»). */}
           <RunSearch key={filters.q} initial={filters.q} onApply={(value) => setParam("q", value)} />
-          <FilterSelect
+          {/* Varios estados a la vez («cualquiera de estos», `?estado=a,b`): el menú queda abierto mientras se marcan. */}
+          <FilterMenu
             label="Estado"
-            value={filters.estado}
-            onChange={(value) => setParam("estado", value)}
-            options={RUN_STATES.map((state) => ({ value: state, label: RUN_STATE_LABELS[state] }))}
-          />
+            value={multiFilterSummary(filters.estados, (s) => RUN_STATE_LABELS[s as RunState])}
+            active={filters.estados.length > 0}
+            align="left"
+            menuClassName="topbar:w-[240px]"
+          >
+            <MenuOption checked={filters.estados.length === 0} onSelect={() => setParam("estado", "")} title="Todos" />
+            {RUN_STATES.map((state) => (
+              <MenuCheckOption
+                key={state}
+                checked={filters.estados.includes(state)}
+                onToggle={() =>
+                  setParam(
+                    "estado",
+                    csvParamValue(filters.estados.includes(state) ? filters.estados.filter((s) => s !== state) : [...filters.estados, state]) ?? "",
+                  )
+                }
+                title={RUN_STATE_LABELS[state]}
+              />
+            ))}
+          </FilterMenu>
           <DateFilter preset={filters.fecha} from={filters.desde} to={filters.hasta} setParam={setParam} />
           {filters.pasoFallido && (
             <Tip asChild content="Sacar este filtro">

@@ -18,7 +18,7 @@ import { isFormatKey, type FormatKey } from "./formats";
 import { parseDesignSettings, type DesignSettings } from "./settings-schema";
 import type { CustomVar, DateFormat } from "./variables/catalog";
 import { CUSTOM_VAR_KEY_RE } from "./variables/catalog";
-import { LIST_PAGE_SIZE, originValues, pageRange, type CardRow, type ListFilters } from "./screens/list";
+import { LIST_PAGE_SIZE, originValuesOf, pageRange, type CardRow, type ListFilters } from "./screens/list";
 import { differsFromPublished } from "./screens/stale";
 import { firstPageDoc, usedUploadedFonts } from "./screens/thumbs";
 import type { UploadedFont } from "./fonts";
@@ -110,7 +110,7 @@ export async function loadList(db: Db, workspaceId: string, filters: ListFilters
   const uploadedFonts = (parsedSettings.fonts?.uploaded ?? []) as UploadedFont[];
   const counts = await countTabs(db, workspaceId);
   const { from, to } = pageRange(filters.page);
-  const origins = originValues(filters.origin);
+  const origins = originValuesOf(filters.origins);
 
   let items: ListItem[] = [];
   let total = 0;
@@ -124,7 +124,7 @@ export async function loadList(db: Db, workspaceId: string, filters: ListFilters
       .is("template_id", null);
     query = filters.archived ? query.not("archived_at", "is", null) : query.is("archived_at", null);
     if (filters.q) query = query.ilike("name", likePattern(filters.q));
-    if (filters.format !== "all") query = query.eq("format", filters.format);
+    if (filters.formats.length) query = query.in("format", filters.formats);
     if (origins.length) query = query.in("origin", origins);
     const { data, count, error } = await query.order("updated_at", { ascending: false }).range(from, to);
     if (error) throw new Error(`No se pudo leer la lista de diseños: ${error.message}`);
@@ -147,7 +147,7 @@ export async function loadList(db: Db, workspaceId: string, filters: ListFilters
       .eq("workspace_id", workspaceId);
     query = filters.archived ? query.not("archived_at", "is", null) : query.is("archived_at", null);
     if (filters.q) query = query.ilike("name", likePattern(filters.q));
-    if (filters.format !== "all") query = query.eq("format", filters.format);
+    if (filters.formats.length) query = query.in("format", filters.formats);
     if (origins.length) query = query.in("origin", origins);
     const { data, count, error } = await query.order("updated_at", { ascending: false }).range(from, to);
     if (error) throw new Error(`No se pudo leer la lista de plantillas: ${error.message}`);

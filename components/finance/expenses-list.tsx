@@ -57,7 +57,7 @@ export function ExpensesList({ data }: { data: ExpenseListData }) {
   const [formOpen, setFormOpen] = useState(false);
   const [paying, setPaying] = useState<ExpenseListRow | null>(null);
   const active = countActiveExpenseFilters(filters);
-  const moreActive = filters.statuses.length + filters.origins.length + (filters.group ? 1 : 0) + (filters.responsibleId ? 1 : 0) + (filters.from || filters.to ? 1 : 0);
+  const moreActive = filters.statuses.length + filters.origins.length + (filters.group ? 1 : 0) + (filters.responsibleIds.length ? 1 : 0) + (filters.from || filters.to ? 1 : 0);
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const anyFilter = active > 0 || filters.groupBy !== null;
   const warning = exportWarning(total);
@@ -71,6 +71,8 @@ export function ExpensesList({ data }: { data: ExpenseListData }) {
 
   const categoryGroups = [{ label: "", options: categoryOptionGroups(categories).flatMap((g) => g.options.map((o) => ({ value: o.key, label: `${g.label}: ${o.name}` }))) }];
   const vendorGroups = [{ label: "", options: vendors.map((v) => ({ value: v.id, label: vendorLabel(vendors, v.id) })) }];
+  const memberGroups = [{ label: "", options: members.map((m) => ({ value: m.id, label: m.name })) }];
+  const memberName = (id: string) => members.find((m) => m.id === id)?.name ?? "Persona que ya no está";
 
   const labelOfGroup = (key: string) => (filters.groupBy === "categoria" ? categoryName(categories, key) : key === "__sin_proveedor__" ? "Sin proveedor" : vendorLabel(vendors, key));
   const groups = filters.groupBy ? groupExpenses(rows, filters.groupBy, labelOfGroup) : null;
@@ -144,6 +146,7 @@ export function ExpensesList({ data }: { data: ExpenseListData }) {
           </div>
           <ChipMultiSelect label="Categoría" groups={categoryGroups} selected={filters.categories} labelOf={(k) => categoryName(categories, k)} onChange={(categories) => go({ categories })} />
           <ChipMultiSelect label="Proveedor" groups={vendorGroups} selected={filters.vendors} labelOf={(id) => vendorLabel(vendors, id)} onChange={(vendors) => go({ vendors })} />
+          <ChipMultiSelect label="Responsable" groups={memberGroups} selected={filters.responsibleIds} labelOf={memberName} onChange={(responsibleIds) => go({ responsibleIds })} />
           <div className="space-y-3">
             <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
               <legend className="mb-1 text-xs font-medium">Estado</legend>
@@ -169,12 +172,6 @@ export function ExpensesList({ data }: { data: ExpenseListData }) {
               <select className={selectClass} value={filters.group ?? ""} onChange={(e) => go({ group: (e.target.value || null) as ExpenseFilters["group"] })}>
                 <option value="">Todos</option>
                 {CATEGORY_GROUPS.map((g) => <option key={g} value={g}>{CATEGORY_GROUP_LABELS[g]}</option>)}
-              </select>
-            </Field>
-            <Field label="Responsable">
-              <select className={selectClass} value={filters.responsibleId ?? ""} onChange={(e) => go({ responsibleId: e.target.value || null })}>
-                <option value="">Todos</option>
-                {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
               </select>
             </Field>
             <Field label="Rango sobre la fecha…">

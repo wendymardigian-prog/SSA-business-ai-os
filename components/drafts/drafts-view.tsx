@@ -9,7 +9,20 @@ import { EmptyState, FilterBar, FilterSelect, Pagination, useUrlFilters } from "
 import { noticeForDraftChange } from "@/lib/agent/drafts/queue-notices";
 import { emptyQueueHint } from "@/lib/agent/drafts/destination";
 import type { PendingDraftCounts } from "@/lib/agent/drafts/pending-count";
-import { DRAFTS_PAGE_SIZE, QUIEN_ALL, QUIEN_MINE, QUIEN_UNASSIGNED, type DraftFilters, type DraftQueue } from "@/lib/agent/drafts/queue-query";
+import {
+  DRAFTS_PAGE_SIZE,
+  QUIEN_ALL,
+  QUIEN_MINE,
+  QUIEN_UNASSIGNED,
+  isDefaultQuienes,
+  quienesParamValue,
+  type DraftFilters,
+  type DraftQueue,
+} from "@/lib/agent/drafts/queue-query";
+import { FilterMenu } from "@/components/ui/filter-menu";
+import { MenuCheckOption } from "@/components/ui/menu-check-option";
+import { multiFilterSummary } from "@/lib/ui/multi-filter";
+import { csvParamValue } from "@/lib/url-params";
 import { DraftQueueItem } from "./draft-card";
 import { WindowLegend } from "./window-badge";
 
@@ -93,15 +106,16 @@ export function DraftsView({
   }, [workspaceId, router]);
 
   const activeCount =
-    (filters.quien !== QUIEN_MINE ? 1 : 0) +
+    (isDefaultQuienes(filters.quienes) ? 0 : 1) +
     (filters.estado !== "pendientes" ? 1 : 0) +
     (filters.ventana ? 1 : 0) +
-    (filters.canal ? 1 : 0) +
+    (filters.canales.length ? 1 : 0) +
     (filters.contacto ? 1 : 0);
 
+  // «Todos» es no elegir a nadie (la lista vacía): no es una opción más.
   const whoOptions = [
+    { value: QUIEN_MINE, label: "Míos" },
     { value: QUIEN_UNASSIGNED, label: "Sin asignar" },
-    ...(isAdmin || members.length > 1 ? [{ value: QUIEN_ALL, label: "Todos" }] : []),
     ...members.map((m) => ({ value: m.userId, label: m.label })),
   ];
 
@@ -121,12 +135,12 @@ export function DraftsView({
       )}
 
       <FilterBar activeCount={activeCount} onClear={() => clearAll([])} pending={pending}>
-        <FilterSelect
+        <MultiCheckMenu
           label="De quién"
-          allLabel="míos"
-          value={filters.quien === QUIEN_MINE ? "" : filters.quien}
-          onChange={(v) => setParam("quien", v)}
           options={whoOptions}
+          selected={filters.quienes}
+          active={!isDefaultQuienes(filters.quienes)}
+          onChange={(v) => setParam("quien", quienesParamValue(v))}
         />
         <FilterSelect
           label="Estado"
@@ -159,7 +173,13 @@ export function DraftsView({
           </>
         )}
         {channels.length > 1 && (
-          <FilterSelect label="Canal" value={filters.canal} onChange={(v) => setParam("canal", v)} options={channels.map((c) => ({ value: c.id, label: c.label }))} />
+          <MultiCheckMenu
+            label="Canal"
+            options={channels.map((c) => ({ value: c.id, label: c.label }))}
+            selected={filters.canales}
+            active={filters.canales.length > 0}
+            onChange={(v) => setParam("canal", csvParamValue(v) ?? "")}
+          />
         )}
         {filters.contacto && (
           <button type="button" onClick={() => setParam("contacto", "")} className="rounded-full border border-primary-edge px-2.5 py-1 text-xs">
@@ -225,6 +245,41 @@ export function DraftsView({
 
       <Pagination page={filters.page} total={queue.total} pageSize={DRAFTS_PAGE_SIZE} onPage={setPage} />
     </div>
+  );
+}
+
+/**
+ * Un filtro de varias opciones en la barra (no adentro de un menú «Filtros»): su propio menú con casillas que se
+ * prenden y se apagan sin cerrarlo. Sin nada elegido, «Todos».
+ */
+function MultiCheckMenu({
+  label,
+  options,
+  selected,
+  active,
+  onChange,
+}: {
+  label: string;
+  options: Array<{ value: string; label: string }>;
+  selected: readonly string[];
+  active: boolean;
+  onChange: (values: string[]) => void;
+}) {
+  const labelOf = (v: string) => options.find((o) => o.value === v)?.label ?? v;
+  const taken = new Set(selected);
+  return (
+    <FilterMenu label={label} value={multiFilterSummary(selected, labelOf)} active={active} align="left" menuClassName="w-64 p-1.5">
+      <div role="group" aria-label={label} className="max-h-72 overflow-auto">
+        {options.map((o) => (
+          <MenuCheckOption
+            key={o.value}
+            checked={taken.has(o.value)}
+            title={o.label}
+            onToggle={() => onChange(taken.has(o.value) ? selected.filter((v) => v !== o.value) : [...selected, o.value])}
+          />
+        ))}
+      </div>
+    </FilterMenu>
   );
 }
 

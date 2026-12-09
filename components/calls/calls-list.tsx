@@ -49,6 +49,7 @@ import { DataTable, type DataColumn } from "@/components/ui/data-table/data-tabl
 import { useTablePrefs } from "@/components/ui/data-table/use-table-prefs";
 import { Tip } from "@/components/ui/tooltip";
 import { PersonAvatar } from "@/components/ui/person-avatar";
+import { MultiFilterField } from "@/components/ui/multi-filter-field";
 import { useReturnTo } from "@/components/ui/return-link";
 
 /**
@@ -424,41 +425,21 @@ export function CallsList(props: Props) {
           )}
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Quien grabó">
-              <select className={selectClass} value={filters.closer} onChange={(e) => go({ closer: e.target.value })}>
-                <option value="">Todos</option>
-                {closers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </Field>
-            <Field label="Área">
-              <select className={selectClass} value={filters.area} onChange={(e) => go({ area: e.target.value, tipo: "" })}>
-                <option value="">Todas</option>
-                <option value={UNCLASSIFIED_AREA}>Sin clasificar</option>
-                {props.categoryGroups.map((g) => <option key={g.areaId} value={g.areaId}>{g.areaName}</option>)}
-              </select>
-            </Field>
-            <Field label="Tipo">
-              <select className={selectClass} value={filters.tipo} onChange={(e) => go({ tipo: e.target.value })}>
-                <option value="">Todos</option>
-                {props.categoryGroups.filter((g) => !filters.area || g.areaId === filters.area).map((g) => (
-                  <optgroup key={g.areaId} label={g.areaName}>
-                    {g.types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                  </optgroup>
-                ))}
-              </select>
-            </Field>
-            <Field label="Resultado">
-              <select className={selectClass} value={filters.resultado} onChange={(e) => go({ resultado: e.target.value })}>
-                <option value="">Todos</option>
-                {outcomes.map((o) => <option key={o} value={o}>{humanize(o)}</option>)}
-              </select>
-            </Field>
-            <Field label="Estado del análisis">
-              <select className={selectClass} value={filters.estado} onChange={(e) => go({ estado: e.target.value as CallFilters["estado"] })}>
-                <option value="">Todos</option>
-                {ANALYSIS_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
-              </select>
-            </Field>
+            <MultiFilterField label="Quien grabó" options={closers.map((c) => ({ value: c.id, label: c.name }))} selected={filters.closers} onChange={(v) => go({ closers: v })} />
+            <MultiFilterField
+              label="Área"
+              options={[{ value: UNCLASSIFIED_AREA, label: "Sin clasificar" }, ...props.categoryGroups.map((g) => ({ value: g.areaId, label: g.areaName }))]}
+              selected={filters.areas}
+              onChange={(areas) => go({ areas, tipos: keepTypesOfAreas(filters.tipos, areas, props.categoryGroups) })}
+            />
+            <MultiFilterField label="Tipo" options={typeFilterOptions(props.categoryGroups, filters.areas)} selected={filters.tipos} onChange={(v) => go({ tipos: v })} />
+            <MultiFilterField label="Resultado" options={outcomes.map((o) => ({ value: o, label: humanize(o) }))} selected={filters.resultados} onChange={(v) => go({ resultados: v })} />
+            <MultiFilterField
+              label="Estado del análisis"
+              options={ANALYSIS_STATUSES.map((s) => ({ value: s, label: statusLabel(s) }))}
+              selected={filters.estados}
+              onChange={(v) => go({ estados: v as CallAnalysisStatus[] })}
+            />
             {props.services?.on && (
               <Field label="Servicio">
                 <select
@@ -569,10 +550,10 @@ export function CallsList(props: Props) {
       />
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
-        {props.unclassifiedCount > 0 && filters.area !== UNCLASSIFIED_AREA && (
+        {props.unclassifiedCount > 0 && !(filters.areas.length === 1 && filters.areas[0] === UNCLASSIFIED_AREA) && (
           <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm">
             <span>{props.unclassifiedCount === 1 ? "1 grabación sin clasificar" : `${props.unclassifiedCount} grabaciones sin clasificar`}: no se vincularon con una reunión y ninguna regla las clasificó.</span>
-            <button type="button" onClick={() => go({ area: UNCLASSIFIED_AREA, tipo: "" })} className="font-medium text-primary-ink underline-offset-2 hover:underline">Ver y clasificar</button>
+            <button type="button" onClick={() => go({ areas: [UNCLASSIFIED_AREA], tipos: [] })} className="font-medium text-primary-ink underline-offset-2 hover:underline">Ver y clasificar</button>
           </div>
         )}
         {props.services?.on && props.services.reviewCount > 0 && filters.servicio !== "review" && (
@@ -756,6 +737,26 @@ function RowType({ row, groups, canEdit }: { row: CallListRow; groups: CategoryG
       </span>
     </Tip>
   );
+}
+
+/** Las áreas elegidas que son de verdad (sin «Sin clasificar»). Sin ninguna, se ofrecen todos los tipos. */
+function pickedAreaIds(areas: readonly string[]): string[] {
+  return areas.filter((a) => a !== UNCLASSIFIED_AREA);
+}
+
+/** Los tipos para elegir: los de las áreas elegidas (o todos), con el área adelante si hay más de una. */
+function typeFilterOptions(groups: CategoryGroup[], areas: readonly string[]) {
+  const ids = pickedAreaIds(areas);
+  const shown = ids.length ? groups.filter((g) => ids.includes(g.areaId)) : groups;
+  return shown.flatMap((g) => g.types.map((t) => ({ value: t.id, label: shown.length > 1 ? `${g.areaName} · ${t.name}` : t.name })));
+}
+
+/** Al cambiar las áreas, quedan solo los tipos que siguen a la vista. */
+function keepTypesOfAreas(tipos: readonly string[], areas: readonly string[], groups: CategoryGroup[]): string[] {
+  const ids = pickedAreaIds(areas);
+  if (ids.length === 0) return [...tipos];
+  const allowed = new Set(groups.filter((g) => ids.includes(g.areaId)).flatMap((g) => g.types.map((t) => t.id)));
+  return tipos.filter((t) => allowed.has(t));
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {

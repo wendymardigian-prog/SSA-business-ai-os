@@ -4,12 +4,14 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowDownUp, KanbanSquare, Table2 } from "lucide-react";
+import { ArrowDownUp, KanbanSquare, ListFilter, Table2, X } from "lucide-react";
 import {
   CLIENT_GROUP,
   CLIENT_GROUP_LABELS,
+  clientOwnerOptions,
   clientQuickOptions,
   groupClients,
+  matchesClientOwners,
   matchesClientQuick,
   searchClients,
   serializeClientsUrl,
@@ -29,6 +31,7 @@ import type { TablePrefs } from "@/lib/ui/data-table/prefs";
 import { PageHeader } from "@/components/page-header";
 import { ExpandableSearch } from "@/components/ui/expandable-search";
 import { FilterMenu, MenuGroupLabel, MenuOption } from "@/components/ui/filter-menu";
+import { MultiFilterField } from "@/components/ui/multi-filter-field";
 import { GroupMenu, PrimaryButton, QuickFilterMenu } from "@/components/ui/topbar-controls";
 import { ViewToggle } from "@/components/ui/view-toggle";
 import { ColumnsMenu } from "@/components/ui/data-table/columns-menu";
@@ -105,13 +108,17 @@ export function ClientsListView({
     const next = { ...state, ...patch };
     setState(next);
     const keep = new URLSearchParams(params?.toString() ?? "");
-    for (const k of ["modo", "f", "agrupar", "q"]) keep.delete(k);
+    for (const k of ["modo", "f", "agrupar", "q", "responsable"]) keep.delete(k);
     for (const [k, v] of new URLSearchParams(serializeClientsUrl(next))) keep.set(k, v);
     const qs = withViewParam(keep, views.viewParam).toString();
     window.history.replaceState(null, "", qs ? `${pathname}?${qs}` : pathname);
   }
 
-  const shown = useMemo(() => sortClients(searchClients(rows, state.q).filter((r) => matchesClientQuick(r, state.quick)), sort.key, sort.dir), [rows, state.q, state.quick, sort]);
+  const shown = useMemo(
+    () => sortClients(searchClients(rows, state.q).filter((r) => matchesClientQuick(r, state.quick) && matchesClientOwners(r, state.owners)), sort.key, sort.dir),
+    [rows, state.q, state.quick, state.owners, sort],
+  );
+  const ownerOptions = useMemo(() => clientOwnerOptions(rows), [rows]);
   const openClient = (id: string) => withRecord(pathname, params?.toString() ?? "", { kind: "client", id });
   const boardGroup: ClientGroup = state.group === "none" ? "light" : state.group;
 
@@ -216,7 +223,31 @@ export function ClientsListView({
           />
         }
         quickFilter={<QuickFilterMenu<ClientQuick> value={state.quick} allKey="all" options={clientQuickOptions(rows)} onSelect={(quick) => update({ quick })} />}
-        filters={sortMenu}
+        filters={
+          <>
+            <FilterMenu
+              label="Filtros"
+              compact
+              badge={state.owners.length ? 1 : 0}
+              active={state.owners.length > 0}
+              icon={<ListFilter className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />}
+              menuClassName="topbar:w-[320px]"
+            >
+              <div className="space-y-3 p-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold">Filtros</p>
+                  {state.owners.length > 0 && (
+                    <button type="button" onClick={() => update({ owners: [] })} className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
+                      <X className="h-3.5 w-3.5" aria-hidden /> Limpiar
+                    </button>
+                  )}
+                </div>
+                <MultiFilterField label="Responsable" options={ownerOptions} selected={state.owners} onChange={(owners) => update({ owners })} />
+              </div>
+            </FilterMenu>
+            {sortMenu}
+          </>
+        }
         search={<ExpandableSearch value={state.q} onCommit={(q) => update({ q })} label="Buscar un cliente" placeholder="Buscar un cliente…" />}
         group={
           <GroupMenu<ClientGroup>

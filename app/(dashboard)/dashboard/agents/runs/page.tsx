@@ -35,7 +35,8 @@ export default async function AgentRunsPage({
 
   const sp = await searchParams;
   const urlParams = new URLSearchParams();
-  for (const [k, v] of Object.entries(sp)) if (typeof v === "string") urlParams.set(k, v);
+  // Un parámetro repetido no se pierde (los filtros de varias opciones también lo aceptan así).
+  for (const [k, v] of Object.entries(sp)) for (const one of Array.isArray(v) ? v : v === undefined ? [] : [v]) urlParams.append(k, one);
 
   const { filters, dateRange, client, agents, channels, options } = await loadRunsScreenInputs({
     workspaceId: workspace.id,

@@ -6,18 +6,24 @@ const DIMS = RESPONSE_DIMENSIONS;
 
 describe("los filtros puestos", () => {
   it("cuenta estado, contacto y cada dimension con algo elegido", () => {
-    expect(countMenuFilters({ status: "all", contact: "all", dims: {} }, DIMS)).toBe(0);
-    expect(countMenuFilters({ status: "spam", contact: "with", dims: { pais: ["PE"], fuente: [] } }, DIMS)).toBe(3);
+    expect(countMenuFilters({ statuses: [], contact: "all", dims: {} }, DIMS)).toBe(0);
+    expect(countMenuFilters({ statuses: ["spam"], contact: "with", dims: { pais: ["PE"], fuente: [] } }, DIMS)).toBe(3);
   });
 
   it("un pais que el formulario no tiene (sin telefono) no cuenta", () => {
-    expect(countMenuFilters({ status: "all", contact: "all", dims: { pais: ["PE"] } }, ["fuente"])).toBe(0);
+    expect(countMenuFilters({ statuses: [], contact: "all", dims: { pais: ["PE"] } }, ["fuente"])).toBe(0);
   });
 
   it("los chips dicen lo elegido y como sacarlo", () => {
-    const chips = filterChips({ status: "all", contact: "without", dims: { pais: ["PE", NO_VALUE], medio: ["a", "b", "c"] } }, DIMS);
+    const chips = filterChips({ statuses: [], contact: "without", dims: { pais: ["PE", NO_VALUE], medio: ["a", "b", "c"] } }, DIMS);
     expect(chips.map((c) => c.label)).toEqual(["Sin contacto", "País: 🇵🇪 Perú, Sin país", "Medio: 3 elegidos"]);
     expect(chips[1].clear).toEqual({ pais: null });
+  });
+
+  it("varios estados son un solo filtro y un solo chip", () => {
+    expect(countMenuFilters({ statuses: ["received", "spam"], contact: "all", dims: {} }, DIMS)).toBe(1);
+    const chips = filterChips({ statuses: ["received", "spam"], contact: "all", dims: {} }, DIMS);
+    expect(chips).toEqual([{ key: "estado", label: "Estado: Recibida, Spam", clear: { estado: null } }]);
   });
 });
 

@@ -33,16 +33,32 @@ describe("filterFlows", () => {
     expect(filterFlows(rows, { ...EMPTY_FLOW_QUERY, categories: ["agenda", "instagram"] }).map((r) => r.id)).toEqual(["1", "2"]);
   });
   it("estado y origen", () => {
-    expect(filterFlows(rows, { ...EMPTY_FLOW_QUERY, status: "published" }).map((r) => r.id)).toEqual(["1"]);
-    expect(filterFlows(rows, { ...EMPTY_FLOW_QUERY, origin: "sistema" }).map((r) => r.id)).toEqual(["3"]);
+    expect(filterFlows(rows, { ...EMPTY_FLOW_QUERY, statuses: ["published"] }).map((r) => r.id)).toEqual(["1"]);
+    expect(filterFlows(rows, { ...EMPTY_FLOW_QUERY, origins: ["sistema"] }).map((r) => r.id)).toEqual(["3"]);
+  });
+  it("varios estados u origenes: cualquiera de ellos", () => {
+    expect(filterFlows(rows, { ...EMPTY_FLOW_QUERY, statuses: ["published", "archived"] }).map((r) => r.id)).toEqual(["1", "3"]);
+    expect(filterFlows(rows, { ...EMPTY_FLOW_QUERY, origins: ["sistema", "agenda"] }).map((r) => r.id)).toEqual(["2", "3"]);
+    // Entre filtros distintos se suman: publicada Y de la agenda no hay ninguna.
+    expect(filterFlows(rows, { ...EMPTY_FLOW_QUERY, statuses: ["published"], origins: ["agenda"] })).toEqual([]);
   });
 });
 
 describe("la URL", () => {
   it("ida y vuelta, ignorando lo que no se entiende", () => {
-    const q = { q: "hola", status: "published" as const, origin: "agenda" as const, categories: ["Ventas", "Agenda"] };
+    const q = { q: "hola", statuses: ["published" as const], origins: ["agenda" as const], categories: ["Ventas", "Agenda"] };
     expect(parseFlowListQuery(Object.fromEntries(new URLSearchParams(flowListQueryString(q))))).toEqual(q);
     expect(parseFlowListQuery({ estado: "cualquiera", origen: "marte" })).toEqual(EMPTY_FLOW_QUERY);
+  });
+  it("varios estados y origenes: con comas, repetidos o un link viejo con uno solo", () => {
+    expect(parseFlowListQuery({ estado: "publicada" })).toMatchObject({ statuses: ["published"] });
+    expect(parseFlowListQuery({ estado: "publicada,borrador", origen: "agenda,manual" })).toMatchObject({ statuses: ["published", "draft"], origins: ["agenda", "manual"] });
+    expect(parseFlowListQuery({ estado: ["publicada", "archivada"], origen: ["agenda", "sistema"] })).toMatchObject({ statuses: ["published", "archived"], origins: ["agenda", "sistema"] });
+    // Lo inventado se descarta y lo bueno queda.
+    expect(parseFlowListQuery({ estado: "publicada,cualquiera", origen: "marte,agenda" })).toMatchObject({ statuses: ["published"], origins: ["agenda"] });
+    const q = { ...EMPTY_FLOW_QUERY, statuses: ["published" as const, "draft" as const], origins: ["agenda" as const, "manual" as const] };
+    expect(flowListQueryString(q)).toBe("estado=publicada%2Cborrador&origen=agenda%2Cmanual");
+    expect(parseFlowListQuery(Object.fromEntries(new URLSearchParams(flowListQueryString(q))))).toEqual(q);
   });
 });
 

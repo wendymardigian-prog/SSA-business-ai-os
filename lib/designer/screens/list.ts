@@ -13,6 +13,7 @@
 
 import { FORMAT_KEYS, FORMATS, isFormatKey, type FormatKey } from "../formats";
 import { DOC_TYPE_LABELS, isDocType } from "../verification";
+import { csvListParam } from "@/lib/url-params";
 
 export const LIST_PAGE_SIZE = 48;
 
@@ -39,6 +40,10 @@ export const ORIGIN_FILTER_LABELS: Record<OriginFilter, string> = {
   html: "Cargados (HTML)",
 };
 
+/** Un origen concreto (sin «Todos»): lo que se marca en el filtro de varias opciones. */
+export type OriginChoice = Exclude<OriginFilter, "all">;
+export const ORIGIN_CHOICES: readonly OriginChoice[] = ["ai", "manual", "html"];
+
 /** Los valores de `origin` en la base que corresponden a cada filtro (vacío = no filtra). */
 export type OriginValue = "ai" | "blank" | "image" | "html";
 
@@ -53,6 +58,11 @@ export function originValues(filter: OriginFilter): OriginValue[] {
     default:
       return [];
   }
+}
+
+/** Varios orígenes elegidos = cualquiera de ellos: la unión de sus valores en la base (vacío = no filtra). */
+export function originValuesOf(origins: readonly OriginChoice[]): OriginValue[] {
+  return [...new Set(origins.flatMap(originValues))];
 }
 
 /** La etiqueta de origen de una fila, para su insignia. */
@@ -74,14 +84,16 @@ export function originLabel(origin: string): string | null {
 export interface ListFilters {
   tab: ListTab;
   q: string;
-  format: FormatKey | "all";
-  origin: OriginFilter;
+  /** Los de CUALQUIERA de estos formatos (`?formato=a,b`). Vacío = todos. */
+  formats: FormatKey[];
+  /** Los de CUALQUIERA de estos orígenes (`?origen=ia,mano`). Vacío = todos. */
+  origins: OriginChoice[];
   archived: boolean;
   /** Desde 1. */
   page: number;
 }
 
-export const DEFAULT_LIST_FILTERS: ListFilters = { tab: "disenos", q: "", format: "all", origin: "all", archived: false, page: 1 };
+export const DEFAULT_LIST_FILTERS: ListFilters = { tab: "disenos", q: "", formats: [], origins: [], archived: false, page: 1 };
 
 type Params = Record<string, string | string[] | undefined> | URLSearchParams;
 
@@ -91,20 +103,26 @@ function pick(params: Params, key: string): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-const ORIGIN_PARAM: Record<Exclude<OriginFilter, "all">, string> = { ai: "ia", manual: "mano", html: "cargados" };
+/** Un filtro de varias opciones: lista con comas o parámetro repetido (un link viejo con uno solo es una lista de uno). */
+function pickList(params: Params, key: string): string[] {
+  return csvListParam(params instanceof URLSearchParams ? params.getAll(key) : params[key]);
+}
+
+const ORIGIN_PARAM: Record<OriginChoice, string> = { ai: "ia", manual: "mano", html: "cargados" };
 
 /** Lee la URL. Todo valor se valida: uno que no existe es el de siempre. */
 export function parseListFilters(params: Params): ListFilters {
   const tab = pick(params, "tab");
-  const format = pick(params, "formato");
-  const origin = pick(params, "origen");
   const page = Number.parseInt(pick(params, "pagina") ?? "1", 10);
-  const originKey = (Object.entries(ORIGIN_PARAM).find(([, v]) => v === origin)?.[0] ?? "all") as OriginFilter;
+  // Lo que no existe se descarta y lo bueno queda.
+  const formats = pickList(params, "formato").filter(isFormatKey);
+  const originParams = pickList(params, "origen");
+  const origins = ORIGIN_CHOICES.filter((o) => originParams.includes(ORIGIN_PARAM[o]));
   return {
     tab: tab === "plantillas" ? "plantillas" : "disenos",
     q: (pick(params, "q") ?? "").trim().slice(0, 120),
-    format: format && isFormatKey(format) ? format : "all",
-    origin: originKey,
+    formats,
+    origins,
     archived: pick(params, "archivados") === "1",
     page: Number.isFinite(page) && page >= 1 ? Math.min(page, 10_000) : 1,
   };
@@ -115,8 +133,8 @@ export function listFiltersToQuery(filters: ListFilters): string {
   const params = new URLSearchParams();
   if (filters.tab !== "disenos") params.set("tab", filters.tab);
   if (filters.q.trim()) params.set("q", filters.q.trim());
-  if (filters.format !== "all") params.set("formato", filters.format);
-  if (filters.origin !== "all") params.set("origen", ORIGIN_PARAM[filters.origin]);
+  if (filters.formats.length > 0) params.set("formato", filters.formats.join(","));
+  if (filters.origins.length > 0) params.set("origen", filters.origins.map((o) => ORIGIN_PARAM[o]).join(","));
   if (filters.archived) params.set("archivados", "1");
   if (filters.page > 1) params.set("pagina", String(filters.page));
   return params.toString();
@@ -124,7 +142,7 @@ export function listFiltersToQuery(filters: ListFilters): string {
 
 /** Cuántos filtros hay puestos (para el aviso "Limpiar filtros"); la pestaña y la página no cuentan. */
 export function activeFilterCount(filters: ListFilters): number {
-  return (filters.q.trim() ? 1 : 0) + (filters.format !== "all" ? 1 : 0) + (filters.origin !== "all" ? 1 : 0) + (filters.archived ? 1 : 0);
+  return (filters.q.trim() ? 1 : 0) + (filters.formats.length > 0 ? 1 : 0) + (filters.origins.length > 0 ? 1 : 0) + (filters.archived ? 1 : 0);
 }
 
 /** Cambiar un filtro vuelve a la página 1 (la 3 de otra búsqueda no existe). */

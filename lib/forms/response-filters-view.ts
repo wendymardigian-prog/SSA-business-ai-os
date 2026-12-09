@@ -9,7 +9,8 @@ import { DIMENSION_LABELS, dimensionValueLabel, type DimensionFilters, type Resp
 import { DIMENSION_PARAM, SUBMISSION_STATUS_LABELS, type SubmissionStatus } from "./responses";
 
 export interface ResponseViewFilters {
-  status: SubmissionStatus | "all";
+  /** Vacío = todos. */
+  statuses: SubmissionStatus[];
   contact: "with" | "without" | "all";
   dims: DimensionFilters;
 }
@@ -24,7 +25,7 @@ export interface ResponseFilterChip {
 /** Los filtros del menú «Filtros» que están puestos (no cuentan la búsqueda, la fecha ni agrupar). */
 export function countMenuFilters(filters: ResponseViewFilters, dimensions: readonly ResponseDimension[]): number {
   return (
-    (filters.status !== "all" ? 1 : 0) +
+    (filters.statuses.length > 0 ? 1 : 0) +
     (filters.contact !== "all" ? 1 : 0) +
     dimensions.filter((d) => (filters.dims[d]?.length ?? 0) > 0).length
   );
@@ -37,8 +38,9 @@ export function dimensionParam(values: readonly string[]): string | null {
 
 export function filterChips(filters: ResponseViewFilters, dimensions: readonly ResponseDimension[]): ResponseFilterChip[] {
   const chips: ResponseFilterChip[] = [];
-  if (filters.status !== "all") {
-    chips.push({ key: "estado", label: `Estado: ${SUBMISSION_STATUS_LABELS[filters.status]}`, clear: { estado: null } });
+  if (filters.statuses.length > 0) {
+    const names = filters.statuses.map((s) => SUBMISSION_STATUS_LABELS[s]);
+    chips.push({ key: "estado", label: `Estado: ${names.length <= 2 ? names.join(", ") : `${names.length} elegidos`}`, clear: { estado: null } });
   }
   if (filters.contact !== "all") {
     chips.push({ key: "contacto", label: filters.contact === "with" ? "Con contacto" : "Sin contacto", clear: { contacto: null } });

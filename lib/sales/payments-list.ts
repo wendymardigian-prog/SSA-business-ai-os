@@ -185,8 +185,7 @@ export interface PaymentListRow {
   dueDate: string | null;
   paidOn: string | null;
   delay: DelayChip;
-  /** Método, vendedor, producto y variante (8/12/2026): varios a la vez, «cualquiera de estos». */
-  methods: string[];
+  method: string | null;
   /** Comisión del procesador y neto: solo de los cobrados que tienen comisión guardada (null = «—»). */
   fee: number | null;
   net: number | null;

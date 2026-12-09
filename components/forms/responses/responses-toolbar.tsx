@@ -15,7 +15,8 @@ import {
   type ResponseViewFilters,
 } from "@/lib/forms/response-filters-view";
 import { DIMENSION_LABELS, type ResponseDimension } from "@/lib/forms/response-index";
-import { DIMENSION_PARAM, RESPONSES_DEFAULT_PERIOD } from "@/lib/forms/responses";
+import { DIMENSION_PARAM, INCOMPLETE_STATUS_PARAM, RESPONSES_DEFAULT_PERIOD, SUBMISSION_STATUSES, SUBMISSION_STATUS_LABELS } from "@/lib/forms/responses";
+import { csvParamValue } from "@/lib/url-params";
 import type { MultiFilterOption } from "@/lib/ui/multi-filter";
 
 export interface ToolbarFilters extends ResponseViewFilters {
@@ -84,20 +85,13 @@ export function ResponsesToolbarFilters({
         <div className="space-y-1 pb-1.5">
           <MenuGroupLabel>Respuesta</MenuGroupLabel>
           <div className="grid grid-cols-2 gap-2 px-2.5">
-            <label className="block">
-              <span className="mb-0.5 block text-xs text-muted-foreground">Estado</span>
-              <select
-                value={filters.status === "all" ? "" : filters.status}
-                onChange={(e) => onParams({ estado: e.target.value || null })}
-                className={`${SELECT_CLASS} ${filters.status !== "all" ? "border-primary-edge" : "border-input"}`}
-              >
-                <option value="">Todos</option>
-                <option value="received">Recibida</option>
-                <option value="no_contact">Sin contacto</option>
-                <option value="spam">Spam</option>
-                <option value="incompletas">Incompletas (sin enviar)</option>
-              </select>
-            </label>
+            {/* Varios estados a la vez («cualquiera de estos», `?estado=a,b`). */}
+            <MultiFilterField
+              label="Estado"
+              options={SUBMISSION_STATUSES.map((s) => ({ value: s, label: SUBMISSION_STATUS_LABELS[s] }))}
+              selected={filters.statuses}
+              onChange={(values) => onParams({ estado: csvParamValue(values) })}
+            />
             <label className="block">
               <span className="mb-0.5 block text-xs text-muted-foreground">Contacto</span>
               <select
@@ -110,6 +104,17 @@ export function ResponsesToolbarFilters({
                 <option value="sin">Sin contacto</option>
               </select>
             </label>
+          </div>
+
+          {/* Las incompletas son otra lista (lo que se completó sin enviar): no se mezclan con los estados. */}
+          <div className="px-2.5">
+            <button
+              type="button"
+              onClick={() => onParams({ estado: INCOMPLETE_STATUS_PARAM })}
+              className="text-xs font-medium text-primary-ink hover:underline"
+            >
+              Ver las incompletas (sin enviar)
+            </button>
           </div>
 
           <MenuGroupLabel>Origen</MenuGroupLabel>

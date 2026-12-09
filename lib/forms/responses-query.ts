@@ -10,6 +10,7 @@ import type { ResponseFilters } from "./responses";
 
 export interface FilterableQuery<Q> {
   eq(column: string, value: unknown): Q;
+  in(column: string, values: readonly unknown[]): Q;
   not(column: string, operator: string, value: unknown): Q;
   is(column: string, value: null): Q;
   gte(column: string, value: unknown): Q;
@@ -28,7 +29,8 @@ export function applyResponseFilters<Q extends FilterableQuery<Q>>(
   now: Date = new Date(),
 ): Q {
   let q = query;
-  if (filters.status && filters.status !== "all") q = q.eq("status", filters.status);
+  // Varios estados = cualquiera de ellos (los valores ya se validaron contra la lista).
+  if (filters.statuses && filters.statuses.length > 0) q = q.in("status", filters.statuses);
   if (filters.contact === "with") q = q.not("contact_id", "is", null);
   if (filters.contact === "without") q = q.is("contact_id", null);
   const period = filters.period;

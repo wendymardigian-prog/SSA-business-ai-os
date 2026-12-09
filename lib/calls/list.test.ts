@@ -80,26 +80,38 @@ describe("parseCallFilters", () => {
   });
   it("lee los validos", () => {
     const f = parseCallFilters({ closer: CLOSER, estado: "analyzed", vinculo: "sin_vincular", cmin: "60", lmax: "90", tipo: CLOSER, resultado: "venta_deposito", desde: "2026-10-01", hasta: "2026-10-31", q: " Ana, (x) ", pagina: "3" }, ctx);
-    expect(f).toMatchObject({ closer: CLOSER, estado: "analyzed", vinculo: "sin_vincular", closerMin: 60, leadMax: 90, tipo: CLOSER, resultado: "venta_deposito", desde: "2026-10-01", hasta: "2026-10-31", q: "Ana x", pagina: 3 });
+    expect(f).toMatchObject({ closers: [CLOSER], estados: ["analyzed"], vinculo: "sin_vincular", closerMin: 60, leadMax: 90, tipos: [CLOSER], resultados: ["venta_deposito"], desde: "2026-10-01", hasta: "2026-10-31", q: "Ana x", pagina: 3 });
   });
   it("el area acepta un id o \"sin\"; el tipo, solo un id: una clave vieja en un link de antes se ignora", () => {
     const ID = "11111111-1111-4111-8111-111111111111";
-    expect(parseCallFilters({ area: ID, tipo: ID }, ctx)).toMatchObject({ area: ID, tipo: ID });
-    expect(parseCallFilters({ area: "sin" }, ctx).area).toBe("sin");
-    expect(parseCallFilters({ area: "ventas" }, ctx).area).toBe("");
-    expect(parseCallFilters({ tipo: "cierre" }, ctx).tipo).toBe("");
-    expect(countActiveCallFilters({ ...EMPTY_FILTERS, area: "sin" })).toBe(1);
-    expect(callFiltersToParams({ ...EMPTY_FILTERS, area: "sin" }).toString()).toBe("area=sin");
+    expect(parseCallFilters({ area: ID, tipo: ID }, ctx)).toMatchObject({ areas: [ID], tipos: [ID] });
+    expect(parseCallFilters({ area: "sin" }, ctx).areas).toEqual(["sin"]);
+    expect(parseCallFilters({ area: "ventas" }, ctx).areas).toEqual([]);
+    expect(parseCallFilters({ tipo: "cierre" }, ctx).tipos).toEqual([]);
+    expect(countActiveCallFilters({ ...EMPTY_FILTERS, areas: ["sin"] })).toBe(1);
+    expect(callFiltersToParams({ ...EMPTY_FILTERS, areas: ["sin"] }).toString()).toBe("area=sin");
   });
   it("acota los puntajes a 0..100 y valida el tipo", () => {
     expect(parseCallFilters({ cmin: "-5", cmax: "500" }, ctx)).toMatchObject({ closerMin: 0, closerMax: 100 });
-    expect(parseCallFilters({ tipo: "<script>" }, ctx).tipo).toBe("");
+    expect(parseCallFilters({ tipo: "<script>" }, ctx).tipos).toEqual([]);
   });
-  it("un parametro repetido toma el primero", () => {
-    expect(parseCallFilters({ estado: ["error", "analyzed"] }, ctx).estado).toBe("error");
+  it("varias opciones: lista con comas o parametro repetido; lo invalido se descarta y el resto sigue", () => {
+    const OTHER = "22222222-2222-4222-8222-222222222222";
+    const ctx2 = { closerIds: [CLOSER, OTHER] };
+    // Un parametro repetido ya no toma solo el primero: son los dos.
+    expect(parseCallFilters({ estado: ["error", "analyzed"] }, ctx).estados).toEqual(["error", "analyzed"]);
+    expect(parseCallFilters({ estado: "error,nope,analyzed" }, ctx).estados).toEqual(["error", "analyzed"]);
+    expect(parseCallFilters({ closer: `${CLOSER},inventado,${OTHER}` }, ctx2).closers).toEqual([CLOSER, OTHER]);
+    expect(parseCallFilters({ area: ["sin", OTHER, "ventas"] }, ctx).areas).toEqual(["sin", OTHER]);
+    expect(parseCallFilters({ resultado: "venta,<x>,no_venta" }, ctx).resultados).toEqual(["venta", "no_venta"]);
+    const f = parseCallFilters({ closer: `${CLOSER},${OTHER}`, tipo: `${CLOSER},${OTHER}`, estado: "error,analyzed" }, ctx2);
+    expect(countActiveCallFilters(f)).toBe(3);
+    expect(callFiltersToParams(f).toString()).toBe(`closer=${encodeURIComponent(`${CLOSER},${OTHER}`)}&tipo=${encodeURIComponent(`${CLOSER},${OTHER}`)}&estado=${encodeURIComponent("error,analyzed")}`);
+    // Ida y vuelta: lo que se escribe se vuelve a leer igual (las vistas guardadas lo necesitan).
+    expect(parseCallFilters(Object.fromEntries(callFiltersToParams(f).entries()), ctx2)).toEqual(f);
   });
   it("cuenta los filtros activos y arma la URL de vuelta", () => {
-    const f: CallFilters = { ...EMPTY_FILTERS, tipo: "cierre", closerMin: 60, pagina: 2 };
+    const f: CallFilters = { ...EMPTY_FILTERS, tipos: ["cierre"], closerMin: 60, pagina: 2 };
     expect(countActiveCallFilters(f)).toBe(2);
     expect(callFiltersToParams(f).toString()).toBe("tipo=cierre&cmin=60&pagina=2");
   });
@@ -109,7 +121,7 @@ describe("parseCallFilters", () => {
 function recorder() {
   const calls: Array<[string, ...unknown[]]> = [];
   const q: Record<string, unknown> = {};
-  for (const m of ["eq", "is", "not", "gte", "lte", "or"]) q[m] = (...a: unknown[]) => { calls.push([m, ...a]); return q; };
+  for (const m of ["eq", "in", "is", "not", "gte", "lte", "or"]) q[m] = (...a: unknown[]) => { calls.push([m, ...a]); return q; };
   return { q: q as never, calls };
 }
 
@@ -129,11 +141,24 @@ describe("applyCallFilters: se aplican en la consulta", () => {
   });
   it("closer, tipo, resultado, estado y rangos de puntaje", () => {
     const { q, calls } = recorder();
-    applyCallFilters(q, { ...EMPTY_FILTERS, closer: CLOSER, tipo: CLOSER, resultado: "venta", estado: "analyzed", closerMin: 60, leadMax: 80 }, { timeZone: "UTC" });
+    applyCallFilters(q, { ...EMPTY_FILTERS, closers: [CLOSER], tipos: [CLOSER], resultados: ["venta", "no_venta"], estados: ["analyzed", "error"], closerMin: 60, leadMax: 80 }, { timeZone: "UTC" });
     expect(calls).toEqual(expect.arrayContaining([
-      ["eq", "recorded_by_user_id", CLOSER], ["eq", "category_id", CLOSER], ["eq", "outcome", "venta"],
-      ["eq", "analysis_status", "analyzed"], ["gte", "closer_score", 60], ["lte", "lead_score", 80],
+      ["in", "recorded_by_user_id", [CLOSER]], ["in", "category_id", [CLOSER]], ["in", "outcome", ["venta", "no_venta"]],
+      ["in", "analysis_status", ["analyzed", "error"]], ["gte", "closer_score", 60], ["lte", "lead_score", 80],
     ]));
+  });
+  it("área: «sin clasificar» sola, ids solos, o las dos juntas en un or", () => {
+    const AREA_A = "22222222-2222-4222-8222-222222222222";
+    const AREA_B = "33333333-3333-4333-8333-333333333333";
+    const sin = recorder();
+    applyCallFilters(sin.q, { ...EMPTY_FILTERS, areas: ["sin"] }, { timeZone: "UTC" });
+    expect(sin.calls).toEqual([["is", "archived_at", null], ["is", "area_id", null], ["eq", "no_show", false]]);
+    const ids = recorder();
+    applyCallFilters(ids.q, { ...EMPTY_FILTERS, areas: [AREA_A, AREA_B] }, { timeZone: "UTC" });
+    expect(ids.calls).toContainEqual(["in", "area_id", [AREA_A, AREA_B]]);
+    const mixed = recorder();
+    applyCallFilters(mixed.q, { ...EMPTY_FILTERS, areas: ["sin", AREA_A, "x),or(y"] }, { timeZone: "UTC" });
+    expect(mixed.calls).toEqual([["is", "archived_at", null], ["or", `and(area_id.is.null,no_show.eq.false),area_id.in.(${AREA_A})`]]);
   });
   it("el rango de fechas se interpreta en la zona de quien mira (Costa Rica = UTC-6)", () => {
     const { q, calls } = recorder();

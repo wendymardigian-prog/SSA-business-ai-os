@@ -1,8 +1,7 @@
 import { getWorkspace } from "@/lib/workspace";
 import { requirePermission } from "@/lib/auth/guards";
 import { listBroadcastChannels } from "@/lib/broadcasts/channels";
-import { parseStatusFilter, STATUS_FILTERS } from "@/lib/broadcasts/list";
-import { firstParam } from "@/lib/url-params";
+import { parseStatusFilters, STATUS_FILTERS } from "@/lib/broadcasts/list";
 import { resolveViewerTimezone } from "@/lib/user-timezone";
 import type { BroadcastStatus } from "@/lib/types/database";
 import { BroadcastsView, type BroadcastListItem } from "./broadcasts-view";
@@ -11,19 +10,20 @@ import { BroadcastsView, type BroadcastListItem } from "./broadcasts-view";
  * Broadcasts: un mensaje a muchos contactos, por WhatsApp (con ritmo, para no
  * bloquear el número) o por email (docs/broadcasts.md). `?estado=` filtra por
  * estado en la consulta (así aparecen también los viejos); el orden es siempre
- * por fecha de creación, lo más nuevo arriba.
+ * por fecha de creación, lo más nuevo arriba. Se pueden elegir varios estados
+ * (`?estado=borrador,programado`): entra cualquiera de ellos.
  */
 export default async function BroadcastsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   // Equipo y roles (F22): la pagina pide su permiso; desde la 00285 la RLS tambien.
   await requirePermission("broadcasts.manage");
   const { workspace, supabase } = await getWorkspace();
-  const statusFilter = parseStatusFilter(firstParam((await searchParams).estado));
+  const statusFilter = parseStatusFilters((await searchParams).estado);
 
   let list = supabase
     .from("broadcasts")
     .select("id, name, status, channel_id, total_recipients, sent, failed, skipped, scheduled_for, created_at, started_at, completed_at")
     .eq("workspace_id", workspace.id);
-  if (statusFilter) list = list.eq("status", statusFilter);
+  if (statusFilter.length > 0) list = list.in("status", statusFilter);
 
   const countFor = (status: BroadcastStatus) =>
     supabase.from("broadcasts").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("status", status);

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AgentRunSource, AgentRunStatus, Database, Json } from "@/lib/types/database";
 import { DATE_PRESETS, type DatePreset } from "@/lib/dates";
-import { firstParam, pickEnum, pickPage, sanitizeSearch, type SearchParams } from "@/lib/url-params";
+import { csvListParam, csvParamValue, firstParam, pickEnum, pickEnumList, pickPage, sanitizeSearch, type SearchParams } from "@/lib/url-params";
 import { AGENT_RUN_PUBLIC_COLUMNS } from "./public";
 import { RUN_STATUS_LABELS } from "./run-labels";
 import { RUN_ORDERS, type RunFilters, type RunOrder, type RunRow, type RunStepRow } from "./screen";
@@ -76,18 +76,9 @@ export function parseRunFilters(
     currentOrigen?: string | null;
   },
 ): RunFilters {
-  const agenteRaw = firstParam(params.agente);
-  const defaultAgente = known.currentAgentId ?? AGENT_FILTER_ALL;
-  const agente =
-    agenteRaw === AGENT_FILTER_ALL || agenteRaw === AGENT_FILTER_NONE
-      ? agenteRaw
-      : known.agentIds.includes(agenteRaw)
-        ? agenteRaw
-        : defaultAgente;
-  const canal = pickEnum(params.canal, known.channelIds);
+  const agentes = pickWithDefault(params.agente, [...known.agentIds, AGENT_FILTER_NONE], known.currentAgentId);
   const origenOptions = [...(known.sources ?? []), CLOSE_CLASSIFICATION.id];
-  const origenRaw = firstParam(params.origen);
-  const origen = origenRaw ? pickEnum(params.origen, origenOptions) || (known.currentOrigen ?? "") : (known.currentOrigen ?? "");
+  const origenes = pickWithDefault(params.origen, origenOptions, known.currentOrigen ?? null);
   const num = (v: string): number | null => {
     if (!v) return null;
     const n = Number(v);
@@ -98,23 +89,51 @@ export function parseRunFilters(
     datePreset: pickEnum<DatePreset>(params.fecha, DATE_PRESETS),
     dateFrom: firstParam(params.desde),
     dateTo: firstParam(params.hasta),
-    agente,
-    canal,
+    agentes,
+    canales: pickEnumList(params.canal, known.channelIds),
     contacto: /^[0-9a-f-]{36}$/i.test(firstParam(params.contacto)) ? firstParam(params.contacto) : "",
     conversacion: /^[0-9a-f-]{36}$/i.test(firstParam(params.c)) ? firstParam(params.c) : "",
     q: sanitizeSearch(firstParam(params.q)),
-    resultado: pickEnum(params.resultado, STATUS_VALUES),
+    resultados: pickEnumList(params.resultado, STATUS_VALUES),
     modelo: pickEnum(params.modelo, known.models),
     accion: pickEnum(params.accion, known.toolNames),
     regla: pickRuleFilter(firstParam(params.regla), known.ruleIds ?? []),
     detalle: isRunDetailFilter(firstParam(params.detalle)) ? firstParam(params.detalle) : "",
     costoMin: known.allowCost ? num(firstParam(params.costo_min)) : null,
     costoMax: known.allowCost ? num(firstParam(params.costo_max)) : null,
-    origen,
+    origenes,
     sinPrecio: known.allowCost && firstParam(params.sin_precio) === "1",
     masLentas: firstParam(params.lentas) === "1",
     orden: pickOrden(params, known.allowCost),
   };
+}
+
+/**
+ * Un filtro de varias opciones con un valor «de la pestaña» (el agente o la tarea abiertos). Sin nada en la URL, ese
+ * valor; `todos` (solo o en la lista) es «todos» puesto a mano, la lista vacía. Cada valor se valida contra los que
+ * existen; si no queda ninguno, vale el de la pestaña (un link roto no muestra todo de golpe).
+ */
+function pickWithDefault(value: SearchParams[string], allowed: readonly string[], current: string | null): string[] {
+  const fallback = current ? [current] : [];
+  const raw = csvListParam(value);
+  if (raw.length === 0) return fallback;
+  if (raw.includes(AGENT_FILTER_ALL)) return [];
+  const picked = raw.filter((v) => allowed.includes(v));
+  return picked.length > 0 ? picked : fallback;
+}
+
+/** Iguales sin importar el orden. */
+function sameList(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((v) => b.includes(v));
+}
+
+/**
+ * Lo que se escribe en la URL para una lista elegida en la pantalla. Con un valor «de la pestaña», la lista vacía se
+ * escribe `todos` (si no, al leerla volvería ese valor). "" = sacar el parámetro.
+ */
+export function runListParamValue(values: readonly string[], current: string | null = null): string {
+  if (values.length === 0) return current ? AGENT_FILTER_ALL : "";
+  return csvParamValue(values) ?? "";
 }
 
 /**
@@ -137,13 +156,13 @@ function pickOrden(params: SearchParams, allowCost: boolean): RunOrder {
 export function countActiveRunFilters(f: RunFilters, currentAgentId: string | null, currentOrigen: string | null = null): number {
   let n = 0;
   if (f.datePreset) n++;
-  if (f.agente !== (currentAgentId ?? AGENT_FILTER_ALL)) n++;
-  if (f.canal) n++;
+  if (!sameList(f.agentes, currentAgentId ? [currentAgentId] : [])) n++;
+  if (f.canales.length) n++;
   if (f.contacto || f.conversacion || f.q) n++;
-  if (f.resultado) n++;
+  if (f.resultados.length) n++;
   if (f.modelo) n++;
   if (f.accion) n++;
-  if (f.origen !== (currentOrigen ?? "")) n++;
+  if (!sameList(f.origenes, currentOrigen ? [currentOrigen] : [])) n++;
   n += countNewRunFilters(f.detalle, f.regla);
   if (f.costoMin !== null || f.costoMax !== null) n++;
   if (f.sinPrecio) n++;
@@ -155,14 +174,33 @@ export function countActiveRunFilters(f: RunFilters, currentAgentId: string | nu
 /**
  * El filtro de Origen admite el pseudo-valor "close_classification" (no es un
  * `agent_runs.source` real): se traduce a `source = conversation_summary` más
- * `status_detail LIKE '%classified%'`. Cualquier otro valor es un `source` de
- * verdad y se filtra por igualdad, como siempre.
+ * `status_detail LIKE '%classified%'`. Los demás valores son `source` de verdad
+ * y van en un `in`. Con los dos a la vez, un `or` que junta las dos condiciones
+ * (los valores ya vienen validados contra los orígenes que existen).
  */
-export function applyOrigenFilter<Q extends { eq: (...a: any[]) => Q; like: (...a: any[]) => Q }>(query: Q, origen: string): Q {
-  if (origen === CLOSE_CLASSIFICATION.id) {
-    return query.eq("source", CLOSE_CLASSIFICATION.source).like("status_detail", CLOSE_CLASSIFICATION.detailLike as string);
+export function applyOrigenFilter<Q extends { eq: (...a: any[]) => Q; in: (...a: any[]) => Q; like: (...a: any[]) => Q; or: (...a: any[]) => Q }>(
+  query: Q,
+  origenes: readonly string[],
+): Q {
+  const closeClassification = origenes.includes(CLOSE_CLASSIFICATION.id);
+  const sources = origenes.filter((o) => o !== CLOSE_CLASSIFICATION.id) as AgentRunSource[];
+  const detailLike = CLOSE_CLASSIFICATION.detailLike as string;
+  if (closeClassification && sources.length === 0) {
+    return query.eq("source", CLOSE_CLASSIFICATION.source).like("status_detail", detailLike);
   }
-  return query.eq("source", origen as AgentRunSource);
+  if (!closeClassification) return sources.length ? query.in("source", sources) : query;
+  // En un `or` de PostgREST el comodín del `like` es `*`, no `%`.
+  const close = `and(source.eq.${CLOSE_CLASSIFICATION.source},status_detail.like.${detailLike.replace(/%/g, "*")})`;
+  return query.or(`source.in.(${sources.join(",")}),${close}`);
+}
+
+/** El filtro de agente: ids en un `in`, «sin agente» como `agent_id` nulo, o las dos cosas en un `or`. */
+export function applyAgentFilter<Q extends { in: (...a: any[]) => Q; is: (...a: any[]) => Q; or: (...a: any[]) => Q }>(query: Q, agentes: readonly string[]): Q {
+  const none = agentes.includes(AGENT_FILTER_NONE);
+  const ids = agentes.filter((a) => a !== AGENT_FILTER_NONE && a !== AGENT_FILTER_ALL);
+  if (none && ids.length === 0) return query.is("agent_id", null);
+  if (!none) return ids.length ? query.in("agent_id", ids) : query;
+  return query.or(`agent_id.is.null,agent_id.in.(${ids.join(",")})`);
 }
 
 /** La columna y el sentido del `ORDER BY`, segun `orden` (Bloque Agentes IA). "caras"/"baratas" sin permiso de costo caen a "recientes". */
@@ -298,15 +336,14 @@ export async function loadRuns(
     .select(`${cols}, ${contactJoin}${stepJoin}`, { count: "exact" })
     .eq("workspace_id", args.workspaceId);
 
-  if (f.agente === AGENT_FILTER_NONE) query = query.is("agent_id", null);
-  else if (f.agente !== AGENT_FILTER_ALL) query = query.eq("agent_id", f.agente);
-  if (f.canal) query = query.eq("channel_id", f.canal);
+  query = applyAgentFilter(query, f.agentes);
+  if (f.canales.length) query = query.in("channel_id", f.canales);
   if (f.contacto) query = query.eq("contact_id", f.contacto);
   if (f.conversacion) query = query.eq("conversation_id", f.conversacion);
   if (f.q) query = query.ilike("contacts.display_name", `%${f.q}%`);
-  if (f.resultado) query = query.eq("status", f.resultado as AgentRunStatus);
+  if (f.resultados.length) query = query.in("status", f.resultados as AgentRunStatus[]);
   if (f.modelo) query = query.eq("model", f.modelo);
-  if (f.origen) query = applyOrigenFilter(query, f.origen);
+  query = applyOrigenFilter(query, f.origenes);
   if (f.accion) query = query.eq("agent_run_steps.kind", "tool_call").eq("agent_run_steps.name", f.accion);
 
   // Regla y detalle (§15.4). El detalle se busca con `like`: `status_detail`
@@ -426,15 +463,14 @@ export async function findAdjacentRun(
     .select(`id${contactJoin}${stepJoin}`)
     .eq("workspace_id", args.workspaceId);
 
-  if (f.agente === AGENT_FILTER_NONE) query = query.is("agent_id", null);
-  else if (f.agente !== AGENT_FILTER_ALL) query = query.eq("agent_id", f.agente);
-  if (f.canal) query = query.eq("channel_id", f.canal);
+  query = applyAgentFilter(query, f.agentes);
+  if (f.canales.length) query = query.in("channel_id", f.canales);
   if (f.contacto) query = query.eq("contact_id", f.contacto);
   if (f.conversacion) query = query.eq("conversation_id", f.conversacion);
   if (f.q) query = query.ilike("contacts.display_name", `%${f.q}%`);
-  if (f.resultado) query = query.eq("status", f.resultado as AgentRunStatus);
+  if (f.resultados.length) query = query.in("status", f.resultados as AgentRunStatus[]);
   if (f.modelo) query = query.eq("model", f.modelo);
-  if (f.origen) query = applyOrigenFilter(query, f.origen);
+  query = applyOrigenFilter(query, f.origenes);
   if (f.accion) query = query.eq("agent_run_steps.kind", "tool_call").eq("agent_run_steps.name", f.accion);
   const detail = runDetailQuery(f.detalle, f.regla);
   if (detail.statusDetailLike) query = query.like("status_detail", detail.statusDetailLike);

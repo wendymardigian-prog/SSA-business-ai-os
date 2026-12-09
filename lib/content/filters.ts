@@ -8,16 +8,18 @@
  */
 
 import type { ContentPostStatus } from "@/lib/types/database";
+import { csvListParam } from "@/lib/url-params";
 
 export type ContentView = "kanban" | "calendar" | "list";
 
 export interface ContentFilters {
   view: ContentView;
-  /** Red, o "todas". */
-  platform: string | null;
-  status: ContentPostStatus | null;
-  /** Autor, por id. */
-  author: string | null;
+  /** Redes elegidas (`?red=a,b`): entra lo que apunta a cualquiera de ellas. Vacio = todas. */
+  platforms: string[];
+  /** Estados elegidos (`?estado=a,b`): cualquiera de ellos. Vacio = todos. */
+  statuses: ContentPostStatus[];
+  /** Autores, por id (`?autor=a,b`): cualquiera de ellos. Vacio = todos. */
+  authors: string[];
   /** Mes que se mira en el calendario: "2026-10". */
   month: string | null;
   /** Que se cuenta en el resumen del calendario. */
@@ -40,6 +42,8 @@ export interface ContentFilters {
 /** El valor del filtro de Responsable que significa «piezas sin responsable». */
 export const NO_RESPONSIBLE = "none";
 const MAX_RESPONSIBLE = 30;
+/** Tope de valores de los otros filtros de varias opciones (redes, estados, autores). */
+const MAX_LIST = 30;
 
 const VIEWS: ContentView[] = ["kanban", "calendar", "list"];
 
@@ -79,19 +83,21 @@ export function parseContentFilters(
     params instanceof URLSearchParams ? params.getAll("responsable") : params.responsable,
   );
 
+  // Los filtros de varias opciones: lista con comas o parametro repetido (un link viejo con uno solo es una lista de uno).
+  const list = (key: string): string[] =>
+    csvListParam(params instanceof URLSearchParams ? params.getAll(key) : params[key], MAX_LIST);
+
   const view = get("vista");
-  const status = get("estado");
   const month = get("mes");
   const count = get("contar");
   const paid = get("pautada");
 
   return {
     view: VIEWS.includes(view as ContentView) ? (view as ContentView) : "kanban",
-    platform: get("red"),
-    // Un estado inventado en la URL no filtra por nada en vez de vaciar la
-    // lista sin explicacion.
-    status: STATUSES.includes(status as ContentPostStatus) ? (status as ContentPostStatus) : null,
-    author: get("autor"),
+    platforms: list("red"),
+    // Un estado inventado en la URL se descarta en vez de vaciar la lista sin explicacion.
+    statuses: list("estado").filter((s): s is ContentPostStatus => STATUSES.includes(s as ContentPostStatus)),
+    authors: list("autor"),
     month: month && /^\d{4}-\d{2}$/.test(month) ? month : null,
     count: count === "publications" ? "publications" : "pieces",
     q: get("q"),
@@ -105,9 +111,9 @@ export function parseContentFilters(
 export function contentFiltersToQuery(filters: ContentFilters): string {
   const params = new URLSearchParams();
   if (filters.view !== "kanban") params.set("vista", filters.view);
-  if (filters.platform) params.set("red", filters.platform);
-  if (filters.status) params.set("estado", filters.status);
-  if (filters.author) params.set("autor", filters.author);
+  if (filters.platforms.length > 0) params.set("red", filters.platforms.join(","));
+  if (filters.statuses.length > 0) params.set("estado", filters.statuses.join(","));
+  if (filters.authors.length > 0) params.set("autor", filters.authors.join(","));
   if (filters.month) params.set("mes", filters.month);
   if (filters.count !== "pieces") params.set("contar", filters.count);
   if (filters.q) params.set("q", filters.q);
@@ -118,10 +124,11 @@ export function contentFiltersToQuery(filters: ContentFilters): string {
 
 /**
  * Si algo (una idea o una pieza) entra en el filtro de Red de la barra
- * superior (F98): sin red elegida entra todo; con una, lo que apunta a ella.
+ * superior (F98): sin redes elegidas entra todo; con varias, lo que apunta a
+ * cualquiera de ellas.
  */
-export function matchesPlatform(platforms: string[], platform: string | null): boolean {
-  return platform === null || platforms.includes(platform);
+export function matchesPlatform(platforms: readonly string[], selected: readonly string[]): boolean {
+  return selected.length === 0 || platforms.some((p) => selected.includes(p));
 }
 
 export interface FilterablePost {
@@ -148,14 +155,14 @@ export function applyContentFilters<T extends FilterablePost>(
   const needle = filters.q?.toLowerCase() ?? null;
 
   return posts.filter((post) => {
-    if (filters.status && post.status !== filters.status) return false;
-    if (filters.author && post.createdBy !== filters.author) return false;
+    if (filters.statuses.length > 0 && !filters.statuses.includes(post.status)) return false;
+    if (filters.authors.length > 0 && (post.createdBy === null || !filters.authors.includes(post.createdBy))) return false;
     if (filters.responsible && filters.responsible.length > 0) {
       const mine = post.assignedTo ?? null;
       const match = mine === null ? filters.responsible.includes(NO_RESPONSIBLE) : filters.responsible.includes(mine);
       if (!match) return false;
     }
-    if (filters.platform && !post.platforms.includes(filters.platform)) return false;
+    if (!matchesPlatform(post.platforms, filters.platforms)) return false;
     if (needle && !post.title.toLowerCase().includes(needle)) return false;
     if (filters.paid === "si" && !post.paid) return false;
     if (filters.paid === "no" && post.paid) return false;
@@ -181,9 +188,9 @@ export function applyContentFilters<T extends FilterablePost>(
  */
 export function activeFilterCount(filters: ContentFilters): number {
   return [
-    filters.platform,
-    filters.status,
-    filters.author,
+    filters.platforms.length > 0 ? "red" : null,
+    filters.statuses.length > 0 ? "estado" : null,
+    filters.authors.length > 0 ? "autor" : null,
     filters.q,
     filters.paid,
     filters.responsible && filters.responsible.length > 0 ? "responsable" : null,

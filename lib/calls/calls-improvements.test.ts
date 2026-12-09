@@ -97,6 +97,7 @@ describe("filtro de internas", () => {
     const calls: Array<[string, string, unknown]> = [];
     const q = {
       eq: (c: string, v: unknown) => (calls.push(["eq", c, v]), q),
+      in: () => q,
       is: () => q,
       not: () => q,
       gte: () => q,
