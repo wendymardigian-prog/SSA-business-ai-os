@@ -92,8 +92,11 @@ export interface InboxFilters {
   channelIds: string[];
   /** Ids de tags; el contacto tiene que tener al menos uno. */
   tagIds: string[];
-  /** "", "sin-asignar", "agente-ia", "mias" o el id de un miembro. */
-  assignment: string;
+  /**
+   * Lo elegido en «Asignación» (vacío = todas): "sin-asignar", "agente-ia", "mias" o ids de miembros. Varias opciones
+   * son «cualquiera de estas» (`lib/inbox/assignment-filter.ts`).
+   */
+  assignment: string[];
   datePreset: DatePreset | "";
   dateFrom: string;
   dateTo: string;
@@ -128,7 +131,7 @@ export const EMPTY_INBOX_FILTERS: InboxFilters = {
   platforms: [],
   channelIds: [],
   tagIds: [],
-  assignment: ASSIGNMENT_ANY,
+  assignment: [],
   datePreset: "",
   dateFrom: "",
   dateTo: "",
@@ -167,7 +170,7 @@ export function countActiveFilters(filters: InboxFilters): number {
   if (filters.platforms.length > 0) count++;
   if (filters.channelIds.length > 0) count++;
   if (filters.tagIds.length > 0) count++;
-  if (filters.assignment) count++;
+  if (filters.assignment.length > 0) count++;
   if (filters.datePreset) count++;
   if (filters.agentError) count++;
   if (filters.needsHuman) count++;
@@ -187,7 +190,7 @@ export function countActiveFilters(filters: InboxFilters): number {
  * el cliente y hay que volver a preguntarle al servidor.
  */
 export function needsServerToFilter(filters: InboxFilters): boolean {
-  return filters.tagIds.length > 0 || filters.assignment !== ASSIGNMENT_ANY || !!filters.hideKnown || !!filters.hideCustomers || !!filters.onlyUnidentified;
+  return filters.tagIds.length > 0 || filters.assignment.length > 0 || !!filters.hideKnown || !!filters.hideCustomers || !!filters.onlyUnidentified;
 }
 
 export interface FilterableRow {

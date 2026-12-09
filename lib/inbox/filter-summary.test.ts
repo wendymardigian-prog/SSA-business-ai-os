@@ -48,7 +48,7 @@ describe("countMenuFilters (el numero del boton, I3)", () => {
     const all = f({
       platforms: ["instagram"],
       tagIds: ["t1"],
-      assignment: "u1",
+      assignment: ["u1"],
       datePreset: "7d",
       agentError: true,
       needsHuman: true,
@@ -95,11 +95,12 @@ describe("describeInboxFilters (la linea de resumen, I3)", () => {
   });
 
   it("la asignacion se dice con el nombre de la persona", () => {
-    expect(describeInboxFilters(f({ assignment: "u1" }), catalog)).toContain("Asignadas a Ana");
-    expect(describeInboxFilters(f({ assignment: "sin-asignar" }), catalog)).toContain("Sin asignar");
-    expect(describeInboxFilters(f({ assignment: "agente-ia" }), catalog)).toContain(
+    expect(describeInboxFilters(f({ assignment: ["u1"] }), catalog)).toContain("Asignadas a Ana");
+    expect(describeInboxFilters(f({ assignment: ["sin-asignar"] }), catalog)).toContain("Sin asignar");
+    expect(describeInboxFilters(f({ assignment: ["agente-ia"] }), catalog)).toContain(
       "Asignadas al agente IA",
     );
+    expect(describeInboxFilters(f({ assignment: ["u1", "sin-asignar"] }), catalog)).toContain("Asignación: 2 opciones");
   });
 
   it("la fecha: el preset, o el rango con las dos puntas", () => {

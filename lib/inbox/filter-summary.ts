@@ -9,7 +9,6 @@ import { DATE_PRESET_LABELS } from "@/lib/dates";
 import { accountFilterLabel, type InboxAccount } from "@/lib/inbox/accounts";
 import {
   ASSIGNMENT_AI,
-  ASSIGNMENT_ANY,
   ASSIGNMENT_MINE,
   ASSIGNMENT_UNASSIGNED,
   INBOX_LIST_TYPE_LABELS,
@@ -63,8 +62,10 @@ function dateLabel(filters: InboxFilters): string | null {
   return DATE_PRESET_LABELS.custom;
 }
 
-function assignmentLabel(assignment: string, members: FilterSummaryCatalog["members"]): string | null {
-  if (assignment === ASSIGNMENT_ANY) return null;
+function assignmentLabel(values: readonly string[], members: FilterSummaryCatalog["members"]): string | null {
+  if (values.length === 0) return null;
+  if (values.length > 1) return `Asignación: ${values.length} opciones`;
+  const assignment = values[0];
   if (assignment === ASSIGNMENT_UNASSIGNED) return "Sin asignar";
   if (assignment === ASSIGNMENT_AI) return "Asignadas al agente IA";
   if (assignment === ASSIGNMENT_MINE) return "Asignadas a mí";

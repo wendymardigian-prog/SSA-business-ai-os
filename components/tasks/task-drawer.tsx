@@ -28,11 +28,11 @@ import { TaskServiceBlock } from "@/components/services/task-service-block"; // 
 import { TaskRepeatSection, TaskSeriesFixButton, seriesFixItemOf } from "./task-repeat-section"; // @plantilla-quitar(servicios)
 import { Tip } from "@/components/ui/tooltip";
 import { classHref } from "@/lib/program/class-drawer"; // @plantilla-quitar(servicios)
+import { useReturnTo } from "@/components/ui/return-link";
 
 export interface TaskDrawerProps {
   /** `view`: una tarea que existe. `create`: el formulario completo de una tarea nueva. */
   mode: "view" | "create";
-import { useReturnTo } from "@/components/ui/return-link";
   /** En `view`, la tarea; si es null, no existe o no se puede ver. */
   task: TaskRow | null;
   allTasks: TaskRow[];
