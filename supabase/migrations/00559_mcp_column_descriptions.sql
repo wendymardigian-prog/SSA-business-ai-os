@@ -268,7 +268,7 @@ select pg_temp.describe_col('public','broadcasts','id', $d$Identificador del bro
 select pg_temp.describe_col('public','broadcasts','workspace_id', $d$Negocio (workspace) al que pertenece el broadcast.$d$);
 select pg_temp.describe_col('public','broadcasts','name', $d$Nombre interno del broadcast (hasta 120 caracteres); si no se escribe, «Broadcast sin nombre». No lo ve el destinatario.$d$);
 select pg_temp.describe_col('public','broadcasts','status', $d$Estado: draft (borrador, se edita), scheduled (en cola esperando scheduled_for), sending (enviándose), paused (pausado), completed (no quedan destinatarios pendientes) o cancelled (cancelado).$d$);
-select pg_temp.describe_col('public','broadcasts','message_content', $d$Heredada del sistema original (ZernFlow). Desde la migración 00285 no se usa: el texto del mensaje va en message_variants.$d$);
+select pg_temp.describe_col('public','broadcasts','message_content', $d$Heredada del sistema original. Desde la migración 00285 no se usa: el texto del mensaje va en message_variants.$d$);
 select pg_temp.describe_col('public','broadcasts','segment_filter', $d$Heredada del sistema original (filtro de audiencia viejo). Desde la 00285 no se usa: la audiencia va en audience_params.$d$);
 select pg_temp.describe_col('public','broadcasts','scheduled_for', $d$Fecha y hora (UTC) en que tiene que empezar a salir. Null = sale apenas se pone en cola. Mientras no llega, el broadcast queda en status scheduled.$d$);
 select pg_temp.describe_col('public','broadcasts','total_recipients', $d$Cantidad de destinatarios a los que se les puede mandar, calculada al poner el broadcast en cola (sin contar los salteados).$d$);
