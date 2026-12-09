@@ -18,7 +18,7 @@ const rolePerms = (keys: string[]) => (key: string) => keys.includes(key);
 
 function emptyQuery(rows: unknown[] = []) {
   const q: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "is", "neq", "order", "limit", "ilike", "in", "or", "gte"]) q[m] = () => q;
+  for (const m of ["select", "eq", "is", "neq", "order", "limit", "ilike", "in", "or", "gte", "lte"]) q[m] = () => q;
   q.then = (resolve: (v: unknown) => void) => resolve({ data: rows, error: null });
   q.maybeSingle = async () => ({ data: rows[0] ?? null, error: null });
   return q;
@@ -94,6 +94,28 @@ describe("capa de herramientas propia", () => {
   it("una lectura que sí ve devuelve los datos", async () => {
     const out = await runPersonTool(ctx(["assistant.use", "bookings.view"], [{ id: "b", title: "Llamada" }]), "ver_agenda", {}, { byAi: true });
     expect(out).toMatchObject({ ok: true, data: [{ id: "b", title: "Llamada" }] });
+  });
+
+  it("«Ver la agenda» por creación filtra por created_at y devuelve las horas en la zona de la persona", async () => {
+    const calls: Array<[string, ...unknown[]]> = [];
+    const rows = [{ id: "b", title: "Llamada", start_at: "2026-12-10T14:45:00.000Z", created_at: "2026-12-08T12:05:00.000Z" }];
+    const q: Record<string, unknown> = {};
+    for (const m of ["select", "eq", "order", "limit", "gte", "lte"]) q[m] = (...args: unknown[]) => { calls.push([m, ...args]); return q; };
+    q.then = (resolve: (v: unknown) => void) => resolve({ data: rows, error: null });
+    const c = ctx(["assistant.use", "bookings.view"]);
+    c.supabase = { from: () => q } as never;
+    const out = await runPersonTool(c, "ver_agenda", { fecha_por: "creacion", desde: "2026-12-08", hasta: "2026-12-08" }, { byAi: true });
+    expect(out).toMatchObject({ ok: true });
+    expect(calls).toContainEqual(["gte", "created_at", "2026-12-08T03:00:00.000Z"]);
+    expect(calls).toContainEqual(["lte", "created_at", "2026-12-09T02:59:59.999Z"]);
+    expect(calls).toContainEqual(["order", "created_at", { ascending: false }]);
+    const data = (out as { data: Array<{ agendada_local: string }> }).data;
+    expect(data[0].agendada_local).toContain("09:05");
+  });
+
+  it("«Ver la agenda» con una fecha mal escrita no consulta y lo dice", async () => {
+    const out = await runPersonTool(ctx(["assistant.use", "bookings.view"]), "ver_agenda", { desde: "2026-12-07", hasta: "2026-12-01" }, { byAi: true });
+    expect(out).toMatchObject({ ok: false, code: "invalid" });
   });
 
   it("una escritura pedida por la IA no se ejecuta: queda propuesta a nombre de la persona", async () => {
