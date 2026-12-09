@@ -14,6 +14,9 @@ import { ViewsMenu } from "@/components/ui/data-table/views-menu";
 import { ChannelChip } from "@/components/shared/channel-chip";
 import { BulkDeleteButton } from "@/components/trash/bulk-delete-button";
 import { SearchPicker } from "@/components/sales/search-picker";
+import { MultiFilterField } from "@/components/ui/multi-filter-field";
+import { useReturnTo } from "@/components/ui/return-link";
+import { keepVariantsOf, variantFilterOptions } from "@/lib/sales/variant-filter";
 import { PendingBreakdown } from "@/components/sales/pending-breakdown";
 import { SaleWizard } from "@/components/sales/wizard/sale-wizard";
 import { searchPiecesForSale, type PieceOption } from "@/lib/actions/sales-attribution";
@@ -97,6 +100,8 @@ export function SalesList({ data, wizard, moduleColumns = [] }: { data: SalesLis
   const { rows, total, page, pageSize, filters } = data;
   const router = useRouter();
   const pathname = usePathname();
+  // La ficha de cada venta vuelve a esta lista con los filtros puestos (`?volver=`).
+  const withReturn = useReturnTo();
   const [wizardOpen, setWizardOpen] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   // Lo elegido que sigue a la vista: al cambiar de página o de filtro, lo que ya no se ve se suelta.
@@ -120,7 +125,8 @@ export function SalesList({ data, wizard, moduleColumns = [] }: { data: SalesLis
   }
 
   const toggleStatus = (s: string) => go({ status: filters.status.includes(s) ? filters.status.filter((x) => x !== s) : [...filters.status, s], pill: null });
-  const variantsOfProduct = filters.productId ? data.variants.filter((v) => v.product_id === filters.productId) : data.variants;
+  const memberOptions = data.members.map((m) => ({ value: m.id, label: m.name }));
+  const variantOptions = variantFilterOptions(data.products, data.variants, filters.productIds);
   const empty = !data.hasAnySale && active === 0 && !filters.q && !filters.pill;
   // El estado de cobro (las pastillas) tambien vive adentro de «Filtros»: cuenta para el globito.
   const menuActive = active + (filters.pill ? 1 : 0);
@@ -173,18 +179,13 @@ export function SalesList({ data, wizard, moduleColumns = [] }: { data: SalesLis
             ))}
           </fieldset>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Producto">
-              <select className={selectClass} value={filters.productId ?? ""} onChange={(e) => go({ productId: e.target.value || null, variantId: null })}>
-                <option value="">Todos</option>
-                {data.products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </Field>
-            <Field label="Variante">
-              <select className={selectClass} value={filters.variantId ?? ""} onChange={(e) => go({ variantId: e.target.value || null })}>
-                <option value="">Todas</option>
-                {variantsOfProduct.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-              </select>
-            </Field>
+            <MultiFilterField
+              label="Producto"
+              options={data.products.map((p) => ({ value: p.id, label: p.name }))}
+              selected={filters.productIds}
+              onChange={(productIds) => go({ productIds, variantIds: keepVariantsOf(filters.variantIds, productIds, data.variants) })}
+            />
+            <MultiFilterField label="Variante" options={variantOptions} selected={filters.variantIds} onChange={(variantIds) => go({ variantIds })} />
             <Field label="Etiqueta de variante">
               <select className={selectClass} value={filters.label ?? ""} onChange={(e) => go({ label: e.target.value || null })} disabled={data.labelOptions.length === 0 && !filters.label}>
                 <option value="">{data.labelOptions.length === 0 && !filters.label ? "Ninguna todavía" : "Todas"}</option>
@@ -192,30 +193,20 @@ export function SalesList({ data, wizard, moduleColumns = [] }: { data: SalesLis
                 {data.labelOptions.map((o) => <option key={o.name} value={o.name}>{o.name}</option>)}
               </select>
             </Field>
-            <Field label="Vendedor">
-              <select className={selectClass} value={filters.vendedorId ?? ""} onChange={(e) => go({ vendedorId: e.target.value || null })}>
-                <option value="">Todos</option>
-                {data.members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
-            </Field>
-            <Field label="Setter">
-              <select className={selectClass} value={filters.setterId ?? ""} onChange={(e) => go({ setterId: e.target.value || null })}>
-                <option value="">Todos</option>
-                {data.members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
-            </Field>
-            <Field label="Atribución">
-              <select className={selectClass} value={filters.attributionType ?? ""} onChange={(e) => go({ attributionType: e.target.value || null })}>
-                <option value="">Todas</option>
-                {Object.entries(ATTRIBUTION_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
-            </Field>
-            <Field label="Canal">
-              <select className={selectClass} value={filters.channel ?? ""} onChange={(e) => go({ channel: (e.target.value || null) as SalesFilters["channel"] })}>
-                <option value="">Todos</option>
-                {CHANNELS.map((c) => <option key={c} value={c}>{CHANNEL_LABELS[c]}</option>)}
-              </select>
-            </Field>
+            <MultiFilterField label="Vendedor" options={memberOptions} selected={filters.vendedorIds} onChange={(vendedorIds) => go({ vendedorIds })} />
+            <MultiFilterField label="Setter" options={memberOptions} selected={filters.setterIds} onChange={(setterIds) => go({ setterIds })} />
+            <MultiFilterField
+              label="Atribución"
+              options={Object.entries(ATTRIBUTION_TYPE_LABELS).map(([value, label]) => ({ value, label }))}
+              selected={filters.attributionTypes}
+              onChange={(attributionTypes) => go({ attributionTypes })}
+            />
+            <MultiFilterField
+              label="Canal"
+              options={CHANNELS.map((c) => ({ value: c, label: CHANNEL_LABELS[c] }))}
+              selected={filters.channels}
+              onChange={(channels) => go({ channels: channels as SalesFilters["channels"] })}
+            />
             <div className="sm:col-span-2">
               <SearchPicker<PieceOption>
                 label="Pieza de contenido"
@@ -233,18 +224,18 @@ export function SalesList({ data, wizard, moduleColumns = [] }: { data: SalesLis
                 onClear={() => go({ pieceId: null })}
               />
             </div>
-            <Field label="Origen (source)">
-              <select className={selectClass} value={filters.utmSource ?? ""} onChange={(e) => go({ utmSource: e.target.value || null })}>
-                <option value="">Todos</option>
-                {SOURCES.map((s) => <option key={s} value={s}>{SOURCE_LABELS[s]}</option>)}
-              </select>
-            </Field>
-            <Field label="Medio (medium)">
-              <select className={selectClass} value={filters.utmMedium ?? ""} onChange={(e) => go({ utmMedium: e.target.value || null })}>
-                <option value="">Todos</option>
-                {MEDIUMS.map((m) => <option key={m} value={m}>{MEDIUM_LABELS[m]}</option>)}
-              </select>
-            </Field>
+            <MultiFilterField
+              label="Origen (source)"
+              options={SOURCES.map((v) => ({ value: v, label: SOURCE_LABELS[v] }))}
+              selected={filters.utmSources}
+              onChange={(utmSources) => go({ utmSources })}
+            />
+            <MultiFilterField
+              label="Medio (medium)"
+              options={MEDIUMS.map((v) => ({ value: v, label: MEDIUM_LABELS[v] }))}
+              selected={filters.utmMediums}
+              onChange={(utmMediums) => go({ utmMediums })}
+            />
             <Field label="Campaña contiene">
               <CampaignInput value={filters.utmCampaign ?? ""} onCommit={(v) => go({ utmCampaign: v || null })} />
             </Field>
@@ -354,7 +345,7 @@ export function SalesList({ data, wizard, moduleColumns = [] }: { data: SalesLis
                   rowKey={(r) => r.id}
                   state={state}
                   caption="Ventas"
-                  rowHref={(r) => `/dashboard/ventas/${r.id}`}
+                  rowHref={(r) => withReturn(`/dashboard/ventas/${r.id}`)}
                   totals={totalCells(data.totals)}
                   sort={data.sortFallback ? null : filters.sort}
                   onSortChange={(key) => {
@@ -371,7 +362,7 @@ export function SalesList({ data, wizard, moduleColumns = [] }: { data: SalesLis
                 <ul className="space-y-2 md:hidden">
                   {rows.map((r) => (
                     <li key={r.id}>
-                      <Link href={`/dashboard/ventas/${r.id}`} className="block rounded-xl border border-border p-3 hover:bg-muted/30">
+                      <Link href={withReturn(`/dashboard/ventas/${r.id}`)} className="block rounded-xl border border-border p-3 hover:bg-muted/30">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="truncate font-medium">{r.contactName}</p>

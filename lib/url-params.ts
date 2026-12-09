@@ -51,6 +51,26 @@ export function listParam(value: SearchParamValue, max: number = MAX_LIST): stri
 }
 
 /**
+ * Un filtro de varias opciones (8/12/2026): acepta la lista separada por comas (`?producto=a,b`, como lo escriben las
+ * pantallas) y el parametro repetido (`?producto=a&producto=b`), sin vacios ni duplicados y con tope. Un link viejo con
+ * un solo valor es una lista de uno. Se escribe de vuelta con `csvParamValue`.
+ */
+export function csvListParam(value: SearchParamValue, max: number = MAX_LIST): string[] {
+  const raw = Array.isArray(value) ? value : value === undefined ? [] : [value];
+  return listParam(raw.flatMap((item) => (item ?? "").split(",")), max);
+}
+
+/** Lo inverso de `csvListParam`: la lista unida con comas, o null si esta vacia (el filtro no se escribe). */
+export function csvParamValue(values: readonly string[]): string | null {
+  return values.length > 0 ? values.join(",") : null;
+}
+
+/** Cada valor de una lista validado contra los aceptados: lo desconocido se descarta. */
+export function pickEnumList<T extends string>(value: SearchParamValue, allowed: readonly T[]): T[] {
+  return csvListParam(value).filter((v): v is T => (allowed as readonly string[]).includes(v));
+}
+
+/**
  * Valida un valor contra la lista de los aceptados. Si no esta, devuelve el
  * fallback (por defecto cadena vacia, que las pantallas leen como "sin filtro").
  */

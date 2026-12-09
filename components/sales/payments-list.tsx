@@ -11,6 +11,9 @@ import { ColumnsMenu } from "@/components/ui/data-table/columns-menu";
 import { DataTable, type DataColumn } from "@/components/ui/data-table/data-table";
 import { useTablePrefs } from "@/components/ui/data-table/use-table-prefs";
 import { ViewsMenu } from "@/components/ui/data-table/views-menu";
+import { MultiFilterField } from "@/components/ui/multi-filter-field";
+import { useReturnTo } from "@/components/ui/return-link";
+import { keepVariantsOf, variantFilterOptions } from "@/lib/sales/variant-filter";
 import { MarkPaidDialog, ReasonDialog, RescheduleDialog } from "@/components/sales/payment-dialogs";
 import { InlineSelect } from "@/components/ui/inline-select";
 import { SalesViewToggle } from "@/components/sales/sales-view-toggle";
@@ -97,6 +100,8 @@ export function PaymentsList({ data }: { data: PaymentsListData }) {
   const { rows, total, page, pageSize, filters, totals } = data;
   const router = useRouter();
   const pathname = usePathname();
+  // La venta abierta desde un pago vuelve a Pagos con los filtros puestos (`?volver=`).
+  const withReturn = useReturnTo();
   const [action, setAction] = useState<{ kind: PaymentRowAction; row: PaymentListRowView } | null>(null);
   const active = countActivePaymentFilters(filters);
   const pages = Math.max(1, Math.ceil(total / pageSize));
@@ -115,8 +120,6 @@ export function PaymentsList({ data }: { data: PaymentsListData }) {
     router.push(qs ? `${pathname}?${qs}` : pathname);
   }
   const toggleStatus = (s: string) => go({ status: filters.status.includes(s) ? filters.status.filter((x) => x !== s) : [...filters.status, s], pill: null });
-  // Con un producto elegido, la lista de variantes muestra solo las suyas.
-  const variantsOfProduct = filters.productId ? data.variants.filter((v) => v.product_id === filters.productId) : data.variants;
   const payable = action ? { id: action.row.id, amount: action.row.amount, due: action.row.dueDate, status: action.row.status } : null;
   // El estado del pago (las pastillas) tambien vive adentro de «Filtros»: cuenta para el globito.
   const menuActive = active + (filters.pill ? 1 : 0);
@@ -167,18 +170,13 @@ export function PaymentsList({ data }: { data: PaymentsListData }) {
             ))}
           </fieldset>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Producto">
-              <select className={selectClass} value={filters.productId ?? ""} onChange={(e) => go({ productId: e.target.value || null, variantId: null })}>
-                <option value="">Todos</option>
-                {data.products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </Field>
-            <Field label="Variante">
-              <select className={selectClass} value={filters.variantId ?? ""} onChange={(e) => go({ variantId: e.target.value || null })}>
-                <option value="">Todas</option>
-                {variantsOfProduct.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-              </select>
-            </Field>
+            <MultiFilterField
+              label="Producto"
+              options={data.products.map((p) => ({ value: p.id, label: p.name }))}
+              selected={filters.productIds}
+              onChange={(productIds) => go({ productIds, variantIds: keepVariantsOf(filters.variantIds, productIds, data.variants) })}
+            />
+            <MultiFilterField label="Variante" options={variantFilterOptions(data.products, data.variants, filters.productIds)} selected={filters.variantIds} onChange={(variantIds) => go({ variantIds })} />
             <Field label="Etiqueta de variante">
               <select className={selectClass} value={filters.label ?? ""} onChange={(e) => go({ label: e.target.value || null })} disabled={data.labelOptions.length === 0 && !filters.label}>
                 <option value="">{data.labelOptions.length === 0 && !filters.label ? "Ninguna todavía" : "Todas"}</option>
@@ -186,18 +184,8 @@ export function PaymentsList({ data }: { data: PaymentsListData }) {
                 {data.labelOptions.map((o) => <option key={o.name} value={o.name}>{o.name}</option>)}
               </select>
             </Field>
-            <Field label="Método">
-              <select className={selectClass} value={filters.method ?? ""} onChange={(e) => go({ method: e.target.value || null })}>
-                <option value="">Todos</option>
-                {data.methods.map((m) => <option key={m.key} value={m.key}>{m.name}</option>)}
-              </select>
-            </Field>
-            <Field label="Vendedor">
-              <select className={selectClass} value={filters.vendedorId ?? ""} onChange={(e) => go({ vendedorId: e.target.value || null })}>
-                <option value="">Todos</option>
-                {data.members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
-            </Field>
+            <MultiFilterField label="Método" options={data.methods.map((m) => ({ value: m.key, label: m.name }))} selected={filters.methods} onChange={(methods) => go({ methods })} />
+            <MultiFilterField label="Vendedor" options={data.members.map((m) => ({ value: m.id, label: m.name }))} selected={filters.vendedorIds} onChange={(vendedorIds) => go({ vendedorIds })} />
             <Field label="Vence entre">
               <div className="flex gap-1">
                 <input type="date" aria-label="Vence desde" className={selectClass} value={filters.dueFrom ?? ""} onChange={(e) => go({ dueFrom: e.target.value || null })} />
@@ -297,7 +285,7 @@ export function PaymentsList({ data }: { data: PaymentsListData }) {
               rowKey={(r) => r.id}
               state={state}
               caption="Pagos"
-              rowHref={(r) => `/dashboard/ventas/${r.saleId}`}
+              rowHref={(r) => withReturn(`/dashboard/ventas/${r.saleId}`)}
               totals={totalCells(totals)}
               selection={canDelete ? { selected, onChange: setPicked, rowLabel: (r) => `Elegir el pago de ${r.contactName}` } : undefined}
             />
@@ -318,7 +306,7 @@ export function PaymentsList({ data }: { data: PaymentsListData }) {
                     <div><dt className="text-muted-foreground">Desfase</dt><dd><span className={`inline-flex rounded-full px-1.5 py-0.5 text-[11px] font-medium ${DELAY_TONE_CLASSES[r.delay.tone]}`}>{r.delay.label}</span></dd></div>
                   </dl>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <Link href={`/dashboard/ventas/${r.saleId}`} className="text-xs text-primary-ink underline-offset-2 hover:underline">Ver venta</Link>
+                    <Link href={withReturn(`/dashboard/ventas/${r.saleId}`)} className="text-xs text-primary-ink underline-offset-2 hover:underline">Ver venta</Link>
                     {r.canAct.markPaid && <button type="button" className="rounded-md border border-border px-2 py-1 text-[11px] hover:bg-accent" onClick={() => setAction({ kind: "paid", row: r })}>Cobrar</button>}
                     {r.canAct.reschedule && <button type="button" className="rounded-md border border-border px-2 py-1 text-[11px] hover:bg-accent" onClick={() => setAction({ kind: "reschedule", row: r })}>Reprogramar</button>}
                     {canDelete && <DeleteButton entity="payment" id={r.id} variant="icon" label="Eliminar" className="ml-auto inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400" />}

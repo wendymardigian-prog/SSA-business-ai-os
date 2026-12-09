@@ -7,6 +7,9 @@ import {
   pickPage,
   sanitizeSearch,
   toggleListParam,
+  csvListParam,
+  csvParamValue,
+  pickEnumList,
 } from "./url-params";
 
 describe("firstParam", () => {
@@ -124,5 +127,28 @@ describe("toggleListParam", () => {
     const next = toggleListParam(original, "tag", "b");
     expect(original.getAll("tag")).toEqual(["a"]);
     expect(next.get("estado")).toBe("open");
+  });
+});
+
+describe("csvListParam / csvParamValue / pickEnumList", () => {
+  it("acepta comas, repetidos y un valor suelto", () => {
+    expect(csvListParam("a,b")).toEqual(["a", "b"]);
+    expect(csvListParam(["a", "b,c"])).toEqual(["a", "b", "c"]);
+    expect(csvListParam("a")).toEqual(["a"]);
+    expect(csvListParam(undefined)).toEqual([]);
+  });
+
+  it("saca vacios y duplicados y topea", () => {
+    expect(csvListParam("a,,a, b ,")).toEqual(["a", "b"]);
+    expect(csvListParam(Array.from({ length: 80 }, (_, i) => `v${i}`).join(",")).length).toBe(50);
+  });
+
+  it("escribe con comas y nada si esta vacia", () => {
+    expect(csvParamValue(["a", "b"])).toBe("a,b");
+    expect(csvParamValue([])).toBeNull();
+  });
+
+  it("descarta los valores que no estan entre los aceptados", () => {
+    expect(pickEnumList("paid,inventado,overdue", ["paid", "overdue"] as const)).toEqual(["paid", "overdue"]);
   });
 });
